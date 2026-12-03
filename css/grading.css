@@ -93,3 +93,7 @@
 .adm-mp__part { padding: 8px 0 8px 12px; border-left: 3px solid var(--primary-line); }
 .adm-mp__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
 .adm-mp__label { font-weight: 700; color: var(--primary-ink); }
+.adm-mp__pts { margin-left: auto; }
+.adm-points--part { width: 72px; }
+.adm-mp__sum { margin: 0; color: var(--warning); }
+.adm-mp__sum[hidden] { display: none; }

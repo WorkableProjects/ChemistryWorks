@@ -14,4 +14,13 @@
 .qpt-el__n { font-size: 9px; opacity: 0.8; }
 .qpt-el__s { font-size: 14px; font-weight: 600; }
 .q-ptable__status { margin: 10px 0 0; }
-@media (max-width: 720px) { .qpt-el { width: 32px; height: 36px; } .qpt-el__s { font-size: 12px; } }
+/* Narrow screens: the whole table shrinks to fit (no hidden sideways scroll), atomic numbers hide below 560px. */
+@media (max-width: 760px) {
+  .qpt-table { width: 100%; table-layout: fixed; border-spacing: 1px; }
+  .qpt-table thead td:first-child { width: 14px; }
+  .qpt-head { font-size: 9px; padding: 0; }
+  .qpt-el { width: 100%; height: auto; aspect-ratio: 19 / 21; border-radius: 3px; }
+  .qpt-el__s { font-size: clamp(8px, 2.4vw, 13px); }
+  .qpt-el__n { font-size: clamp(6px, 1.4vw, 9px); }
+}
+@media (max-width: 560px) { .qpt-el__n { display: none; } }

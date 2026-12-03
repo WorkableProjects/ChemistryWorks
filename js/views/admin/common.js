@@ -1,6 +1,7 @@
 // Small DOM helpers shared by the admin sub-views.
 import { h, icon } from '../../ui.js';
 import { formatDate } from '../../lib/dates.js';
+import { letterGrade } from './stats.js';
 
 export function field(label, control, hint, { className = '' } = {}) {
   return h('label', { class: `field ${className}`.trim() },
@@ -79,4 +80,13 @@ export function emptyState(iconName, title, text, testid) {
 
 export function iconButton(iconName, label, onClick, { testid, disabled = false, className = '' } = {}) {
   return h('button', { class: `icon-btn ${className}`.trim(), type: 'button', title: label, 'aria-label': label, disabled, on: { click: onClick }, dataset: { testid } }, icon(iconName));
+}
+
+/** Coloured letter-grade badge for a percentage (A blue, B green, C yellow, D orange, F red). `text` defaults to the percent. */
+export function gradeBadge(pct, text) {
+  const letter = letterGrade(pct);
+  const label = text ?? `${Math.round(Number(pct) * 10) / 10}%`;
+  if (!letter) return h('span', {}, label);
+  // The letter is drawn by CSS (::before) so the text stays the score; screen readers get it from the title.
+  return h('span', { class: `grade grade--${letter.toLowerCase()}`, title: `Grade ${letter}`, dataset: { testid: 'grade-badge', grade: letter } }, label);
 }

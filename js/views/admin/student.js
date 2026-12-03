@@ -10,7 +10,8 @@ import { getStudentProfileAdmin } from '../../lib/api.js';
 import { adminKey, hasAdminAuth } from '../../lib/admin-session.js';
 import { loadTest } from '../../lib/tests.js';
 import { adminTagStats } from '../../lib/tag-stats.js';
-import { skeleton, emptyState, fmtDate, round2 } from './common.js';
+import { skeleton, emptyState, fmtDate, round2, gradeBadge } from './common.js';
+import { letterGrade } from './stats.js';
 import { openAccommodationEditor } from './accommodations.js';
 import { assignmentsRes, statusRes, STATUS, studentHref } from './hub/data.js';
 import { resultsResource } from './data.js';
@@ -128,14 +129,14 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
           h('div', {}, h('dt', {}, 'Last seen'), h('dd', {}, p.lastSeen ? fmtDate(p.lastSeen) : 'Never')),
           h('div', {}, h('dt', {}, 'Streak'), h('dd', {}, mono(`${p.streakDays || 0} day${p.streakDays === 1 ? '' : 's'}`))))),
       h('div', { class: 'as-stats', dataset: { testid: 'student-stats' } },
-        tile('Average', st.average === null ? '—' : pct(st.average), 'graded tests'),
+        tile('Average', st.average === null ? '—' : pct(st.average), st.average === null ? 'graded tests' : `Grade ${letterGrade(st.average)} · graded tests`, st.average === null ? '' : `grade-${letterGrade(st.average).toLowerCase()}`),
         tile('Assignments done', assigns ? `${st.done} / ${st.assigned}` : '…', assigns && st.assigned ? pct((st.done / st.assigned) * 100) : ''),
         tile('Missing', assigns ? String(st.missing) : '…', st.late ? `${st.late} late` : '', st.missing ? 'danger' : ''),
         tile('Tests submitted', String(st.submitted), st.waiting ? `${st.waiting} waiting for grading` : 'all graded', st.waiting ? 'warning' : '')),
       assigns ? assignmentsCard(assigns, st) : section('Assignments', 'student-assignments-card', skeleton(2)),
       section('Tests', 'student-tests', results.length ? table(['Test', 'Submitted', 'Status', 'Score', 'Feedback'], results.map((r) => h('tr', {},
         h('td', {}, h('span', { class: 'as-tile' }, r.testCode), ' ', r.title), h('td', { class: 'adm-td-nowrap' }, fmtDate(r.submittedAt)), h('td', {}, r.status || '—'),
-        h('td', {}, r.scoreAchieved !== undefined && r.scoreAchieved !== null ? mono(`${round2(r.scoreAchieved)} / ${round2(r.scoreTotal)}${r.percentage !== undefined ? ` (${round2(r.percentage)}%)` : ''}`) : '—'),
+        h('td', { class: 'adm-td-nowrap' }, r.scoreAchieved !== undefined && r.scoreAchieved !== null ? [mono(`${round2(r.scoreAchieved)} / ${round2(r.scoreTotal)} `), r.percentage !== undefined && !/needs/i.test(r.status || '') ? gradeBadge(r.percentage, `${round2(r.percentage)}%`) : null] : '—'),
         h('td', {}, feedbackState(r)))), 'student-results') : h('p', { class: 'muted' }, 'No submissions yet')),
       feedbackCard(subs, tests),
       topics ? h('div', { class: 'as-card' }, topics) : null,

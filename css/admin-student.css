@@ -39,3 +39,13 @@
 .admin-student .as-fb__q { display: flex; gap: var(--space-2); align-items: baseline; font-size: 13px; margin-bottom: 2px; }
 .admin-student .as-fb__qtext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .admin-student .as-fb__note { margin: 0; font-size: 14px; }
+.admin-student .as-stat--grade-a { border-color: var(--grade-a); background: var(--grade-a-soft); }
+.admin-student .as-stat--grade-a .as-stat__value { color: var(--grade-a); }
+.admin-student .as-stat--grade-b { border-color: var(--grade-b); background: var(--grade-b-soft); }
+.admin-student .as-stat--grade-b .as-stat__value { color: var(--grade-b); }
+.admin-student .as-stat--grade-c { border-color: var(--grade-c); background: var(--grade-c-soft); }
+.admin-student .as-stat--grade-c .as-stat__value { color: var(--grade-c); }
+.admin-student .as-stat--grade-d { border-color: var(--grade-d); background: var(--grade-d-soft); }
+.admin-student .as-stat--grade-d .as-stat__value { color: var(--grade-d); }
+.admin-student .as-stat--grade-f { border-color: var(--grade-f); background: var(--grade-f-soft); }
+.admin-student .as-stat--grade-f .as-stat__value { color: var(--grade-f); }

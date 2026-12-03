@@ -54,6 +54,12 @@
   --danger-line: #E8A9A2;
   --warning: #97460C;
   --warning-soft: #FCEFD2;
+  /* Letter-grade colours (teacher views): A blue, B green, C yellow, D orange, F blood red. */
+  --grade-a: #1D4ED8; --grade-a-soft: #DCE7FD;
+  --grade-b: #15803D; --grade-b-soft: #DCF3E3;
+  --grade-c: #8A6A00; --grade-c-soft: #FBF1C4;
+  --grade-d: #B8500A; --grade-d-soft: #FDE6D3;
+  --grade-f: #8A0303; --grade-f-soft: #F7D9D9;
   --warning-ink: #7A3508;
   --warning-line: #E6BF5E;
 
@@ -199,6 +205,11 @@
   --danger-line: #7F2D35;
   --warning: #F5A524;
   --warning-soft: #33260E;
+  --grade-a: #8DB4FF; --grade-a-soft: #16264A;
+  --grade-b: #6EDC95; --grade-b-soft: #12301E;
+  --grade-c: #F2D35B; --grade-c-soft: #332B0C;
+  --grade-d: #FFA766; --grade-d-soft: #3A220F;
+  --grade-f: #FF7A7A; --grade-f-soft: #3D1010;
   --warning-ink: #FCD34D;
   --warning-line: #92400E;
 
@@ -363,6 +374,13 @@ img { max-width: 100%; }
 .pill--primary { background: var(--primary-soft); color: var(--primary-ink); }
 .pill--success { background: var(--success-soft); color: var(--success-ink); }
 .pill--danger { background: var(--danger-soft); color: var(--danger-ink); }
+.grade { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grade::before { content: attr(data-grade); font-weight: 800; }
+.grade--a { background: var(--grade-a-soft); color: var(--grade-a); }
+.grade--b { background: var(--grade-b-soft); color: var(--grade-b); }
+.grade--c { background: var(--grade-c-soft); color: var(--grade-c); }
+.grade--d { background: var(--grade-d-soft); color: var(--grade-d); }
+.grade--f { background: var(--grade-f-soft); color: var(--grade-f); }
 .pill--warning { background: var(--warning-soft); color: var(--warning-ink); }
 
 /* Header (app shell): slim navy bar ---------- */

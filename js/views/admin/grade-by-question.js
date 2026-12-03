@@ -57,7 +57,7 @@ const hasVariables = (q) => !!(q && (q.variables || (q.parts || []).some((p) => 
  * definition isn't available. For randomized (algorithmic) questions the answers and key come from what was stored
  * with the submission, and per-part points are left out (the drawn values aren't stored).
  */
-export function multipartReview(q, res) {
+export function multipartReview(q, res, { partControl } = {}) {
   const parts = q && q.type === 'multipart' && Array.isArray(q.parts) ? q.parts.filter((p) => p && typeof p === 'object') : [];
   if (!parts.length || !res) return null;
   const labels = parts.map((p, i) => partLabel(p, i));
@@ -81,7 +81,8 @@ export function multipartReview(q, res) {
         h('div', { class: 'adm-mp__head' },
           h('span', { class: 'adm-mp__label' }, `(${labels[i]})`),
           h('span', { class: 'faint' }, TYPE_LABELS[p.type] || p.type || ''),
-          h('span', { class: ['pill', tone] }, answered ? ptsText : `Not answered · ${ptsText}`)),
+          h('span', { class: ['pill', tone] }, partControl ? (g ? `Auto: ${round2(g.pointsEarned)} / ${round2(g.pointsPossible)}` : answered ? 'Answered' : 'Not answered') : answered ? ptsText : `Not answered · ${ptsText}`),
+          partControl ? partControl(p, labels[i], g && answered ? g.pointsEarned : g ? 0 : null) : null),
         richText(displayQuestionText(p), 'div', 'adm-resp__q'),
         h('dl', { class: 'adm-resp__ans' },
           h('dt', {}, 'Student'), h('dd', {}, answered ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', {}, studentText || '—')] : h('span', { class: 'faint' }, 'Not answered')),
