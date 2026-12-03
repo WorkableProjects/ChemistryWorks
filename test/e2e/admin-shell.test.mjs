@@ -194,7 +194,7 @@ test('grading split view: J/K move between students, digits set points, saved po
   await poll(async () => (await current()) === 's1', { message: 'K goes back' });
   // a digit sets the points of the question just touched; typing in a box is left alone
   await page.locator(tid('points-q2')).focus();
-  await page.locator('h3.adm-h3').first().click();
+  await page.locator('[aria-label="Submission details"] p.muted').first().click(); // not the name: it opens the student overview
   await page.keyboard.press('3');
   await poll(async () => (await page.locator(tid('points-q2')).inputValue()) === '3', { message: 'digit sets points' });
   await waitText(page.locator(tid('grade-total')), /^4 \/ 5/);
