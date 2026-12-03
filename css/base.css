@@ -60,6 +60,8 @@
   --grade-c: #8A6A00; --grade-c-soft: #FBF1C4;
   --grade-d: #B8500A; --grade-d-soft: #FDE6D3;
   --grade-f: #8A0303; --grade-f-soft: #F7D9D9;
+  --grade-on: #FFFFFF;
+  --grade-f-solid: #8A0303; --grade-f-on: #FFFFFF;
   --warning-ink: #7A3508;
   --warning-line: #E6BF5E;
 
@@ -210,6 +212,8 @@
   --grade-c: #F2D35B; --grade-c-soft: #332B0C;
   --grade-d: #FFA766; --grade-d-soft: #3A220F;
   --grade-f: #FF7A7A; --grade-f-soft: #3D1010;
+  --grade-on: #0B1424;
+  --grade-f-solid: #B3121F; --grade-f-on: #FFFFFF;
   --warning-ink: #FCD34D;
   --warning-line: #92400E;
 
@@ -381,6 +385,14 @@ img { max-width: 100%; }
 .grade--c { background: var(--grade-c-soft); color: var(--grade-c); }
 .grade--d { background: var(--grade-d-soft); color: var(--grade-d); }
 .grade--f { background: var(--grade-f-soft); color: var(--grade-f); }
+/* Plus/minus within a letter: + solid, plain soft (above), - outlined. F is solid (blood red). */
+.grade--a-plus, .grade--b-plus, .grade--c-plus, .grade--d-plus { color: var(--grade-on); }
+.grade--a-plus { background: var(--grade-a); }
+.grade--b-plus { background: var(--grade-b); }
+.grade--c-plus { background: var(--grade-c); }
+.grade--d-plus { background: var(--grade-d); }
+.grade.grade--f { background: var(--grade-f-solid); color: var(--grade-f-on); }
+.grade--a-minus, .grade--b-minus, .grade--c-minus, .grade--d-minus { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
 .pill--warning { background: var(--warning-soft); color: var(--warning-ink); }
 
 /* Header (app shell): slim navy bar ---------- */
