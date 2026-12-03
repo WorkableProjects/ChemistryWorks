@@ -63,7 +63,7 @@ export function commentBankPicker({ testCode = '', questionId, getText, setText,
           h('button', { class: 'adm-chip', type: 'button', title: c.text, dataset: { testid: `bank-insert-${qid}-${i}` }, on: { click: () => setText(insertComment(getText(), c.text)) } }, shorten(c.text))))
         : h('span', { class: 'field__hint' }, 'No saved comments yet. Write one and choose Save this.'),
       rubric.length ? h('ul', { class: 'adm-bank__rubric', 'aria-label': 'Saved rubric' }, rubric.map((c, k) => h('li', {},
-        h('label', { class: 'adm-rubric__item' }, boxes[k], h('span', {}, c.text), h('span', { class: 'pill' }, `${c.points} pt${c.points === 1 ? '' : 's'}`))))) : null);
+        h('label', { class: 'adm-rubric__item' }, boxes[k], h('span', {}, c.text), h('span', { class: 'pill' }, `${c.points} pt${c.points === 1 ? '' : 's'}`))))) : '');
   };
   const onChange = () => { if (el.isConnected) draw(); else bankListeners.delete(onChange); };
   bankListeners.add(onChange);

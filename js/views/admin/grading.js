@@ -12,7 +12,7 @@ import { groupQuestions } from '../../lib/sections.js';
 import { cleanComments, MAX_COMMENT_CHARS } from '../../lib/comments.js';
 import { commentBody, commentBankPicker } from '../comment-view.js';
 import { withQuestionImage } from '../question-image.js';
-import { renderGradeByQuestion, answerDiagram } from './grade-by-question.js';
+import { renderGradeByQuestion, answerDiagram, multipartReview } from './grade-by-question.js';
 import { skeleton, emptyState, downloadFile, fmtDate, round2, debounce } from './common.js';
 import { normalizeRow, filterRows, sortRows, toGradebookCsv, toClassroomCsv, formatPercent, applyGrades, validatePoints, isOverride, planBulk, summarizeBulk, BULK, STATUS, FILTER_RELEASED } from './stats.js';
 import { regradeRow } from '../../lib/regrade.js';
@@ -389,14 +389,76 @@ export function renderGrading(root, ctx, { goSettings }) {
       return cleanComments(map);
     };
     const missing = () => [...inputs.entries()].filter(([qid, { input, res }]) => res.needsGrading && input.value.trim() === '').length;
+    // Per-section score breakdown (header summary + each section heading), updated live as points change.
+    const sectionScores = []; // { title, rs, el, heads: [{ scoreEl | box, pendingEl, maxEl?, blocks?, qRows? }] }
+    const sumTotalEl = h('strong', { dataset: { testid: 'section-breakdown-total' } });
+    const sumMaxEl = h('span', { class: 'adm-secsum__max' });
+    const qNum = new Map(); // response -> displayed question number
+    const updateSections = (grades) => {
+      for (const s of sectionScores) {
+        const t = applyGrades(s.rs, grades);
+        const pending = s.rs.filter((r) => r.needsGrading && inputs.get(r.questionId)?.input.value.trim() === '').length;
+        for (const hd of s.heads) {
+          if (hd.scoreEl) hd.scoreEl.textContent = `${t.scoreAchieved} / ${t.scoreTotal}`;
+          if (hd.box) {
+            hd.box.dataset.cur = String(t.scoreAchieved);
+            if (document.activeElement !== hd.box) { hd.box.value = String(t.scoreAchieved); hd.box.removeAttribute('aria-invalid'); }
+          }
+          if (hd.maxEl) hd.maxEl.textContent = `/${t.scoreTotal}`;
+          hd.qRows?.forEach((q, k) => {
+            const r = t.responses[k];
+            const open = r.needsGrading && inputs.get(r.questionId)?.input.value.trim() === '';
+            q.pts.textContent = open ? `–/${round2(r.pointsPossible)}` : `${round2(r.pointsEarned)}/${round2(r.pointsPossible)}`;
+          });
+          hd.pendingEl.hidden = !pending;
+          hd.pendingEl.textContent = `${pending} to grade`;
+          hd.blocks?.forEach((b, k) => {
+            const r = t.responses[k];
+            const open = r.needsGrading && inputs.get(r.questionId)?.input.value.trim() === '';
+            const max = Number(r.pointsPossible) || 0;
+            const got = Number(r.pointsEarned) || 0;
+            b.className = `adm-secsum__blk${open ? ' is-open' : max > 0 && got >= max ? ' is-full' : got > 0 ? ' is-part' : ''}`;
+          });
+        }
+      }
+    };
+    // Typing a section score sets its questions' points to add up to it: the change goes to ungraded answers
+    // first, then the rest in order (raising fills up to each question's max; lowering takes from the last ones).
+    // Ungraded answers in the section get points (possibly 0), since the teacher has scored the whole section.
+    const setSectionScore = (s, target) => {
+      const items = s.rs.map((r) => {
+        const e = inputs.get(r.questionId);
+        const v = validatePoints(e.input.value, e.possible);
+        const open = e.input.value.trim() === '';
+        return { e, open, cur: v.ok && v.value != null ? v.value : 0, next: v.ok && v.value != null ? v.value : 0 };
+      });
+      let delta = round2(target - items.reduce((sum, it) => sum + it.cur, 0));
+      if (delta > 0) {
+        for (const it of [...items.filter((x) => x.open), ...items.filter((x) => !x.open)]) {
+          const add = Math.min(delta, round2(it.e.possible - it.next));
+          if (add > 0) { it.next = round2(it.next + add); delta = round2(delta - add); }
+        }
+      } else if (delta < 0) {
+        for (const it of [...items].reverse()) {
+          const take = Math.min(-delta, it.next);
+          if (take > 0) { it.next = round2(it.next - take); delta = round2(delta + take); }
+        }
+      }
+      for (const it of items) if (it.open || it.next !== it.cur) it.e.set(it.next);
+      updateTotal();
+    };
     const updateTotal = () => {
+      updateSections(currentGrades());
       const t = applyGrades(responses, currentGrades());
       totalEl.textContent = `${t.scoreAchieved} / ${t.scoreTotal} (${formatPercent(t.percentage)})`;
+      sumTotalEl.textContent = `${t.scoreAchieved}`;
+      sumMaxEl.textContent = `/${t.scoreTotal}`;
       const m = missing();
       warnEl.textContent = m ? `${m} open-ended ${m === 1 ? 'answer needs' : 'answers need'} points.` : '';
     };
 
     function buildCard(res, i) {
+      qNum.set(res, i + 1);
       const q = qById.get(res.questionId) || null;
       const possible = Number(res.pointsPossible) || 0;
       const manual = isManual(res);
@@ -431,8 +493,10 @@ export function renderGrading(root, ctx, { goSettings }) {
         : res.isCorrect ? 'Auto: correct' : res.answered ? (res.pointsEarned > 0 ? 'Auto: partial' : 'Auto: incorrect') : 'Not answered';
       const tone = res.needsGrading ? 'pill--warning' : res.isCorrect ? 'pill--success' : res.answered && !manual ? 'pill--danger' : '';
 
+      // Multi-part: show every part (question, student answer, key, points) instead of one joined line.
+      const mpView = multipartReview(q, res);
       // Diagram of the student's answer (orbital / Lewis structure / Lewis dots) above the text.
-      const diagram = answerDiagram(q, res, 'sm');
+      const diagram = mpView ? null : answerDiagram(q, res, 'sm');
       const answerCell = res.answered
         ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '' }, res.givenAnswerText || '—')]
         : h('span', { class: 'faint' }, 'Not answered');
@@ -460,7 +524,7 @@ export function renderGrading(root, ctx, { goSettings }) {
           h('span', { class: 'faint' }, TYPE_LABELS[res.type] || res.type || ''),
           h('span', { class: ['pill', tone] }, label)),
         withQuestionImage(qById.get(res.questionId), richText(res.questionText, 'div', 'adm-resp__q')),
-        h('dl', { class: 'adm-resp__ans' },
+        mpView || h('dl', { class: 'adm-resp__ans' },
           h('dt', {}, 'Student'), h('dd', {}, answerCell),
           (res.correctAnswerText && res.correctAnswerText !== '—' && !(rubric && /^Rubric:/.test(res.correctAnswerText))) ? [h('dt', {}, manual ? 'Sample' : 'Correct'), h('dd', { class: manual ? 'adm-pre' : '' }, rubric ? res.correctAnswerText.replace(/\n*Rubric:[\s\S]*$/, '') : res.correctAnswerText)] : null),
         rubricEl,
@@ -494,13 +558,85 @@ export function renderGrading(root, ctx, { goSettings }) {
       }).filter((g) => g.rs.length);
       const extra = responses.filter((r) => !used.has(r));
       if (extra.length) groups.push({ section: null, points: null, rs: extra });
-      body = h('div', { class: 'adm-grade__sections' }, groups.map((g) => h('section', { class: 'adm-grade__section' },
-        g.section ? h('h4', { class: 'adm-grade__sectionhead', dataset: { testid: 'grade-section' } }, g.section.title || 'Section',
-          h('span', { class: 'faint' }, ` · ${round2(g.points)} pt${round2(g.points) === 1 ? '' : 's'}`)) : null,
-        h('ol', { class: 'adm-resps' }, g.rs.map((r) => buildCard(r, n++))))));
+      body = h('div', { class: 'adm-grade__sections' }, groups.map((g, gi) => {
+        if (!g.section) return h('section', { class: 'adm-grade__section' }, h('ol', { class: 'adm-resps' }, g.rs.map((r) => buildCard(r, n++))));
+        const title = g.section.title || 'Section';
+        const scoreEl = h('strong', { dataset: { testid: 'grade-section-score' } });
+        const pendingEl = h('span', { class: 'pill pill--warning', hidden: true });
+        const el = h('section', { class: 'adm-grade__section', id: `grade-sec-${gi}`, tabindex: '-1', 'aria-label': title },
+          h('div', { class: 'adm-grade__sectionhead', dataset: { testid: 'grade-section' } },
+            h('h4', {}, title),
+            h('span', { class: 'adm-grade__sectionscore' }, 'Section score ', scoreEl, ' pts', pendingEl)),
+          h('ol', { class: 'adm-resps' }, g.rs.map((r) => buildCard(r, n++))));
+        sectionScores.push({ title, rs: g.rs, el, heads: [{ scoreEl, pendingEl }] });
+        return el;
+      }));
     } else {
       body = responses.length ? h('ol', { class: 'adm-resps' }, responses.map((r, i) => buildCard(r, i))) : null;
     }
+
+    // Section breakdown (like a Classroom rubric), shown in the left column under the student list.
+    // Each section: name (jumps to it), an editable score box, one block per question (filled = full points,
+    // half = partial, outlined = still needs points) and a chevron that lists its questions.
+    const jumpTo = (el) => { if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.focus({ preventScroll: true }); };
+    const cardOf = (qid) => content.querySelector(`[data-testid="grade-item"][data-question="${CSS.escape(String(qid))}"]`);
+    const toggles = [];
+    const setOpen = (t, open) => { t.item.classList.toggle('is-open', open); t.btn.setAttribute('aria-expanded', String(open)); t.list.hidden = !open; };
+    const allBtn = h('button', { class: 'adm-secsum__chev adm-secsum__chev--all', type: 'button', 'aria-label': 'Expand all sections', title: 'Expand all', dataset: { testid: 'section-breakdown-all' },
+      on: { click: () => {
+        const open = !toggles.every((t) => t.list.hidden === false);
+        toggles.forEach((t) => setOpen(t, open));
+        syncAll();
+      } } }, icon('up', { size: 14 }), icon('down', { size: 14 }));
+    const syncAll = () => {
+      const allOpen = toggles.length && toggles.every((t) => !t.list.hidden);
+      allBtn.setAttribute('aria-label', allOpen ? 'Collapse all sections' : 'Expand all sections');
+      allBtn.title = allOpen ? 'Collapse all' : 'Expand all';
+    };
+    const breakdown = sectionScores.length ? h('section', { class: 'grd2__panel adm-secsum', 'aria-label': 'Score by section', dataset: { testid: 'section-breakdown' } },
+      h('div', { class: 'adm-secsum__head' }, h('span', { class: 'adm-secsum__label' }, 'Sections'),
+        h('span', { class: 'adm-secsum__total' }, sumTotalEl, sumMaxEl), allBtn),
+      h('ul', { class: 'adm-secsum__list' }, sectionScores.map((s, si) => {
+        const box = h('input', { class: 'adm-secsum__input', type: 'text', inputmode: 'decimal', autocomplete: 'off',
+          'aria-label': `Score for ${s.title}`, dataset: { testid: 'section-score-input' },
+          on: {
+            change: () => commit(),
+            keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); box.select(); } else if (e.key === 'Escape') { box.value = box.dataset.cur || ''; box.blur(); } },
+            focus: () => box.select(),
+          } });
+        const maxEl = h('span', { class: 'adm-secsum__max' });
+        const errEl = h('span', { class: 'adm-secsum__err', role: 'alert' });
+        const commit = () => {
+          const total = s.rs.reduce((sum, r) => sum + (Number(r.pointsPossible) || 0), 0);
+          const v = validatePoints(box.value, round2(total));
+          if (!v.ok || v.value == null) {
+            box.setAttribute('aria-invalid', 'true'); errEl.textContent = v.ok ? 'Enter a score.' : v.error; return;
+          }
+          box.removeAttribute('aria-invalid'); errEl.textContent = '';
+          setSectionScore(s, v.value);
+        };
+        const pendingEl = h('span', { class: 'pill pill--warning', hidden: true });
+        const blocks = s.rs.map((r) => h('button', { class: 'adm-secsum__blk', type: 'button', tabindex: '-1', title: `Q${qNum.get(r)}`, 'aria-label': `Go to question ${qNum.get(r)}`,
+          on: { click: () => jumpTo(cardOf(r.questionId)) } }));
+        const qRows = s.rs.map((r) => {
+          const pts = h('span', { class: 'adm-secsum__qpts' });
+          return { r, pts, el: h('li', {}, h('button', { class: 'adm-secsum__q', type: 'button', on: { click: () => jumpTo(cardOf(r.questionId)) } },
+            h('span', {}, `Q${qNum.get(r)}`, h('span', { class: 'faint' }, ` · ${TYPE_LABELS[r.type] || r.type || ''}`)), pts)) };
+        });
+        const list = h('ul', { class: 'adm-secsum__qs', id: `secsum-qs-${si}`, hidden: true }, qRows.map((q) => q.el));
+        const btn = h('button', { class: 'adm-secsum__chev', type: 'button', 'aria-expanded': 'false', 'aria-controls': `secsum-qs-${si}`, 'aria-label': `Show questions in ${s.title}`,
+          on: { click: () => { setOpen(t, list.hidden); syncAll(); } } }, icon('down', { size: 16 }));
+        const item = h('li', { class: 'adm-secsum__item', dataset: { testid: 'section-breakdown-row' } },
+          h('div', { class: 'adm-secsum__top' },
+            h('button', { class: 'adm-secsum__title', type: 'button', on: { click: () => jumpTo(s.el) } }, s.title),
+            h('label', { class: 'adm-secsum__box' }, box, maxEl), btn),
+          h('div', { class: 'adm-secsum__blocks' }, blocks),
+          pendingEl, errEl, list);
+        const t = { item, btn, list };
+        toggles.push(t);
+        s.heads.push({ box, maxEl, pendingEl, blocks, qRows });
+        return item;
+      }))) : null;
 
     const note = h('textarea', { class: 'textarea', rows: 2, placeholder: 'Private note (only teachers see this)', dataset: { testid: 'grade-note' } });
     note.value = row.teacher_note || '';
@@ -673,7 +809,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         on: { click: () => { if (r.submission_id !== row.submission_id) go(r); } },
       }, h('span', { class: 'grd2__name' }, r.student_name || r.student_email || 'Student'),
       h('span', { class: ['pill', r.status === STATUS.NEEDS_GRADING ? 'pill--warning' : r.status === STATUS.GRADED ? 'pill--success' : ''] }, r.status === STATUS.NEEDS_GRADING ? 'To grade' : formatPercent(r.percentage)))))));
-    mount(content, h('div', { class: 'grd2', dataset: { testid: 'grading-split' } }, listPane, h('div', { class: ['grd2__detail', 'stack'], dataset: { testid: 'grading-detail' } }, ...detail)));
+    mount(content, h('div', { class: 'grd2', dataset: { testid: 'grading-split' } }, h('div', { class: 'grd2__side' }, listPane, breakdown), h('div', { class: ['grd2__detail', 'stack'], dataset: { testid: 'grading-detail' } }, ...detail)));
     listPane.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
     if (G.justSaved === row.submission_id) { G.justSaved = null; savedEl.hidden = false; setTimeout(() => { savedEl.hidden = true; }, 2200); }
     keysOff = bindGradingKeys();

@@ -1,4 +1,5 @@
 import { test, before, after } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { startEnv, withSession, tid, poll, waitText, unlockAdmin } from './helpers.mjs';
 
@@ -112,7 +113,35 @@ test('section headings and orbital diagram', () => withSession(env, {}, async (s
   await heads.first().waitFor();
   assert.equal(await heads.count(), 1);
   assert.match(await heads.first().textContent(), /Part A: Electron configuration/);
-  assert.match(await heads.first().textContent(), /8 pts/);
+  // Live section score (out of the questions this student got): updates as points are entered.
+  assert.match(await heads.first().textContent(), /Section score 0 \/ 4 pts\s*2 to grade/);
+  await page.locator(tid('points-orbN')).fill('2');
+  await page.locator(tid('points-config')).fill('1');
+  await waitText(heads.first().locator(tid('grade-section-score')), '3 / 4');
+  assert.equal(await heads.first().locator('.pill').isVisible(), false, 'no "to grade" pill once every answer has points');
+  // Rubric-style breakdown in the left column: one row per section, one block per question.
+  const bd = page.locator(tid('section-breakdown'));
+  const box = bd.locator(tid('section-score-input'));
+  await poll(async () => (await box.inputValue()) === '3', { message: 'section box shows 3' });
+  assert.equal(await bd.locator('.adm-secsum__blk').count(), 2);
+  assert.equal(await bd.locator('.adm-secsum__blk.is-full').count(), 1);
+  // Typing a section score spreads it over the section's questions.
+  await box.fill('4');
+  await box.press('Enter');
+  assert.equal(await page.locator(tid('points-orbN')).inputValue(), '3');
+  assert.equal(await page.locator(tid('points-config')).inputValue(), '1');
+  await box.fill('1.5');
+  await box.press('Enter');
+  assert.equal(await page.locator(tid('points-orbN')).inputValue(), '1.5');
+  assert.equal(await page.locator(tid('points-config')).inputValue(), '0');
+  await waitText(heads.first().locator(tid('grade-section-score')), '1.5 / 4');
+  await box.fill('9');
+  await box.press('Enter');
+  assert.equal(await box.getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.locator(tid('points-orbN')).inputValue(), '1.5');
+  // Chevron lists the section's questions.
+  await bd.locator('.adm-secsum__chev').nth(1).click();
+  await waitText(bd.locator('.adm-secsum__qs li').first(), /Q\d.*1\.5\/3/);
   const cell = page.locator(`${tid('grade-item')}[data-question="orbN"] dl`);
   assert.ok(await cell.locator('.orb, [role=img]').count() >= 1, 'orbital diagram rendered');
   assert.match(await cell.textContent(), /2p/);
@@ -138,4 +167,22 @@ test('Save & next with "Graded by" filled saves once (no repeat loop) on the las
   await page.waitForLoadState('networkidle');
   assert.equal(saves(s).length, 1, 'grade saved exactly once');
   assert.equal(await page.evaluate(() => localStorage.getItem('cw:gradedBy')), JSON.stringify('Ms. Rivera'));
+}));
+
+test('multi-part answers show every part: question, student answer, key and part points', () => withSession(env, {}, async (s) => {
+  const { page } = s;
+  s.serveTest('DEMOV4A', JSON.parse(readFileSync('data/tests/DEMOV4A.json', 'utf8')));
+  await openGrader(s, row({ test_code: 'DEMOV4A', test_title: 'V4 demo', score_total: 3, responses: [
+    { questionId: 'q1', type: 'multipart', questionText: 'Sodium reacts with water.', pointsPossible: 3, pointsEarned: 1, isCorrect: false, answered: true, needsGrading: false, manual: false,
+      givenAnswer: { a: 'b', b: '4' }, givenAnswerText: '(a) Hydrogen; (b) 4 mol', correctAnswerText: '(a) Hydrogen; (b) 2 mol' },
+  ] }));
+  const mp = page.locator(tid('grade-multipart'));
+  await mp.waitFor();
+  assert.match(await mp.textContent(), /Sodium metal is dropped into water/);
+  const a = mp.locator(tid('grade-part-a'));
+  const b = mp.locator(tid('grade-part-b'));
+  assert.match(await a.textContent(), /\(a\).*Which gas is released\?.*Student.*Hydrogen.*Correct.*Hydrogen/s);
+  assert.match(await a.locator('.pill').textContent(), /1 \/ 1 pt/);
+  assert.match(await b.textContent(), /How many moles.*Student.*4.*Correct.*2/s);
+  assert.match(await b.locator('.pill').textContent(), /0 \/ 2 pts/);
 }));

@@ -12,6 +12,8 @@ import { structureDiagram } from '../structure-view.js';
 import { lewisDiagram } from '../lewis-view.js';
 import { hotspotDiagram } from '../widgets/hotspot-stage.js';
 import { typeUI } from '../qtypes/registry.js';
+import { gradeQuestion, formatAnswer, correctAnswerText, displayQuestionText, isAnswered } from '../../lib/grading.js';
+import { partLabel } from '../../lib/qtypes/multipart.js';
 import { commentBankPicker } from '../comment-view.js';
 import { emptyState, fmtDate, round2 } from './common.js';
 import { sortRows, validatePoints, mergeGrade, mergeComment, pendingAfter, stepIndex, STATUS } from './stats.js';
@@ -30,6 +32,60 @@ export function answerDiagram(q, res, size = 'sm') {
     if (typeUI(res.type)?.review) return typeUI(res.type).review(q, res.givenAnswer, { key: false, size });
   } catch { /* fall back to text */ }
   return null;
+}
+
+/** Split stored "(a) x; (b) y" text into one string per label, or null when it doesn't line up. */
+function splitByLabels(text, labels) {
+  const s = String(text || '');
+  const starts = [];
+  let from = 0;
+  for (const l of labels) {
+    const at = s.indexOf(`(${l}) `, from);
+    if (at < 0) return null;
+    starts.push(at);
+    from = at + l.length + 3;
+  }
+  return starts.map((at, i) => s.slice(at + labels[i].length + 3, i + 1 < starts.length ? starts[i + 1] : s.length).replace(/;\s*$/, '').trim());
+}
+
+const hasVariables = (q) => !!(q && (q.variables || (q.parts || []).some((p) => p && (p.variables || p.answerFormula))));
+
+/**
+ * Every part of a multi-part answer for grading: stem, then for each part its label, question, the student's answer
+ * (with a diagram where the type draws one), the correct answer and the part's points. Returns null when the test
+ * definition isn't available. For randomized (algorithmic) questions the answers and key come from what was stored
+ * with the submission, and per-part points are left out (the drawn values aren't stored).
+ */
+export function multipartReview(q, res) {
+  const parts = q && q.type === 'multipart' && Array.isArray(q.parts) ? q.parts.filter((p) => p && typeof p === 'object') : [];
+  if (!parts.length || !res) return null;
+  const labels = parts.map((p, i) => partLabel(p, i));
+  const given = res.answered && res.givenAnswer && typeof res.givenAnswer === 'object' ? res.givenAnswer : {};
+  const algo = hasVariables(q);
+  const storedGiven = splitByLabels(res.givenAnswerText, labels);
+  const storedKey = splitByLabels(res.correctAnswerText, labels);
+  return h('div', { class: 'adm-mp', dataset: { testid: 'grade-multipart' } },
+    q.stem ? richText(q.stem, 'div', 'adm-mp__stem') : null,
+    algo ? h('p', { class: 'faint adm-mp__note' }, 'Numbers in this question were randomized for each student; the answers below are this student’s.') : null,
+    h('ol', { class: 'adm-mp__parts' }, parts.map((p, i) => {
+      const ans = given[p.id];
+      const answered = isAnswered(p, ans);
+      const g = algo ? null : gradeQuestion(p, ans);
+      const tone = !g || !answered ? '' : g.isCorrect ? 'pill--success' : g.pointsEarned > 0 ? 'pill--warning' : 'pill--danger';
+      const ptsText = g ? `${round2(g.pointsEarned)} / ${round2(g.pointsPossible)} pt${round2(g.pointsPossible) === 1 ? '' : 's'}` : `${round2(Number(p.points) || 0)} pt${Number(p.points) === 1 ? '' : 's'}`;
+      const studentText = storedGiven && algo ? storedGiven[i] : formatAnswer(p, ans);
+      const keyText = storedKey && algo ? storedKey[i] : correctAnswerText(p);
+      const diagram = answered ? answerDiagram(p, { type: p.type, answered: true, givenAnswer: ans }, 'sm') : null;
+      return h('li', { class: 'adm-mp__part', dataset: { testid: `grade-part-${p.id}` } },
+        h('div', { class: 'adm-mp__head' },
+          h('span', { class: 'adm-mp__label' }, `(${labels[i]})`),
+          h('span', { class: 'faint' }, TYPE_LABELS[p.type] || p.type || ''),
+          h('span', { class: ['pill', tone] }, answered ? ptsText : `Not answered · ${ptsText}`)),
+        richText(displayQuestionText(p), 'div', 'adm-resp__q'),
+        h('dl', { class: 'adm-resp__ans' },
+          h('dt', {}, 'Student'), h('dd', {}, answered ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', {}, studentText || '—')] : h('span', { class: 'faint' }, 'Not answered')),
+          keyText && keyText !== '—' ? [h('dt', {}, 'Correct'), h('dd', {}, keyText)] : null));
+    })));
 }
 
 const isManual = (res) => (typeof res.manual === 'boolean' ? res.manual : MANUAL_TYPES.includes(res.type));
@@ -208,7 +264,8 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
         h('div', { class: 'adm-resp__head' },
           h('strong', {}, r0.student_name || r0.student_email || 'Student'), h('span', { class: 'faint' }, r0.student_name ? r0.student_email : ''), unverifiedMark(r0),
           h('span', { class: 'faint' }, fmtDate(r0.timestamp)), status),
-        res0.answered
+        res0.answered && multipartReview(qDef, res0) ? h('div', { dataset: { testid: 'gbq-answer' } }, multipartReview(qDef, res0))
+        : res0.answered
           ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '', dataset: { testid: 'gbq-answer' } }, res0.givenAnswerText || '—')]
           : h('span', { class: 'faint', dataset: { testid: 'gbq-answer' } }, 'Not answered'),
         h('div', { class: 'adm-grade__pts' },
