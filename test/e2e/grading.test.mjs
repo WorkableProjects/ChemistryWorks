@@ -74,7 +74,7 @@ test('grading tab: grade an open-ended answer, save, and export grades', () => w
   assert.equal(s.gas.filter((b) => b.action === 'saveGrade').length, 0);
 
   await page.locator(tid('points-q2')).fill('3');
-  await waitText(page.locator(tid('grade-total')), '4 / 5 (80.0%)');
+  await waitText(page.locator(tid('grade-total')), '4 / 5 80.0%');
   await page.locator(tid('grade-note')).fill('Good reasoning.');
   await page.locator(tid('save-grade')).click();
   await poll(() => s.gas.some((b) => b.action === 'saveGrade'), { message: 'saveGrade POST' });
@@ -124,9 +124,9 @@ test('grading tab: rubric checkboxes fill in points for an open response', () =>
   await page.locator(tid('tab-grading')).click();
   await page.locator(tid('grading-row')).first().click();
   await page.locator(tid('rubric-q1-0')).check();
-  await waitText(page.locator(tid('grade-total')), '2 / 5 (40.0%)');
+  await waitText(page.locator(tid('grade-total')), '2 / 5 40.0%');
   await page.locator(tid('rubric-q1-1')).check();
-  await waitText(page.locator(tid('grade-total')), '5 / 5 (100.0%)');
+  await waitText(page.locator(tid('grade-total')), '5 / 5 100.0%');
   assert.equal(await page.locator(tid('points-q1')).inputValue(), '5');
 }));
 

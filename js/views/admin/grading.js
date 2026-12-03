@@ -13,7 +13,7 @@ import { cleanComments, MAX_COMMENT_CHARS } from '../../lib/comments.js';
 import { commentBody, commentBankPicker } from '../comment-view.js';
 import { withQuestionImage } from '../question-image.js';
 import { renderGradeByQuestion, answerDiagram, multipartReview } from './grade-by-question.js';
-import { skeleton, emptyState, downloadFile, fmtDate, round2, debounce } from './common.js';
+import { skeleton, emptyState, downloadFile, fmtDate, round2, debounce, gradeBadge } from './common.js';
 import { normalizeRow, filterRows, sortRows, toGradebookCsv, toClassroomCsv, formatPercent, applyGrades, validatePoints, isOverride, planBulk, summarizeBulk, BULK, STATUS, FILTER_RELEASED } from './stats.js';
 import { regradeRow } from '../../lib/regrade.js';
 import { adminCall } from '../../lib/api.js';
@@ -319,7 +319,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         h('td', { class: 'adm-td-email' }, r.student_email || '—', unverifiedMark(r)),
         h('td', {}, h('span', { class: 'adm-item__code adm-item__code--sm' }, r.test_code)),
         h('td', { class: 'adm-td-nowrap' }, fmtDate(r.timestamp)),
-        h('td', {}, r.status === STATUS.NEEDS_GRADING ? h('span', { class: 'faint' }, 'Pending') : `${round2(r.score_achieved)} / ${round2(r.score_total)} (${formatPercent(r.percentage)})`),
+        h('td', { class: 'adm-td-nowrap' }, r.status === STATUS.NEEDS_GRADING ? h('span', { class: 'faint' }, 'Pending') : [`${round2(r.score_achieved)} / ${round2(r.score_total)} `, gradeBadge(r.percentage, formatPercent(r.percentage))]),
         h('td', {}, statusPill(r.status), r.late ? h('span', { class: 'pill pill--warning', dataset: { testid: 'grading-late' } }, 'Late') : null,
           r.assignmentId && r.dueAt ? h('div', { class: 'faint', dataset: { testid: 'grading-due' } }, `Due ${fmtDate(r.dueAt)}`) : null),
         h('td', { dataset: { testid: 'grading-released' } }, r.released_at ? 'Yes' : '—',
@@ -363,6 +363,9 @@ export function renderGrading(root, ctx, { goSettings }) {
     const test = testCache.get(row.test_code) || null;
     const qById = new Map((test?.questions || []).map((q) => [q.id, q]));
     const inputs = new Map();   // questionId -> { input, res, possible, errorEl, overrideEl }
+    // Multi-part questions graded part by part: questionId -> [{ key, input, max }]. Part points are saved as extra
+    // grade keys "<questionId>::<partId>" (the backend scores only the question totals, which the parts add up to).
+    const partInputs = new Map();
     const comments = new Map(); // questionId -> textarea
     let currentQid = null;      // last question the teacher touched (number keys set its points)
     const totalEl = h('strong', { dataset: { testid: 'grade-total' } });
@@ -380,6 +383,10 @@ export function renderGrading(root, ctx, { goSettings }) {
         if (!v.ok || v.value == null) continue;
         // Store a grade only for manual answers or real overrides of the auto score.
         if (isManual(res) || res.needsGrading || isOverride(res, v.value) || Object.prototype.hasOwnProperty.call(saved, qid)) out[qid] = v.value;
+      }
+      for (const [qid, parts] of partInputs) {
+        if (out[qid] === undefined) continue;
+        for (const pt of parts) { const v = validatePoints(pt.input.value, pt.max); if (v.ok && v.value != null) out[pt.key] = v.value; }
       }
       return out;
     };
@@ -450,7 +457,7 @@ export function renderGrading(root, ctx, { goSettings }) {
     const updateTotal = () => {
       updateSections(currentGrades());
       const t = applyGrades(responses, currentGrades());
-      totalEl.textContent = `${t.scoreAchieved} / ${t.scoreTotal} (${formatPercent(t.percentage)})`;
+      totalEl.replaceChildren(`${t.scoreAchieved} / ${t.scoreTotal} `, gradeBadge(t.percentage, formatPercent(t.percentage)));
       sumTotalEl.textContent = `${t.scoreAchieved}`;
       sumMaxEl.textContent = `/${t.scoreTotal}`;
       const m = missing();
@@ -480,6 +487,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         const over = v.ok && isOverride(res, v.value);
         overrideEl.hidden = !over;
         if (over) overrideEl.lastChild.textContent = `Override · auto ${round2(res.pointsEarned)}`;
+        checkParts?.();
         updateTotal();
       };
       const set = (v) => { input.value = String(round2(v)); refreshPoints(); };
@@ -493,8 +501,42 @@ export function renderGrading(root, ctx, { goSettings }) {
         : res.isCorrect ? 'Auto: correct' : res.answered ? (res.pointsEarned > 0 ? 'Auto: partial' : 'Auto: incorrect') : 'Not answered';
       const tone = res.needsGrading ? 'pill--warning' : res.isCorrect ? 'pill--success' : res.answered && !manual ? 'pill--danger' : '';
 
-      // Multi-part: show every part (question, student answer, key, points) instead of one joined line.
-      const mpView = multipartReview(q, res);
+      // Multi-part: show every part (question, student answer, key, points) with its own points box; the parts add
+      // up to the question's points. Starts from saved part points, else each part's auto score.
+      const parts = [];
+      const partNote = h('p', { class: 'faint adm-mp__sum', hidden: true, dataset: { testid: `parts-sum-${res.questionId}` } });
+      const syncFromParts = () => {
+        let sum = 0;
+        let ok = true;
+        for (const pt of parts) {
+          const v = validatePoints(pt.input.value, pt.max);
+          pt.input.toggleAttribute('aria-invalid', !v.ok);
+          pt.input.classList.toggle('is-invalid', !v.ok);
+          if (!v.ok || v.value == null) ok = false; else sum += v.value;
+        }
+        if (ok) set(round2(sum));
+      };
+      const checkParts = () => {
+        if (!parts.length) return;
+        const vals = parts.map((pt) => validatePoints(pt.input.value, pt.max));
+        if (vals.some((v) => !v.ok || v.value == null)) { partNote.hidden = true; return; }
+        const sum = round2(vals.reduce((a, v) => a + v.value, 0));
+        const total = validatePoints(input.value, possible);
+        partNote.hidden = !total.ok || total.value == null || total.value === sum;
+        partNote.textContent = `The parts add up to ${sum}, but the question is set to ${total.value}.`;
+      };
+      const partControl = (p, label, auto) => {
+        const key = `${res.questionId}::${p.id}`;
+        const max = round2(Number(p.points) || 0);
+        const init = Object.prototype.hasOwnProperty.call(saved, key) ? saved[key] : auto;
+        const pin = h('input', { class: 'input adm-points adm-points--part', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: init == null ? '' : String(round2(init)),
+          'aria-label': `Points for part (${label}) of question ${i + 1} (out of ${max})`, dataset: { testid: `part-points-${res.questionId}-${p.id}` },
+          on: { input: () => syncFromParts(), focus: () => { currentQid = res.questionId; } } });
+        parts.push({ key, input: pin, max });
+        return h('label', { class: 'adm-inline adm-mp__pts' }, h('span', { class: 'field__label' }, 'Points'), pin, h('span', { class: 'muted' }, `/ ${max}`));
+      };
+      const mpView = multipartReview(q, res, { partControl });
+      if (mpView && parts.length) { partInputs.set(res.questionId, parts); mpView.append(partNote); }
       // Diagram of the student's answer (orbital / Lewis structure / Lewis dots) above the text.
       const diagram = mpView ? null : answerDiagram(q, res, 'sm');
       const answerCell = res.answered
@@ -517,7 +559,10 @@ export function renderGrading(root, ctx, { goSettings }) {
       comments.set(res.questionId, ta);
       renderPreview();
 
-      const quick = (name, val, text) => h('button', { class: 'btn btn--subtle btn--sm', type: 'button', dataset: { testid: `grade-${name}-${res.questionId}` }, on: { click: () => set(val) } }, text);
+      // Full / Zero also fill every part; Half sets the question only.
+      const quick = (name, val, text) => h('button', { class: 'btn btn--subtle btn--sm', type: 'button', dataset: { testid: `grade-${name}-${res.questionId}` }, on: { click: () => {
+        if (parts.length && (name === 'full' || name === 'zero')) { for (const pt of parts) pt.input.value = String(name === 'full' ? pt.max : 0); syncFromParts(); } else set(val);
+      } } }, text);
       const card = h('li', { class: ['adm-resp', 'adm-grade', res.needsGrading && 'is-pending'], dataset: { testid: 'grade-item', question: res.questionId }, on: { focusin: () => { currentQid = res.questionId; } } },
         h('div', { class: 'adm-resp__head' },
           h('strong', {}, `Q${i + 1}`),
@@ -783,7 +828,9 @@ export function renderGrading(root, ctx, { goSettings }) {
         pos >= 0 ? h('span', { class: 'faint' }, `${pos + 1} of ${list.length}`) : null, exportBtn, prevBtn, nextBtn),
       h('section', { class: 'card stack', 'aria-label': 'Submission details' },
         h('div', { class: 'adm-toolbar adm-toolbar--wrap' },
-          h('h3', { class: 'adm-h3' }, row.student_name || row.student_email || 'Student'),
+          h('h3', { class: 'adm-h3' }, row.student_email
+            ? h('a', { class: 'hub-link', href: studentHref(row.student_email), title: 'Open student overview', dataset: { testid: 'grader-student-link' } }, row.student_name || row.student_email)
+            : (row.student_name || 'Student')),
           statusPill(row.status), unverifiedMark(row), h('span', { class: 'spacer' }), retakeBtn,
           h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'extend-window' }, on: { click: () => openAccommodationEditor(ctx, { email: row.student_email, testCode: row.test_code }) } }, icon('clock', { size: 16 }), 'Extend / accommodations')),
         row.flags && row.flags.questions && Object.keys(row.flags.questions).length ? h('div', { class: 'notice notice--warning', dataset: { testid: 'student-flags' } }, icon('flag'),
@@ -808,7 +855,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         class: 'grd2__row', type: 'button', 'aria-current': r.submission_id === row.submission_id ? 'true' : null, dataset: { testid: 'grading-split-row', id: r.submission_id },
         on: { click: () => { if (r.submission_id !== row.submission_id) go(r); } },
       }, h('span', { class: 'grd2__name' }, r.student_name || r.student_email || 'Student'),
-      h('span', { class: ['pill', r.status === STATUS.NEEDS_GRADING ? 'pill--warning' : r.status === STATUS.GRADED ? 'pill--success' : ''] }, r.status === STATUS.NEEDS_GRADING ? 'To grade' : formatPercent(r.percentage)))))));
+      r.status === STATUS.NEEDS_GRADING ? h('span', { class: 'pill pill--warning' }, 'To grade') : gradeBadge(r.percentage, formatPercent(r.percentage)))))));
     mount(content, h('div', { class: 'grd2', dataset: { testid: 'grading-split' } }, h('div', { class: 'grd2__side' }, listPane, breakdown), h('div', { class: ['grd2__detail', 'stack'], dataset: { testid: 'grading-detail' } }, ...detail)));
     listPane.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
     if (G.justSaved === row.submission_id) { G.justSaved = null; savedEl.hidden = false; setTimeout(() => { savedEl.hidden = true; }, 2200); }

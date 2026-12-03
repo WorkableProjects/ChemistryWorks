@@ -11,3 +11,41 @@
 .admin-student .as-h { margin: 0; font-size: 16px; font-weight: 600; }
 .admin-student .as-tile { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 24px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-sunken); font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
 .admin-student .as-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* Overview: summary tiles, assignment status bar, feedback. */
+.admin-student .as-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+.admin-student .as-stat { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.admin-student .as-stat__label { font-size: 13px; color: var(--text-muted); }
+.admin-student .as-stat__value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.admin-student .as-stat__sub { font-size: 13px; color: var(--text-faint); }
+.admin-student .as-stat--danger .as-stat__value { color: var(--danger-ink); }
+.admin-student .as-stat--warning .as-stat__sub { color: var(--warning); }
+.admin-student .as-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--bg-sunken); gap: 2px; }
+.admin-student .as-bar__seg { display: block; min-width: 6px; }
+.admin-student .as-bar__seg--released, .admin-student .as-bar__seg--graded, .admin-student .as-bar__seg--turned_in { background: var(--success); }
+.admin-student .as-bar__seg--late { background: var(--warning); }
+.admin-student .as-bar__seg--in_progress { background: var(--primary); }
+.admin-student .as-bar__seg--not_started { background: var(--border-strong); }
+.admin-student .as-bar__seg--missing { background: var(--danger); }
+.admin-student .as-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: 13px; color: var(--text-muted); }
+.admin-student .as-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.admin-student .as-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.admin-student .as-fb { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.admin-student .as-fb__item { display: flex; flex-direction: column; gap: var(--space-2); }
+.admin-student .as-fb__item + .as-fb__item { padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.admin-student .as-fb__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.admin-student .as-fb__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.admin-student .as-fb__list > li { padding: var(--space-2) var(--space-3); border-left: 3px solid var(--primary-line); background: var(--bg-sunken); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.admin-student .as-fb__q { display: flex; gap: var(--space-2); align-items: baseline; font-size: 13px; margin-bottom: 2px; }
+.admin-student .as-fb__qtext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.admin-student .as-fb__note { margin: 0; font-size: 14px; }
+.admin-student .as-stat--grade-a { border-color: var(--grade-a); background: var(--grade-a-soft); }
+.admin-student .as-stat--grade-a .as-stat__value { color: var(--grade-a); }
+.admin-student .as-stat--grade-b { border-color: var(--grade-b); background: var(--grade-b-soft); }
+.admin-student .as-stat--grade-b .as-stat__value { color: var(--grade-b); }
+.admin-student .as-stat--grade-c { border-color: var(--grade-c); background: var(--grade-c-soft); }
+.admin-student .as-stat--grade-c .as-stat__value { color: var(--grade-c); }
+.admin-student .as-stat--grade-d { border-color: var(--grade-d); background: var(--grade-d-soft); }
+.admin-student .as-stat--grade-d .as-stat__value { color: var(--grade-d); }
+.admin-student .as-stat--grade-f { border-color: var(--grade-f); background: var(--grade-f-soft); }
+.admin-student .as-stat--grade-f .as-stat__value { color: var(--grade-f); }

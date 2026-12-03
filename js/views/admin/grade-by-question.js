@@ -20,6 +20,7 @@ import { sortRows, validatePoints, mergeGrade, mergeComment, pendingAfter, stepI
 import { unverifiedMark } from './identity-mark.js';
 import { adminTagOptions, adminTagStats, tagIds } from '../../lib/tag-stats.js';
 import { tagSummary } from '../tag-summary.js';
+import { studentHref } from './hub/data.js';
 
 /** Diagram of a student's drawing-type answer (orbital / Lewis structure / Lewis dots / hotspot), or null. */
 export function answerDiagram(q, res, size = 'sm') {
@@ -56,7 +57,7 @@ const hasVariables = (q) => !!(q && (q.variables || (q.parts || []).some((p) => 
  * definition isn't available. For randomized (algorithmic) questions the answers and key come from what was stored
  * with the submission, and per-part points are left out (the drawn values aren't stored).
  */
-export function multipartReview(q, res) {
+export function multipartReview(q, res, { partControl } = {}) {
   const parts = q && q.type === 'multipart' && Array.isArray(q.parts) ? q.parts.filter((p) => p && typeof p === 'object') : [];
   if (!parts.length || !res) return null;
   const labels = parts.map((p, i) => partLabel(p, i));
@@ -80,7 +81,8 @@ export function multipartReview(q, res) {
         h('div', { class: 'adm-mp__head' },
           h('span', { class: 'adm-mp__label' }, `(${labels[i]})`),
           h('span', { class: 'faint' }, TYPE_LABELS[p.type] || p.type || ''),
-          h('span', { class: ['pill', tone] }, answered ? ptsText : `Not answered · ${ptsText}`)),
+          h('span', { class: ['pill', tone] }, partControl ? (g ? `Auto: ${round2(g.pointsEarned)} / ${round2(g.pointsPossible)}` : answered ? 'Answered' : 'Not answered') : answered ? ptsText : `Not answered · ${ptsText}`),
+          partControl ? partControl(p, labels[i], g && answered ? g.pointsEarned : g ? 0 : null) : null),
         richText(displayQuestionText(p), 'div', 'adm-resp__q'),
         h('dl', { class: 'adm-resp__ans' },
           h('dt', {}, 'Student'), h('dd', {}, answered ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', {}, studentText || '—')] : h('span', { class: 'faint' }, 'Not answered')),
@@ -262,7 +264,7 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
       const manual = isManual(res0);
       const el = h('li', { class: ['adm-resp', 'adm-gbq__row', res0.needsGrading && 'is-pending'], tabindex: i === 0 ? '0' : '-1', 'aria-label': `${r0.student_name || r0.student_email}, student ${i + 1}`, dataset: { testid: 'gbq-row', submission: r0.submission_id } },
         h('div', { class: 'adm-resp__head' },
-          h('strong', {}, r0.student_name || r0.student_email || 'Student'), h('span', { class: 'faint' }, r0.student_name ? r0.student_email : ''), unverifiedMark(r0),
+          h('strong', {}, r0.student_email ? h('a', { class: 'hub-link', href: studentHref(r0.student_email), dataset: { testid: 'gbq-student-link' } }, r0.student_name || r0.student_email) : (r0.student_name || 'Student')), h('span', { class: 'faint' }, r0.student_name ? r0.student_email : ''), unverifiedMark(r0),
           h('span', { class: 'faint' }, fmtDate(r0.timestamp)), status),
         res0.answered && multipartReview(qDef, res0) ? h('div', { dataset: { testid: 'gbq-answer' } }, multipartReview(qDef, res0))
         : res0.answered

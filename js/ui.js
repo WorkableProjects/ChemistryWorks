@@ -315,7 +315,7 @@ export function toast(message, { type = 'info', timeout = 3200, action = null } 
  *               dismissible: true, testid: 'submit-modal', onClose })
  * Focus is trapped inside while open; Escape closes when dismissible.
  */
-export function openModal({ title, body, actions = [], dismissible = true, testid = 'modal', onClose, wide = false } = {}) {
+export function openModal({ title, body, actions = [], dismissible = true, testid = 'modal', onClose, wide = false, drawer = false } = {}) {
   const root = document.getElementById('modal-root');
   const previouslyFocused = document.activeElement;
   let closed = false;
@@ -337,12 +337,16 @@ export function openModal({ title, body, actions = [], dismissible = true, testi
       on: { click: () => a.onClick ? a.onClick(close) : close() },
     }, a.label),
   );
-  const dialog = h('div', { class: ['modal', wide && 'modal--wide'], role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, dataset: { testid } },
-    h('h2', { class: 'modal__title', id: titleId }, title || ''),
+  // drawer: a full-height panel that slides in from the right, with a close button in its header.
+  const dialog = h('div', { class: ['modal', wide && 'modal--wide', drawer && 'modal--drawer'], role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1', dataset: { testid } },
+    drawer
+      ? h('div', { class: 'modal__bar' }, h('h2', { class: 'modal__title', id: titleId }, title || ''),
+        h('button', { class: 'btn btn--subtle btn--sm modal__close', type: 'button', 'aria-label': 'Close', dataset: { testid: `${testid}-close` }, on: { click: () => close() } }, icon('x', { size: 18 })))
+      : h('h2', { class: 'modal__title', id: titleId }, title || ''),
     h('div', { class: 'modal__body' }, typeof body === 'string' ? h('p', {}, body) : body),
     buttons.length ? h('div', { class: 'modal__actions' }, buttons) : null,
   );
-  const overlay = h('div', { class: 'modal-overlay', on: { mousedown: (e) => { if (dismissible && e.target === overlay) close(); } } }, dialog);
+  const overlay = h('div', { class: ['modal-overlay', drawer && 'modal-overlay--drawer'], on: { mousedown: (e) => { if (dismissible && e.target === overlay) close(); } } }, dialog);
   function onKey(e) {
     if (e.key === 'Escape' && dismissible) { e.stopPropagation(); close(); }
     if (e.key === 'Tab') {

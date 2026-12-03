@@ -8,6 +8,7 @@ import { adminKey, hasAdminAuth } from '../../lib/admin-session.js';
 import { getUser } from '../../lib/auth.js';
 import { releaseAll } from '../../lib/api.js';
 import { resultsResource, publishedTestsResource, logResource } from './data.js';
+import { studentHref } from './hub/data.js';
 import { checkBackendVersion } from '../../lib/version-check.js';
 import { getDrafts } from '../../lib/tests.js';
 import { normalizeTest } from '../../lib/schema.js';
@@ -60,7 +61,7 @@ export function computeDashboard({ rows = [], tests = [], log = [], now = Date.n
     if (c != null && c >= now && c <= now + 7 * DAY) schedule.push({ code: t.code, title: t.title || '', kind: 'closes', at: c, today: c - now < DAY });
   }
   schedule.sort((a, b) => a.at - b.at);
-  const recentSubmissions = dated.slice(0, 5).map(({ r }) => ({ name: r.student_name || r.student_email, code: r.test_code, at: r.timestamp, status: r.status }));
+  const recentSubmissions = dated.slice(0, 5).map(({ r }) => ({ name: r.student_name || r.student_email, email: r.student_email, code: r.test_code, at: r.timestamp, status: r.status }));
   return {
     toGrade, toGradeTotal: toGrade.reduce((s, x) => s + x.n, 0),
     unreleased, unreleasedTotal: unreleased.reduce((s, x) => s + x.n, 0),
@@ -171,7 +172,7 @@ export function renderDashboard(root, ctx, { go, newTest, openInBuilder, goSetti
     }
     if (haveRows && data.recentSubmissions.length) {
       cards.push(card('Recent activity', 'inbox', h('ul', { class: 'dash-list' }, data.recentSubmissions.map((s) => h('li', {},
-        h('strong', {}, s.name || 'Student'), h('span', { class: 'muted' }, `${s.code} · ${fmtDate(s.at)}`)))), { testid: 'dash-activity' }));
+        h('strong', {}, s.email ? h('a', { class: 'hub-link', href: studentHref(s.email), dataset: { testid: 'dash-student-link' } }, s.name || s.email) : (s.name || 'Student')), h('span', { class: 'muted' }, `${s.code} · ${fmtDate(s.at)}`)))), { testid: 'dash-activity' }));
     }
     if (haveLog) {
       cards.push(card('Admin actions', 'list', h('ul', { class: 'dash-list' }, data.recentLog.map((l) => h('li', {},
