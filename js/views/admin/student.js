@@ -129,7 +129,7 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
           h('div', {}, h('dt', {}, 'Last seen'), h('dd', {}, p.lastSeen ? fmtDate(p.lastSeen) : 'Never')),
           h('div', {}, h('dt', {}, 'Streak'), h('dd', {}, mono(`${p.streakDays || 0} day${p.streakDays === 1 ? '' : 's'}`))))),
       h('div', { class: 'as-stats', dataset: { testid: 'student-stats' } },
-        tile('Average', st.average === null ? '—' : pct(st.average), st.average === null ? 'graded tests' : `Grade ${letterGrade(st.average)} · graded tests`, st.average === null ? '' : `grade-${letterGrade(st.average).toLowerCase()}`),
+        tile('Average', st.average === null ? '—' : pct(st.average), st.average === null ? 'graded tests' : `Grade ${letterGrade(st.average)} · graded tests`, st.average === null ? '' : `grade-${letterGrade(st.average)[0].toLowerCase()}`),
         tile('Assignments done', assigns ? `${st.done} / ${st.assigned}` : '…', assigns && st.assigned ? pct((st.done / st.assigned) * 100) : ''),
         tile('Missing', assigns ? String(st.missing) : '…', st.late ? `${st.late} late` : '', st.missing ? 'danger' : ''),
         tile('Tests submitted', String(st.submitted), st.waiting ? `${st.waiting} waiting for grading` : 'all graded', st.waiting ? 'warning' : '')),

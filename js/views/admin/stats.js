@@ -1,12 +1,19 @@
 // Pure (DOM-free) helpers for the admin Grading tab: row normalization, filters, grades, gradebook CSV. Unit-testable under node.
 
 /** Format a percentage with one decimal: 82.43 -> "82.4%". */
-/** Letter grade for a percentage: 90+ A, 80+ B, 70+ C, 60+ D, else F. null for a missing value. */
+// Grading scale (teacher's): 100+ A+, 93 A, 90 A-, 87 B+, 83 B, 80 B-, 77 C+, 73 C, 70 C-, 67 D+, 63 D, 60 D-, below 60 F.
+const SCALE = [[100, 'A+'], [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'], [73, 'C'], [70, 'C-'], [67, 'D+'], [63, 'D'], [60, 'D-']];
+
+/** Letter grade for a percentage on the scale above ("A+" ... "F"). null for a missing value. */
 export function letterGrade(pct) {
   const n = Number(pct);
   if (pct === null || pct === undefined || pct === '' || !Number.isFinite(n)) return null;
-  return n >= 90 ? 'A' : n >= 80 ? 'B' : n >= 70 ? 'C' : n >= 60 ? 'D' : 'F';
+  const hit = SCALE.find(([min]) => n >= min);
+  return hit ? hit[1] : 'F';
 }
+
+/** CSS suffix for a letter grade: "A+" -> "a-plus", "B" -> "b", "C-" -> "c-minus". */
+export const gradeClass = (letter) => (letter ? letter[0].toLowerCase() + (letter[1] === '+' ? '-plus' : letter[1] === '-' ? '-minus' : '') : '');
 
 export function formatPercent(n) {
   return `${(Math.round((Number(n) || 0) * 10) / 10).toFixed(1)}%`;
