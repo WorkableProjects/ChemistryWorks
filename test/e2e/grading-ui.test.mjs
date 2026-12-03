@@ -186,3 +186,28 @@ test('multi-part answers show every part: question, student answer, key and part
   assert.match(await b.textContent(), /How many moles.*Student.*4.*Correct.*2/s);
   assert.match(await b.locator('.pill').textContent(), /0 \/ 2 pts/);
 }));
+
+test('clicking a student name opens the teacher-only overview panel with stats and feedback', () => withSession(env, {}, async (s) => {
+  const { page } = s;
+  await openGrader(s, row({ status: 'Graded', grades: { orbN: 2, config: 1 }, final_score: 4, comments: { config: 'Check your **3s** electron' }, teacher_note: 'Talk after class', released_at: '2026-03-02T00:00:00Z' }));
+  const base = s.onGas;
+  s.onGas = (body) => {
+    if (body.action === 'getStudentProfileAdmin') return { result: 'success', profile: { email: 'ada@example.org', name: 'Ada Lovelace', lastSeen: '2026-03-01T10:00:00Z', streakDays: 2 },
+      classes: [{ id: 'c1', name: 'Chem P1', period: '1' }], attempts: [], accommodations: [],
+      results: [{ testCode: 'CHEMV2', title: 'Electrons & Bonding', submittedAt: '2026-03-01T10:00:00Z', status: 'Graded', scoreAchieved: 4, scoreTotal: 5, percentage: 80, released: true }] };
+    return base(body);
+  };
+  await page.locator(tid('grader-student-link')).click();
+  const panel = page.locator(tid('student-panel'));
+  await panel.waitFor();
+  await panel.locator(tid('student-stats')).waitFor();
+  assert.match(await panel.locator(tid('student-stats')).textContent(), /Average\s*80%/);
+  const fb = panel.locator(tid('student-feedback-item')).first();
+  await fb.waitFor();
+  assert.match(await fb.textContent(), /Q\d.*Check your 3s electron/s);
+  assert.match(await fb.textContent(), /Private note \(teachers only\)\s*Talk after class/);
+  // The grader is still underneath; closing returns to it.
+  await page.locator(tid('student-panel-close')).click();
+  await panel.waitFor({ state: 'detached' });
+  assert.ok(await page.locator(tid('grading-detail')).isVisible());
+}));

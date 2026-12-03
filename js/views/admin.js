@@ -15,7 +15,7 @@ import { renderAccommodations } from './admin/accommodations.js';
 import { renderLive } from './admin/live.js';
 import { renderImport } from './admin/import.js';
 import { renderTags } from './admin/tags.js';
-import { renderStudent } from './admin/student.js';
+import { renderStudent, installStudentLinks } from './admin/student.js';
 
 import { renderSettings } from './admin/settings.js';
 import { mountPalette } from './admin/palette.js';
@@ -137,6 +137,8 @@ export function render(root, ctx, params = {}) {
   }
 
   mount(root, shell.el);
+  // Linked student names open the teacher-only student overview in a slide-in panel.
+  const offStudentLinks = installStudentLinks(root, ctx, { go: select });
   drawTab();
   shell.setRecent(load('adminRecent', []));
 
@@ -147,6 +149,7 @@ export function render(root, ctx, params = {}) {
   ] });
 
   return () => {
+    offStudentLinks();
     palette?.destroy();
     shell.destroy();
     try { tabCleanup?.(); } catch (e) { console.error(e); }

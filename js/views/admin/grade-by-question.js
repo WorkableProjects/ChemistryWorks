@@ -20,6 +20,7 @@ import { sortRows, validatePoints, mergeGrade, mergeComment, pendingAfter, stepI
 import { unverifiedMark } from './identity-mark.js';
 import { adminTagOptions, adminTagStats, tagIds } from '../../lib/tag-stats.js';
 import { tagSummary } from '../tag-summary.js';
+import { studentHref } from './hub/data.js';
 
 /** Diagram of a student's drawing-type answer (orbital / Lewis structure / Lewis dots / hotspot), or null. */
 export function answerDiagram(q, res, size = 'sm') {
@@ -262,7 +263,7 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
       const manual = isManual(res0);
       const el = h('li', { class: ['adm-resp', 'adm-gbq__row', res0.needsGrading && 'is-pending'], tabindex: i === 0 ? '0' : '-1', 'aria-label': `${r0.student_name || r0.student_email}, student ${i + 1}`, dataset: { testid: 'gbq-row', submission: r0.submission_id } },
         h('div', { class: 'adm-resp__head' },
-          h('strong', {}, r0.student_name || r0.student_email || 'Student'), h('span', { class: 'faint' }, r0.student_name ? r0.student_email : ''), unverifiedMark(r0),
+          h('strong', {}, r0.student_email ? h('a', { class: 'hub-link', href: studentHref(r0.student_email), dataset: { testid: 'gbq-student-link' } }, r0.student_name || r0.student_email) : (r0.student_name || 'Student')), h('span', { class: 'faint' }, r0.student_name ? r0.student_email : ''), unverifiedMark(r0),
           h('span', { class: 'faint' }, fmtDate(r0.timestamp)), status),
         res0.answered && multipartReview(qDef, res0) ? h('div', { dataset: { testid: 'gbq-answer' } }, multipartReview(qDef, res0))
         : res0.answered

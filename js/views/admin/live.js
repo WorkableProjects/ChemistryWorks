@@ -1,5 +1,6 @@
 // Admin › Live monitor: who has started a test, how far along, time left, who submitted, who went idle
 // (no ping for 3 minutes). Auto-refreshes every 30 s while open. Students' runners ping every 60 s.
+import { studentHref } from './hub/data.js';
 import { h, mount, icon } from '../../ui.js';
 import { adminCall } from '../../lib/api.js';
 import { hasAdminAuth } from '../../lib/admin-session.js';
@@ -35,7 +36,7 @@ export function renderLive(root, ctx, { goSettings } = {}) {
       h('div', { class: 'adm-table-wrap' }, h('table', { class: 'adm-table' },
         h('thead', {}, h('tr', {}, ['Student', 'Test', 'Progress', 'Time left', 'Status', 'Last seen'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, list.map((st) => h('tr', { dataset: { testid: `live-row-${st.email}` } },
-          h('td', {}, st.name || st.email, h('div', { class: 'faint' }, st.email)), h('td', {}, st.testCode),
+          h('td', {}, st.email ? h('a', { class: 'hub-link', href: studentHref(st.email), dataset: { testid: 'live-student-link' } }, st.name || st.email) : (st.name || '—'), h('div', { class: 'faint' }, st.email)), h('td', {}, st.testCode),
           h('td', {}, h('span', { class: 'adm-live-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(st.total || 0), 'aria-valuenow': String(st.answered), 'aria-label': `${st.answered} of ${st.total} answered` },
             h('span', { class: 'adm-live-bar__fill', style: { transform: `scaleX(${st.total ? Math.min(1, st.answered / st.total) : 0})` } })), ` ${st.answered} / ${st.total}`),
           h('td', {}, st.timeLeft === null ? '—' : formatDuration(st.timeLeft)),

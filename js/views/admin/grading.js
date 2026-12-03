@@ -783,7 +783,9 @@ export function renderGrading(root, ctx, { goSettings }) {
         pos >= 0 ? h('span', { class: 'faint' }, `${pos + 1} of ${list.length}`) : null, exportBtn, prevBtn, nextBtn),
       h('section', { class: 'card stack', 'aria-label': 'Submission details' },
         h('div', { class: 'adm-toolbar adm-toolbar--wrap' },
-          h('h3', { class: 'adm-h3' }, row.student_name || row.student_email || 'Student'),
+          h('h3', { class: 'adm-h3' }, row.student_email
+            ? h('a', { class: 'hub-link', href: studentHref(row.student_email), title: 'Open student overview', dataset: { testid: 'grader-student-link' } }, row.student_name || row.student_email)
+            : (row.student_name || 'Student')),
           statusPill(row.status), unverifiedMark(row), h('span', { class: 'spacer' }), retakeBtn,
           h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'extend-window' }, on: { click: () => openAccommodationEditor(ctx, { email: row.student_email, testCode: row.test_code }) } }, icon('clock', { size: 16 }), 'Extend / accommodations')),
         row.flags && row.flags.questions && Object.keys(row.flags.questions).length ? h('div', { class: 'notice notice--warning', dataset: { testid: 'student-flags' } }, icon('flag'),
