@@ -182,9 +182,13 @@ test('multi-part answers show every part: question, student answer, key and part
   const a = mp.locator(tid('grade-part-a'));
   const b = mp.locator(tid('grade-part-b'));
   assert.match(await a.textContent(), /\(a\).*Which gas is released\?.*Student.*Hydrogen.*Correct.*Hydrogen/s);
-  assert.match(await a.locator('.pill').textContent(), /1 \/ 1 pt/);
+  assert.match(await a.locator('.pill').textContent(), /Auto: 1 \/ 1/);
+  assert.equal(await page.locator(tid('part-points-q1-a')).inputValue(), '1');
   assert.match(await b.textContent(), /How many moles.*Student.*4.*Correct.*2/s);
-  assert.match(await b.locator('.pill').textContent(), /0 \/ 2 pts/);
+  assert.match(await b.locator('.pill').textContent(), /Auto: 0 \/ 2/);
+  // Grading part by part: the parts add up to the question's points.
+  await page.locator(tid('part-points-q1-b')).fill('1.5');
+  assert.equal(await page.locator(tid('points-q1')).inputValue(), '2.5');
 }));
 
 test('clicking a student name opens the teacher-only overview panel with stats and feedback', () => withSession(env, {}, async (s) => {
