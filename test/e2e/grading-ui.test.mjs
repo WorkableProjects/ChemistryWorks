@@ -112,7 +112,17 @@ test('section headings and orbital diagram', () => withSession(env, {}, async (s
   await heads.first().waitFor();
   assert.equal(await heads.count(), 1);
   assert.match(await heads.first().textContent(), /Part A: Electron configuration/);
-  assert.match(await heads.first().textContent(), /8 pts/);
+  // Live section score (out of the questions this student got): updates as points are entered.
+  assert.match(await heads.first().textContent(), /Section score 0 \/ 4 pts\s*2 to grade/);
+  await page.locator(tid('points-orbN')).fill('2');
+  await page.locator(tid('points-config')).fill('1');
+  await waitText(heads.first().locator(tid('grade-section-score')), '3 / 4');
+  assert.equal(await heads.first().locator('.pill').isVisible(), false, 'no "to grade" pill once every answer has points');
+  // Rubric-style breakdown in the left column: one row per section, one block per question.
+  const bd = page.locator(tid('section-breakdown'));
+  await waitText(bd.locator('.adm-secsum__box'), '3/4');
+  assert.equal(await bd.locator('.adm-secsum__blk').count(), 2);
+  assert.equal(await bd.locator('.adm-secsum__blk.is-full').count(), 1);
   const cell = page.locator(`${tid('grade-item')}[data-question="orbN"] dl`);
   assert.ok(await cell.locator('.orb, [role=img]').count() >= 1, 'orbital diagram rendered');
   assert.match(await cell.textContent(), /2p/);

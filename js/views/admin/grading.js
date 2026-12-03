@@ -389,14 +389,42 @@ export function renderGrading(root, ctx, { goSettings }) {
       return cleanComments(map);
     };
     const missing = () => [...inputs.entries()].filter(([qid, { input, res }]) => res.needsGrading && input.value.trim() === '').length;
+    // Per-section score breakdown (header summary + each section heading), updated live as points change.
+    const sectionScores = []; // { title, rs, el, heads: [{ scoreEl, pendingEl, maxEl?, blocks? }] }
+    const sumTotalEl = h('strong', { dataset: { testid: 'section-breakdown-total' } });
+    const sumMaxEl = h('span', { class: 'adm-secsum__max' });
+    const qNum = new Map(); // response -> displayed question number
+    const updateSections = (grades) => {
+      for (const s of sectionScores) {
+        const t = applyGrades(s.rs, grades);
+        const pending = s.rs.filter((r) => r.needsGrading && inputs.get(r.questionId)?.input.value.trim() === '').length;
+        for (const hd of s.heads) {
+          hd.scoreEl.textContent = hd.maxEl ? String(t.scoreAchieved) : `${t.scoreAchieved} / ${t.scoreTotal}`;
+          if (hd.maxEl) hd.maxEl.textContent = `/${t.scoreTotal}`;
+          hd.pendingEl.hidden = !pending;
+          hd.pendingEl.textContent = `${pending} to grade`;
+          hd.blocks?.forEach((b, k) => {
+            const r = t.responses[k];
+            const open = r.needsGrading && inputs.get(r.questionId)?.input.value.trim() === '';
+            const max = Number(r.pointsPossible) || 0;
+            const got = Number(r.pointsEarned) || 0;
+            b.className = `adm-secsum__blk${open ? ' is-open' : max > 0 && got >= max ? ' is-full' : got > 0 ? ' is-part' : ''}`;
+          });
+        }
+      }
+    };
     const updateTotal = () => {
+      updateSections(currentGrades());
       const t = applyGrades(responses, currentGrades());
       totalEl.textContent = `${t.scoreAchieved} / ${t.scoreTotal} (${formatPercent(t.percentage)})`;
+      sumTotalEl.textContent = `${t.scoreAchieved}`;
+      sumMaxEl.textContent = `/${t.scoreTotal}`;
       const m = missing();
       warnEl.textContent = m ? `${m} open-ended ${m === 1 ? 'answer needs' : 'answers need'} points.` : '';
     };
 
     function buildCard(res, i) {
+      qNum.set(res, i + 1);
       const q = qById.get(res.questionId) || null;
       const possible = Number(res.pointsPossible) || 0;
       const manual = isManual(res);
@@ -494,13 +522,41 @@ export function renderGrading(root, ctx, { goSettings }) {
       }).filter((g) => g.rs.length);
       const extra = responses.filter((r) => !used.has(r));
       if (extra.length) groups.push({ section: null, points: null, rs: extra });
-      body = h('div', { class: 'adm-grade__sections' }, groups.map((g) => h('section', { class: 'adm-grade__section' },
-        g.section ? h('h4', { class: 'adm-grade__sectionhead', dataset: { testid: 'grade-section' } }, g.section.title || 'Section',
-          h('span', { class: 'faint' }, ` · ${round2(g.points)} pt${round2(g.points) === 1 ? '' : 's'}`)) : null,
-        h('ol', { class: 'adm-resps' }, g.rs.map((r) => buildCard(r, n++))))));
+      body = h('div', { class: 'adm-grade__sections' }, groups.map((g, gi) => {
+        if (!g.section) return h('section', { class: 'adm-grade__section' }, h('ol', { class: 'adm-resps' }, g.rs.map((r) => buildCard(r, n++))));
+        const title = g.section.title || 'Section';
+        const scoreEl = h('strong', { dataset: { testid: 'grade-section-score' } });
+        const pendingEl = h('span', { class: 'pill pill--warning', hidden: true });
+        const el = h('section', { class: 'adm-grade__section', id: `grade-sec-${gi}`, tabindex: '-1', 'aria-label': title },
+          h('div', { class: 'adm-grade__sectionhead', dataset: { testid: 'grade-section' } },
+            h('h4', {}, title),
+            h('span', { class: 'adm-grade__sectionscore' }, 'Section score ', scoreEl, ' pts', pendingEl)),
+          h('ol', { class: 'adm-resps' }, g.rs.map((r) => buildCard(r, n++))));
+        sectionScores.push({ title, rs: g.rs, el, heads: [{ scoreEl, pendingEl }] });
+        return el;
+      }));
     } else {
       body = responses.length ? h('ol', { class: 'adm-resps' }, responses.map((r, i) => buildCard(r, i))) : null;
     }
+
+    // Section breakdown (like a Classroom rubric), shown in the left column under the student list.
+    // One block per question: filled = full points, half = partial, outlined = still needs points.
+    const breakdown = sectionScores.length ? h('section', { class: 'grd2__panel adm-secsum', 'aria-label': 'Score by section', dataset: { testid: 'section-breakdown' } },
+      h('div', { class: 'adm-secsum__head' }, h('span', {}, 'Sections'), h('span', { class: 'adm-secsum__total' }, sumTotalEl, sumMaxEl)),
+      h('ul', { class: 'adm-secsum__list' }, sectionScores.map((s) => {
+        const scoreEl = h('strong', {});
+        const maxEl = h('span', { class: 'adm-secsum__max' });
+        const pendingEl = h('span', { class: 'pill pill--warning', hidden: true });
+        const blocks = s.rs.map((r) => h('span', { class: 'adm-secsum__blk', title: `Q${qNum.get(r)}` }));
+        s.heads.push({ scoreEl, maxEl, pendingEl, blocks });
+        return h('li', { class: 'adm-secsum__item' },
+          h('div', { class: 'adm-secsum__top' },
+            h('button', { class: 'adm-secsum__title', type: 'button', dataset: { testid: 'section-breakdown-row' },
+              on: { click: () => { s.el.scrollIntoView({ behavior: 'smooth', block: 'start' }); s.el.focus({ preventScroll: true }); } } }, s.title),
+            h('span', { class: 'adm-secsum__box' }, scoreEl, maxEl)),
+          h('div', { class: 'adm-secsum__blocks', 'aria-hidden': 'true' }, blocks),
+          pendingEl);
+      }))) : null;
 
     const note = h('textarea', { class: 'textarea', rows: 2, placeholder: 'Private note (only teachers see this)', dataset: { testid: 'grade-note' } });
     note.value = row.teacher_note || '';
@@ -673,7 +729,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         on: { click: () => { if (r.submission_id !== row.submission_id) go(r); } },
       }, h('span', { class: 'grd2__name' }, r.student_name || r.student_email || 'Student'),
       h('span', { class: ['pill', r.status === STATUS.NEEDS_GRADING ? 'pill--warning' : r.status === STATUS.GRADED ? 'pill--success' : ''] }, r.status === STATUS.NEEDS_GRADING ? 'To grade' : formatPercent(r.percentage)))))));
-    mount(content, h('div', { class: 'grd2', dataset: { testid: 'grading-split' } }, listPane, h('div', { class: ['grd2__detail', 'stack'], dataset: { testid: 'grading-detail' } }, ...detail)));
+    mount(content, h('div', { class: 'grd2', dataset: { testid: 'grading-split' } }, h('div', { class: 'grd2__side' }, listPane, breakdown), h('div', { class: ['grd2__detail', 'stack'], dataset: { testid: 'grading-detail' } }, ...detail)));
     listPane.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
     if (G.justSaved === row.submission_id) { G.justSaved = null; savedEl.hidden = false; setTimeout(() => { savedEl.hidden = true; }, 2200); }
     keysOff = bindGradingKeys();

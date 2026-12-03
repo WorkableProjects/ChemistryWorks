@@ -1,7 +1,7 @@
 /* grading.css — ChemistryWorks v2 (see docs/ARCHITECTURE.md) */
 
 .adm-grade__sections { display: flex; flex-direction: column; gap: 18px; }
-.adm-grade__sectionhead { margin: 0 0 8px; font-size: 16px; }
+.adm-grade__sectionhead { margin: 0 0 8px; }
 .adm-grade__diagram { margin-bottom: 6px; overflow-x: auto; }
 .adm-points.is-invalid, .adm-points[aria-invalid="true"] { border-color: var(--danger); outline: 2px solid var(--danger-line); }
 .adm-points__error { display: block; color: var(--danger-ink); font-size: 14px; margin-top: 4px; }
@@ -32,4 +32,35 @@
 @media (max-width: 767.98px) {
   .grd2 { grid-template-columns: minmax(0, 1fr); }
   .grd2__list { display: none; }
+}
+
+/* Section score breakdown: rubric-style panel under the student list + score on each section heading. */
+.adm-grade__sectionhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.adm-grade__sectionhead h4 { margin: 0; font-size: 16px; }
+.adm-grade__sectionscore { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-muted); }
+.adm-grade__sectionscore strong { color: var(--text); font-size: 15px; }
+.adm-grade__section:focus { outline: none; }
+.adm-grade__sectionscore .pill[hidden], .adm-secsum .pill[hidden] { display: none; }
+
+.grd2__side { position: sticky; top: calc(var(--header-h) + 62px); max-height: calc(100vh - var(--header-h) - 82px); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.grd2__side .grd2__list { position: static; max-height: none; flex: 0 1 auto; min-height: 0; }
+.grd2__panel { padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elev); overflow-y: auto; flex: 0 0 auto; }
+.adm-secsum__head { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 6px 10px; font-size: 15px; font-weight: 600; }
+.adm-secsum__total, .adm-secsum__box { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-secsum__max { color: var(--text-muted); font-weight: 400; }
+.adm-secsum__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.adm-secsum__item { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.adm-secsum__item + .adm-secsum__item { border-top: 1px solid var(--border); }
+.adm-secsum__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.adm-secsum__title { min-width: 0; padding: 0; border: 0; background: none; color: var(--primary-ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.adm-secsum__title:hover { text-decoration: underline; }
+.adm-secsum__box { flex: none; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-size: 14px; }
+.adm-secsum__blocks { display: flex; flex-wrap: wrap; gap: 4px; }
+.adm-secsum__blk { width: 22px; height: 14px; border-radius: 3px; background: var(--bg-sunken); }
+.adm-secsum__blk.is-full { background: var(--primary); }
+.adm-secsum__blk.is-part { background: linear-gradient(90deg, var(--primary) 50%, var(--bg-sunken) 50%); }
+.adm-secsum__blk.is-open { background: none; box-shadow: inset 0 0 0 2px var(--warning); }
+.adm-secsum__item > .pill { align-self: flex-start; }
+@media (max-width: 767.98px) {
+  .grd2__side { position: static; max-height: none; }
 }
