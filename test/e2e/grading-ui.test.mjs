@@ -120,9 +120,27 @@ test('section headings and orbital diagram', () => withSession(env, {}, async (s
   assert.equal(await heads.first().locator('.pill').isVisible(), false, 'no "to grade" pill once every answer has points');
   // Rubric-style breakdown in the left column: one row per section, one block per question.
   const bd = page.locator(tid('section-breakdown'));
-  await waitText(bd.locator('.adm-secsum__box'), '3/4');
+  const box = bd.locator(tid('section-score-input'));
+  await poll(async () => (await box.inputValue()) === '3', { message: 'section box shows 3' });
   assert.equal(await bd.locator('.adm-secsum__blk').count(), 2);
   assert.equal(await bd.locator('.adm-secsum__blk.is-full').count(), 1);
+  // Typing a section score spreads it over the section's questions.
+  await box.fill('4');
+  await box.press('Enter');
+  assert.equal(await page.locator(tid('points-orbN')).inputValue(), '3');
+  assert.equal(await page.locator(tid('points-config')).inputValue(), '1');
+  await box.fill('1.5');
+  await box.press('Enter');
+  assert.equal(await page.locator(tid('points-orbN')).inputValue(), '1.5');
+  assert.equal(await page.locator(tid('points-config')).inputValue(), '0');
+  await waitText(heads.first().locator(tid('grade-section-score')), '1.5 / 4');
+  await box.fill('9');
+  await box.press('Enter');
+  assert.equal(await box.getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.locator(tid('points-orbN')).inputValue(), '1.5');
+  // Chevron lists the section's questions.
+  await bd.locator('.adm-secsum__chev').nth(1).click();
+  await waitText(bd.locator('.adm-secsum__qs li').first(), /Q\d.*1\.5\/3/);
   const cell = page.locator(`${tid('grade-item')}[data-question="orbN"] dl`);
   assert.ok(await cell.locator('.orb, [role=img]').count() >= 1, 'orbital diagram rendered');
   assert.match(await cell.textContent(), /2p/);
