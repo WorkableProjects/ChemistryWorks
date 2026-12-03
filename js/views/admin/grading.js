@@ -12,7 +12,7 @@ import { groupQuestions } from '../../lib/sections.js';
 import { cleanComments, MAX_COMMENT_CHARS } from '../../lib/comments.js';
 import { commentBody, commentBankPicker } from '../comment-view.js';
 import { withQuestionImage } from '../question-image.js';
-import { renderGradeByQuestion, answerDiagram } from './grade-by-question.js';
+import { renderGradeByQuestion, answerDiagram, multipartReview } from './grade-by-question.js';
 import { skeleton, emptyState, downloadFile, fmtDate, round2, debounce } from './common.js';
 import { normalizeRow, filterRows, sortRows, toGradebookCsv, toClassroomCsv, formatPercent, applyGrades, validatePoints, isOverride, planBulk, summarizeBulk, BULK, STATUS, FILTER_RELEASED } from './stats.js';
 import { regradeRow } from '../../lib/regrade.js';
@@ -493,8 +493,10 @@ export function renderGrading(root, ctx, { goSettings }) {
         : res.isCorrect ? 'Auto: correct' : res.answered ? (res.pointsEarned > 0 ? 'Auto: partial' : 'Auto: incorrect') : 'Not answered';
       const tone = res.needsGrading ? 'pill--warning' : res.isCorrect ? 'pill--success' : res.answered && !manual ? 'pill--danger' : '';
 
+      // Multi-part: show every part (question, student answer, key, points) instead of one joined line.
+      const mpView = multipartReview(q, res);
       // Diagram of the student's answer (orbital / Lewis structure / Lewis dots) above the text.
-      const diagram = answerDiagram(q, res, 'sm');
+      const diagram = mpView ? null : answerDiagram(q, res, 'sm');
       const answerCell = res.answered
         ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '' }, res.givenAnswerText || '—')]
         : h('span', { class: 'faint' }, 'Not answered');
@@ -522,7 +524,7 @@ export function renderGrading(root, ctx, { goSettings }) {
           h('span', { class: 'faint' }, TYPE_LABELS[res.type] || res.type || ''),
           h('span', { class: ['pill', tone] }, label)),
         withQuestionImage(qById.get(res.questionId), richText(res.questionText, 'div', 'adm-resp__q')),
-        h('dl', { class: 'adm-resp__ans' },
+        mpView || h('dl', { class: 'adm-resp__ans' },
           h('dt', {}, 'Student'), h('dd', {}, answerCell),
           (res.correctAnswerText && res.correctAnswerText !== '—' && !(rubric && /^Rubric:/.test(res.correctAnswerText))) ? [h('dt', {}, manual ? 'Sample' : 'Correct'), h('dd', { class: manual ? 'adm-pre' : '' }, rubric ? res.correctAnswerText.replace(/\n*Rubric:[\s\S]*$/, '') : res.correctAnswerText)] : null),
         rubricEl,

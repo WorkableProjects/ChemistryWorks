@@ -1,4 +1,5 @@
 import { test, before, after } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { startEnv, withSession, tid, poll, waitText, unlockAdmin } from './helpers.mjs';
 
@@ -166,4 +167,22 @@ test('Save & next with "Graded by" filled saves once (no repeat loop) on the las
   await page.waitForLoadState('networkidle');
   assert.equal(saves(s).length, 1, 'grade saved exactly once');
   assert.equal(await page.evaluate(() => localStorage.getItem('cw:gradedBy')), JSON.stringify('Ms. Rivera'));
+}));
+
+test('multi-part answers show every part: question, student answer, key and part points', () => withSession(env, {}, async (s) => {
+  const { page } = s;
+  s.serveTest('DEMOV4A', JSON.parse(readFileSync('data/tests/DEMOV4A.json', 'utf8')));
+  await openGrader(s, row({ test_code: 'DEMOV4A', test_title: 'V4 demo', score_total: 3, responses: [
+    { questionId: 'q1', type: 'multipart', questionText: 'Sodium reacts with water.', pointsPossible: 3, pointsEarned: 1, isCorrect: false, answered: true, needsGrading: false, manual: false,
+      givenAnswer: { a: 'b', b: '4' }, givenAnswerText: '(a) Hydrogen; (b) 4 mol', correctAnswerText: '(a) Hydrogen; (b) 2 mol' },
+  ] }));
+  const mp = page.locator(tid('grade-multipart'));
+  await mp.waitFor();
+  assert.match(await mp.textContent(), /Sodium metal is dropped into water/);
+  const a = mp.locator(tid('grade-part-a'));
+  const b = mp.locator(tid('grade-part-b'));
+  assert.match(await a.textContent(), /\(a\).*Which gas is released\?.*Student.*Hydrogen.*Correct.*Hydrogen/s);
+  assert.match(await a.locator('.pill').textContent(), /1 \/ 1 pt/);
+  assert.match(await b.textContent(), /How many moles.*Student.*4.*Correct.*2/s);
+  assert.match(await b.locator('.pill').textContent(), /0 \/ 2 pts/);
 }));

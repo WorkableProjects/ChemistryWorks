@@ -1,6 +1,7 @@
 /* grading.css — ChemistryWorks v2 (see docs/ARCHITECTURE.md) */
 
-.adm-grade__sections { display: flex; flex-direction: column; gap: 18px; }
+.adm-grade__sections { display: flex; flex-direction: column; gap: 40px; }
+.adm-grade__section + .adm-grade__section { padding-top: 24px; border-top: 2px solid var(--border); }
 .adm-grade__sectionhead { margin: 0 0 8px; }
 .adm-grade__diagram { margin-bottom: 6px; overflow-x: auto; }
 .adm-points.is-invalid, .adm-points[aria-invalid="true"] { border-color: var(--danger); outline: 2px solid var(--danger-line); }
@@ -83,3 +84,12 @@
 @media (max-width: 767.98px) {
   .grd2__side { position: static; max-height: none; }
 }
+
+/* Multi-part answers in the grader: every part with its question, the student's answer, the key and points. */
+.adm-mp { display: flex; flex-direction: column; gap: 10px; }
+.adm-mp__stem { font-size: 14px; }
+.adm-mp__note { margin: 0; font-size: 13px; }
+.adm-mp__parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-mp__part { padding: 8px 0 8px 12px; border-left: 3px solid var(--primary-line); }
+.adm-mp__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+.adm-mp__label { font-weight: 700; color: var(--primary-ink); }
