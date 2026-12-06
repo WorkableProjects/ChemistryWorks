@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 140" role="img" aria-labelledby="t d"><title id="t">Chem Scheduler</title><desc id="d">The ChemWorks flask with its molecule bent into clock hands: a bent three-atom molecule whose bonds read as an hour and minute hand.</desc>
+  <g transform="translate(20 14) scale(0.8)"><path fill="none" stroke="#00224F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M29 24 H51 M35 24 V54 M45 24 V50"/>
+  <path fill="#00224F" d="M31 50 H48 L91 113 Q99 128 82 128 H40 C16 128 2 114 2 95 C2 76 14 61 31 52 Z"/>
+  <path fill="#01A9AE" stroke="#FFFFFF" stroke-width="4" d="M22 86 H67 L80 105 Q86 116 74 116 H42 C29 116 20 108 20 97 C20 92 20 89 22 86 Z"/>
+  <circle fill="#FFFFFF" cx="37" cy="73" r="4.2"/><circle fill="#FFFFFF" cx="47" cy="64" r="3.2"/><circle fill="#FFFFFF" cx="50" cy="77" r="2.6"/>
+  <path fill="none" stroke="#01A9AE" stroke-width="5" stroke-linecap="round" d="M64 18 L88.4 47.1 M64 18 L76.8 0.1"/>
+  <circle fill="#01A9AE" cx="64" cy="18" r="8"/><circle fill="#01A9AE" cx="88.4" cy="47.1" r="6.5"/><circle fill="#01A9AE" cx="76.8" cy="0.1" r="5.5"/></g>
+  <text x="118" y="90" font-family="'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, sans-serif" font-size="52" font-weight="700" letter-spacing="-1"><tspan fill="#00224F">Chem</tspan><tspan fill="#00797D">Scheduler</tspan></text>
+</svg>
