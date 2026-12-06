@@ -1,0 +1,29 @@
+name: Task
+description: A chore or a piece of planned work, such as setup, a refactor, docs or a build-phase step.
+title: "Task: "
+labels: ["Task"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Link to the plan section, issue or PR this comes from.
+      placeholder: "docs/chem-scheduler-plan.md §9, phase 1"
+  - type: textarea
+    id: checklist
+    attributes:
+      label: Checklist
+      value: |
+        - [ ] 
+        - [ ] Tests pass (`npm test`, `npm run test:e2e`)
+        - [ ] Version bumped + changelog (if user-facing)
+  - type: input
+    id: due
+    attributes:
+      label: Needed by
+      placeholder: Before winter break

@@ -1,0 +1,38 @@
+name: Design
+description: Visual, layout, copy, logo or accessibility work.
+title: "Design: "
+labels: ["Design"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [UI / layout, Logo / brand, Copy / wording, Accessibility, Design system]
+    validations: { required: true }
+  - type: input
+    id: screen
+    attributes:
+      label: Screen or component
+      placeholder: Chem Scheduler week view, admin bookings table, ...
+    validations: { required: true }
+  - type: textarea
+    id: now
+    attributes:
+      label: What's wrong now
+      description: Attach a screenshot if you can.
+    validations: { required: true }
+  - type: textarea
+    id: want
+    attributes:
+      label: What it should look or read like
+      description: References, sketches or links welcome.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Must still meet
+      description: From docs/chem-scheduler-design-system.md.
+      options:
+        - label: Uses design-system tokens (no new hard-coded colors or sizes)
+        - label: WCAG AA contrast in light and dark
+        - label: Works at 375 px wide
+        - label: Keyboard reachable with a visible focus ring

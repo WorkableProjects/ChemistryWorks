@@ -1,0 +1,59 @@
+name: Bug
+description: Something in ChemistryWorks or Chem Scheduler is broken or wrong.
+title: "Bug: "
+labels: ["Bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [ChemistryWorks (tests), Chem Scheduler, Admin panel, Backend (Apps Script), Discord / iCal, Other]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, including any error message.
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a student
+        2. Open test CHEM101
+        3. ...
+    validations: { required: true }
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: The page or test link where it happens.
+      placeholder: https://workableprojects.github.io/ChemistryWorks/...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown under the sign-in card and in Settings → What's new.
+      placeholder: "6.3.0"
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options: [Chromebook, Windows, Mac, iPhone / iPad, Android]
+  - type: dropdown
+    id: role
+    attributes:
+      label: Signed in as
+      options: [Student, Admin / teacher, Tutor, Not signed in]
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots
+      description: Drag images here. Hide student names and emails first.
