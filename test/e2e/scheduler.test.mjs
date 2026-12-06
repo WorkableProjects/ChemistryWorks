@@ -90,3 +90,29 @@ test('repeated-failure pop-up shows once per new at-risk result and opens the sc
     await s.page.locator(tid('cs-page')).waitFor();
   } finally { await s.close(); }
 });
+
+test('direct link /Scheduler/: other casings land there, sign-in returns there, deep link fills the test, leaving goes home', async () => {
+  const s = await newSession(env);
+  try {
+    mockScheduler(s);
+    await s.page.goto(s.url + '/SCHEDULER');
+    await s.page.waitForURL(/\/Scheduler\/$/);
+    assert.equal(await s.page.title(), 'Chem Scheduler');
+    await signIn(s.page);
+    await s.page.locator(tid('cs-page')).waitFor();
+    assert.match(new URL(s.page.url()).pathname, /\/Scheduler\/$/);
+    for (const path of ['/scheduler', '/Scheduler']) {
+      await s.page.goto(s.url + path);
+      await s.page.locator(tid('cs-page')).waitFor();
+      assert.match(new URL(s.page.url()).pathname, /\/Scheduler\/$/);
+    }
+    await s.page.goto(s.url + '/Scheduler/?from=test&id=CHEM101');
+    await s.page.locator(`${tid('cs-week')} ${tid('cs-slot')}`).click();
+    assert.match(await s.page.locator('#cs-topic').inputValue(), /CHEM101/);
+    await s.page.keyboard.press('Escape');
+    await s.page.getByRole('link', { name: 'ChemWorks' }).click();
+    await s.page.locator(tid('home')).waitFor();
+    assert.equal(new URL(s.page.url()).pathname, '/');
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});

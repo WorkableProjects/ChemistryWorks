@@ -53,8 +53,13 @@ let navSeq = 0;
 const loaded = new Map();
 const resolveView = (view) => loaded.get(view) || VIEWS[view];
 
+// The Chem Scheduler direct link, /Scheduler/ (Scheduler/index.html with <base href="../">).
+const onSchedulerPath = () => /\/scheduler\/?$/i.test(location.pathname);
+
 function setUrl(params) {
   const url = new URL(location.href);
+  // Leaving the scheduler from its direct link: back to the app root, so a reload does not reopen the scheduler.
+  if (onSchedulerPath() && params.view !== 'scheduler') url.pathname = url.pathname.replace(/scheduler\/?$/i, '');
   url.search = '';
   for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, v);
   if (url.pathname.endsWith('/test') && !params.code) url.pathname = url.pathname.replace(/test$/, '');
@@ -95,7 +100,7 @@ function navigate(view, params = {}) {
   else if (view === 'landing') {
     // A signed-out visit to the scheduler keeps its address, so signing in returns there.
     const sp = new URLSearchParams(location.search);
-    const keep = !getUser() && sp.get('view') === 'scheduler';
+    const keep = !getUser() && (sp.get('view') === 'scheduler' || onSchedulerPath());
     setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : { code: params.code || null });
   }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
@@ -318,7 +323,7 @@ function start() {
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
   if (params.get('view') === 'csadmin' && getUser()) return navigate('csadmin');
-  if (params.get('view') === 'scheduler' && getUser()) return navigate('scheduler', schedulerParams(params));
+  if ((params.get('view') === 'scheduler' || onSchedulerPath()) && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });
   navigate('landing', { code: code ? normalizeCode(code) : undefined });
 }
@@ -329,7 +334,7 @@ onAuthChange((user) => {
   const sp = new URLSearchParams(location.search);
   const code = sp.get('code');
   toast(`Signed in as ${user.name}`, { type: 'success' });
-  if (sp.get('view') === 'scheduler') navigate('scheduler', schedulerParams(sp));
+  if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
   else if (code) openTest(code);
   else navigate('landing');
 });

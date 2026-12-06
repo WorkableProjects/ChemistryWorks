@@ -62,3 +62,14 @@ test('canRegister needs https or localhost and service worker support', () => {
   assert.equal(canRegister(nav, { protocol: 'http:', hostname: 'example.org' }), false);
   assert.equal(canRegister({}, { protocol: 'https:', hostname: 'x.github.io' }), false);
 });
+
+test('Chem Scheduler direct link: Scheduler/index.html is generated from index.html and precached; manifest shortcut', async () => {
+  const { schedulerHtml } = await import('../../scripts/stamp-version.mjs');
+  assert.equal(read('Scheduler/index.html'), schedulerHtml(read('index.html')), 'run npm run stamp:version');
+  assert.match(read('Scheduler/index.html'), /<base href="\.\.\/" \/>[\s\S]*<title>Chem Scheduler<\/title>[\s\S]*cs-favicon\.svg/);
+  const { precacheFiles } = await import('../../scripts/build-sw-list.mjs');
+  const files = await precacheFiles();
+  assert.ok(files.includes('Scheduler/index.html') && files.includes('assets/brand/cs/cs-app-icon-512.png'));
+  assert.equal(JSON.parse(read('manifest.webmanifest')).shortcuts[0].url, 'Scheduler/');
+  assert.match(read('404.html'), /scheduler\\\/\?\$\/i/);
+});

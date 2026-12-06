@@ -178,3 +178,6 @@
 .csa-actions { white-space: nowrap; text-align: right; }
 .csa-actions > * + * { margin-left: var(--cs-s-1); }
 .csa-tabs { flex-wrap: wrap; width: auto; }
+.csa-week .cs-slot { cursor: default; }
+.csa-slot--blocked { opacity: 0.55; text-decoration: line-through; }
+.cs h1:focus:not(:focus-visible), .cs h1[tabindex="-1"]:focus { outline: none; }

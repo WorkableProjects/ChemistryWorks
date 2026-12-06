@@ -20,8 +20,19 @@ export function localUrls(html) {
   return [...html.matchAll(LOCAL_URL)].map((m) => [m[2], m[3] ? m[3].slice(3) : null]);
 }
 
+/** Scheduler/index.html: the same app shell served at /Scheduler/, with <base href="../">, its own title and favicon. */
+export function schedulerHtml(html) {
+  return html
+    .replace('<head>\n', '<head>\n  <!-- Generated from index.html by scripts/stamp-version.mjs; do not edit. Chem Scheduler direct link (/Scheduler/). -->\n  <base href="../" />\n')
+    .replace('<title>ChemistryWorks</title>', '<title>Chem Scheduler</title>')
+    .replace(/<link rel="icon"[^>]*>/, '<link rel="icon" type="image/svg+xml" href="assets/brand/cs/cs-favicon.svg" />')
+    .replace(/<link rel="apple-touch-icon"[^>]*>/, '<link rel="apple-touch-icon" href="assets/brand/cs/cs-app-icon-180.png" />')
+    .replace('Loading ChemistryWorks…', 'Loading Chem Scheduler…');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const html = await readFile(INDEX, 'utf8');
-  await writeFile(INDEX, stampHtml(html));
-  console.log(`index.html stamped with ?v=${SITE_VERSION}`);
+  const html = stampHtml(await readFile(INDEX, 'utf8'));
+  await writeFile(INDEX, html);
+  await writeFile(fileURLToPath(new URL('../Scheduler/index.html', import.meta.url)), schedulerHtml(html));
+  console.log(`index.html and Scheduler/index.html stamped with ?v=${SITE_VERSION}`);
 }

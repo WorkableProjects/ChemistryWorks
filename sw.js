@@ -17,6 +17,7 @@ const scope = new URL(self.registration.scope);
 const shellUrls = files.map((f) => new URL(f, scope).href);
 const shellSet = new Set(shellUrls);
 const indexUrl = new URL('index.html', scope).href;
+const schedulerUrl = new URL('Scheduler/index.html', scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -74,6 +75,11 @@ self.addEventListener('fetch', (event) => {
 
   // Page loads (/, /?code=ABC, /index.html) get the cached shell of this version.
   const atRoot = url.pathname === scope.pathname || url.pathname === `${scope.pathname}index.html`;
+  // The Chem Scheduler direct link (/Scheduler/) has its own cached shell.
+  if (request.mode === 'navigate' && (url.pathname === `${scope.pathname}Scheduler/` || url.pathname === `${scope.pathname}Scheduler/index.html`)) {
+    event.respondWith((async () => (await caches.open(SHELL_CACHE).then((c) => c.match(schedulerUrl))) || fetch(request))());
+    return;
+  }
   if (request.mode === 'navigate' && atRoot) {
     event.respondWith((async () => (await caches.open(SHELL_CACHE).then((c) => c.match(indexUrl))) || fetch(request))());
     return;

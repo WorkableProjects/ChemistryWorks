@@ -25,7 +25,7 @@ export function renderAtRisk(host, ctx) {
       try { await navigator.clipboard.writeText(schedulerLink()); toast('Tutoring link copied', { type: 'success' }); } catch { toast(schedulerLink()); }
     };
     mount(body, h('div', { class: 'cs-panel csa-tablewrap' }, h('table', { class: 'cs-table', dataset: { testid: 'atrisk-list' } },
-      h('thead', {}, h('tr', {}, ...['Student', 'Recent low scores', 'Tutoring', ''].map((x) => h('th', { scope: 'col' }, x)))),
+      h('thead', {}, h('tr', {}, ...['Student', 'Recent low scores', 'Tutoring', ''].map((x) => h('th', { scope: 'col' }, x || h('span', { class: 'sr-only' }, 'Actions'))))),
       h('tbody', {}, ...list.map((s) => h('tr', {},
         h('td', {}, s.name || s.email, h('div', { class: 'cs-meta' }, s.email)),
         h('td', {}, ...s.failed.map((f) => h('div', { class: 'cs-num' }, `${f.code} `, h('span', { class: 'cs-time' }, `${f.pct}%`)))),

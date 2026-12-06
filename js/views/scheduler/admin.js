@@ -6,7 +6,7 @@
 import { h, mount, icon } from '../../ui.js';
 import { ensureCss } from '../../lib/css-loader.js';
 import { csStudentCall } from '../../lib/api.js';
-import { fmtTime, fmtWhen, fmtDay, minutesBetween } from '../../lib/cs-time.js';
+import { fmtTime, fmtWhen, fmtDay, minutesBetween, windowDays, hourRange, placement, offOn, localDate } from '../../lib/cs-time.js';
 
 const ERR = {
   forbidden: 'You do not have permission to do that.', not_scheduler: 'This account is not on the Chem Scheduler list. Ask the owner to add you.',
@@ -28,6 +28,7 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
   ensureCss('scheduler');
   let data = null;
   let tab = 'bookings';
+  let weekOffset = 0; // Calendar tab: weeks after the current booking window
   let alive = true;
   const call = (action, payload) => csStudentCall(action, payload, { gasUrl: ctx.config.GAS_WEB_APP_URL });
   const body = h('div', { class: 'csa-body' });
@@ -104,7 +105,7 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
   const tagFor = (st) => h('span', { class: ['cs-tag', `cs-tag--${st === 'cancelled' ? 'cancelled' : st === 'booked' ? 'booked' : 'open'}`] }, st[0].toUpperCase() + st.slice(1));
   const table = (testid, heads, rows, empty) => (rows.length
     ? h('div', { class: 'cs-panel csa-tablewrap' }, h('table', { class: 'cs-table', dataset: { testid } },
-      h('thead', {}, h('tr', {}, ...heads.map((x) => h('th', { scope: 'col' }, x)))), h('tbody', {}, ...rows)))
+      h('thead', {}, h('tr', {}, ...heads.map((x) => h('th', { scope: 'col' }, x || h('span', { class: 'sr-only' }, 'Actions'))))), h('tbody', {}, ...rows)))
     : h('div', { class: 'cs-empty cs-panel', dataset: { testid } }, empty));
 
   // ----- Bookings -----
@@ -202,7 +203,7 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
   function calendar() {
     const list = [...data.events].sort((a, b) => (a.start_date < b.start_date ? -1 : 1)).filter((e) => (e.end_date || e.start_date) >= ymd(new Date()));
     const typeName = { holiday: 'Holiday', dayoff: 'Day off', event: 'Event' };
-    return h('div', { class: 'csa-stack' }, canWrite() ? eventForm() : null,
+    return h('div', { class: 'csa-stack' }, weekGrid(), canWrite() ? eventForm() : null,
       table('csa-events', ['Dates', 'Name', 'Type', 'Who', ''], list.map((e) => h('tr', {},
         h('td', {}, h('span', { class: 'cs-time' }, e.end_date && e.end_date !== e.start_date ? `${fmtDay(e.start_date)} – ${fmtDay(e.end_date)}` : fmtDay(e.start_date))),
         h('td', {}, e.title, e.note ? h('div', { class: 'cs-meta' }, e.note) : null),
@@ -212,6 +213,39 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
           ? h('button', { type: 'button', class: 'cs-btn cs-btn--danger cs-btn--sm', on: { click: (ev) => act(ev.currentTarget, 'csDeleteEvent', { id: e.id }, 'Removed') } }, 'Delete') : null))),
       'No upcoming holidays or days off.'));
   }
+  // Week grid with tutor names (the student grid, plus who and what). Holidays apply to everyone; a day off greys one tutor's slots.
+  function weekGrid() {
+    const base = data.window.from || localDate(new Date());
+    const [y, m, d] = base.split('-').map(Number);
+    const days = windowDays(localDate(new Date(y, m - 1, d + weekOffset * 7)));
+    const inWeek = data.slots.filter((x) => x.status !== 'cancelled' && days.includes(localDate(x.start)));
+    const { first, last } = hourRange(inWeek);
+    const today = localDate(new Date());
+    const holidays = data.events.filter((e) => !e.tutor_email);
+    const byId = Object.fromEntries(data.bookings.filter((b) => b.status === 'booked').map((b) => [b.slot_id, b]));
+    const nav = (delta, label) => h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', on: { click: () => { weekOffset += delta; paint(); } } }, label);
+    return h('div', { class: 'csa-stack', dataset: { testid: 'csa-week' } },
+      h('div', { class: 'cs-page__head' }, h('h2', { class: 'cs-dialog__title' }, `Week of ${fmtDay(days[0])}`),
+        h('div', { class: 'csa-row' }, nav(-1, 'Previous week'), weekOffset ? nav(-weekOffset, 'This week') : null, nav(1, 'Next week'))),
+      inWeek.length || holidays.some((e) => days.some((x) => offOn(x, [e]))) ? h('div', { class: 'cs-week csa-week', style: `--cs-hours: ${last - first}` },
+        h('div', { class: 'cs-week__head', 'aria-hidden': 'true' }),
+        ...days.map((x) => h('div', { class: 'cs-week__head', 'aria-current': x === today ? 'date' : null }, fmtDay(x).split(',')[0], h('b', {}, String(Number(x.slice(8)))))),
+        h('div', { class: 'cs-week__hours', 'aria-hidden': 'true' },
+          ...Array.from({ length: last - first }, (_, i) => h('div', { class: 'cs-week__hour' }, fmtTime(new Date(2000, 0, 1, first + i)).replace(':00', '')))),
+        ...days.map((x) => {
+          const off = offOn(x, holidays);
+          return h('div', { class: ['cs-week__col', off ? 'cs-week__col--off' : ''], role: 'group', 'aria-label': fmtDay(x) },
+            off ? h('span', { class: 'cs-week__offlabel' }, off.title) : null,
+            ...inWeek.filter((sl) => localDate(sl.start) === x).map((sl) => {
+              const p = placement(sl, first);
+              const b = byId[sl.id];
+              return h('div', { class: ['cs-slot', b ? 'cs-slot--mine' : 'cs-slot--open', sl.blocked ? 'csa-slot--blocked' : ''], style: `--start: ${p.start}; --dur: ${p.dur}`,
+                title: `${fmtWhen(sl.start)} · ${nameOf(sl.tutor_email)}${b ? ` · ${b.student_name || b.student_email}` : ''}` },
+              h('strong', {}, fmtTime(sl.start)), h('span', {}, nameOf(sl.tutor_email)), b ? h('span', {}, b.student_name || b.student_email) : null);
+            }));
+        })) : h('div', { class: 'cs-empty cs-panel' }, 'No slots this week.'));
+  }
+
   function eventForm() {
     const title = h('input', { class: 'cs-input', maxlength: 100, placeholder: isOwner() ? 'Thanksgiving break' : 'Day off', value: isOwner() ? '' : 'Day off' });
     const type = h('select', { class: 'cs-select', disabled: !isOwner() }, ...[['dayoff', 'Day off'], ['holiday', 'Holiday'], ['event', 'Event']].map(([v, l]) => h('option', { value: v }, l)));
