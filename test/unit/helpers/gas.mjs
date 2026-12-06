@@ -61,7 +61,7 @@ function zoneOffsetMs(ms, tz) {
 }
 
 export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 10, 18, 9, 30), tz = 'UTC' } = {}) {
-  const g = { sheets: new Map(), triggers: [], tokens: {}, cacheStore: new Map(), clock: startClock, tz };
+  const g = { sheets: new Map(), triggers: [], tokens: {}, cacheStore: new Map(), clock: startClock, tz, discord: [], discordFail: 0 };
   g.props = { ADMIN_KEY: 'secret', GOOGLE_CLIENT_ID: 'client-1', ...initialProps };
   const spreadsheet = { getSheets: () => [...g.sheets.values()], getSheetByName: (n) => g.sheets.get(n) || null, insertSheet(n) { const s = makeSheet(n); g.sheets.set(n, s); return s; } };
   class FakeDate extends Date {
@@ -71,7 +71,7 @@ export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 
   g.ctx = vm.createContext({
     Date: FakeDate,
     SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, openById: () => spreadsheet },
-    ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: (t) => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }) },
+    ContentService: { MimeType: { JSON: 'JSON', ICAL: 'ICAL', TEXT: 'TEXT' }, createTextOutput: (t) => ({ t, setMimeType(m) { this.mime = m; return this; }, getContent() { return this.t; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in g.props && g.props[k] !== undefined ? g.props[k] : null), setProperty: (k, v) => { g.props[k] = v; } }) },
     ScriptApp: {
       getProjectTriggers: () => g.triggers.slice(),
@@ -89,7 +89,10 @@ export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 
           const a = Math.abs(off) / 60000;
           return (off < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + String(a % 60).padStart(2, '0');
         }
-        return new Date(d.getTime() + zoneOffsetMs(d.getTime(), z)).toISOString().slice(0, 10);
+        const local = new Date(d.getTime() + zoneOffsetMs(d.getTime(), z));
+        if (fmt === 'H') return String(local.getUTCHours());
+        if (fmt && fmt !== 'yyyy-MM-dd') return local.toISOString().slice(0, 16).replace('T', ' ');
+        return local.toISOString().slice(0, 10);
       },
     },
     Session: { getScriptTimeZone: () => g.tz },
@@ -99,7 +102,12 @@ export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 
       removeAll: (ks) => ks.forEach((k) => g.cacheStore.delete(k)),
       remove: (k) => { g.cacheStore.delete(k); },
     }) },
-    UrlFetchApp: { fetch(url) {
+    UrlFetchApp: { fetch(url, opts) {
+      if (String(url).startsWith('https://discord.test/')) {
+        g.discord.push({ url, body: JSON.parse(opts.payload) });
+        const code = g.discordFail > 0 ? (g.discordFail--, 500) : 204;
+        return { getResponseCode: () => code, getContentText: () => '' };
+      }
       const info = g.tokens[decodeURIComponent(url.split('id_token=')[1])];
       return { getResponseCode: () => (info ? 200 : 400), getContentText: () => JSON.stringify(info || {}) };
     } },

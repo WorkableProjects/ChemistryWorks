@@ -37,6 +37,7 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
   const context = await env.browser.newContext({ viewport: viewport || { width: 1280, height: 900 }, acceptDownloads, serviceWorkers });
   const gas = [];
   const statusCalls = [];
+  const csCalls = [];
   const errors = [];
   const modes = { gas: 'ok' };
   const overrides = new Map(); // pathname -> body object
@@ -70,7 +71,10 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
         let body = null;
         try { body = JSON.parse(req.postData() || 'null'); } catch { body = { raw: req.postData() }; }
         // v3: the read-only submission-status check is recorded separately so `gas` keeps meaning "writes".
-        if (body && body.action === 'getStudentStatus') statusCalls.push(body); else gas.push(body);
+        // Chem Scheduler calls (e.g. the home screen's at-risk check) are kept apart too, so `gas` counts only ChemistryWorks writes.
+        if (body && body.action === 'getStudentStatus') statusCalls.push(body);
+        else if (body && /^cs[A-Z]/.test(String(body.action || ''))) csCalls.push(body);
+        else gas.push(body);
         if (session.gasDelayMs > 0) await scheduler.wait(session.gasDelayMs); // slow backend: every mock reply waits
         if (modes.gas === 'fail') return route.abort('failed');
         const reply = session.onGas?.(body) || { result: 'success' };
@@ -93,7 +97,7 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
   });
 
   const session = {
-    page, context, gas, errors, modes, statusCalls, url: env.url, gasDelayMs,
+    page, context, gas, errors, modes, statusCalls, csCalls, url: env.url, gasDelayMs,
     onGas: null, // optional (body) => reply object for Apps Script POSTs (admin actions)
     serveTest(code, test) { overrides.set(`/data/tests/${code}.json`, test); },
     async close() {

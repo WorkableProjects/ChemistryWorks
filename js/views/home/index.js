@@ -5,7 +5,7 @@
 
 import { h, mount, icon, themeControl, emptyState } from '../../ui.js';
 import { getUser } from '../../lib/auth.js';
-import { load, remove } from '../../lib/storage.js';
+import { load, save, remove } from '../../lib/storage.js';
 import { loadProfile, subscribeProfile } from '../../lib/profile.js';
 import { getSyncState, onSyncState } from '../../lib/sync.js';
 import { firstNameOf } from '../../lib/greetings.js';
@@ -45,7 +45,7 @@ function mistakeRows(user, attempts) {
 }
 
 /** Stylesheets this view needs; app.js loads them before the first render (js/lib/css-loader.js). */
-export const styles = ['home', 'hub', 'tools', 'game'];
+export const styles = ['home', 'hub', 'tools', 'game', 'scheduler'];
 
 export function render(root, ctx, params = {}) {
   const user = getUser();
@@ -96,11 +96,21 @@ export function render(root, ctx, params = {}) {
   // Offline / "a submission is waiting to be sent" banner, with Send now.
   const banner = networkBanner({ config: ctx.config });
 
-  const main = h('main', { class: 'home', dataset: { testid: 'home' } }, topbar, banner ? banner.el : null, header,
+  // App chooser: ChemWorks (this screen) and Chem Scheduler. The last one used is remembered.
+  const lastApp = load('cs:lastApp', 'cw');
+  const appCard = (id, href, img, title, sub, onClick) => h('a', { class: 'cs-app', href, dataset: { testid: `app-${id}` }, 'aria-current': lastApp === id ? 'true' : null,
+    on: { click: (e) => { save('cs:lastApp', id); if (onClick) { e.preventDefault(); onClick(); } } } },
+  h('img', { src: img, alt: '', width: 40, height: 56 }), h('span', { class: 'cs-app__text' }, h('strong', {}, title), h('span', { class: 'cs-meta' }, sub)));
+  const apps = h('nav', { class: 'cs cs-apps cs-home-apps', 'aria-label': 'Apps', dataset: { testid: 'home-apps' } },
+    appCard('cw', '#home-upnext', 'assets/brand/mark.png', 'ChemWorks', 'Tests, practice and games'),
+    appCard('cs', '?view=scheduler', 'assets/brand/cs/cs-mark.svg', 'Chem Scheduler', 'Book a peer tutoring session', () => ctx.navigate('scheduler')));
+
+  const main = h('main', { class: 'home', dataset: { testid: 'home' } }, topbar, banner ? banner.el : null, header, apps,
     h('div', { class: 'home-grid' },
       h('div', { class: 'home-main' }, upnext, inprog, results),
       h('aside', { class: 'home-side' }, practice)));
   mount(root, main);
+  import('../scheduler/atrisk-prompt.js').then((m) => m.maybePromptTutoring(main, ctx)).catch(() => {});
 
   // ----- painting -----
   function paintHeader(p) {

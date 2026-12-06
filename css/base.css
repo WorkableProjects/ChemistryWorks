@@ -664,3 +664,107 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 @media (min-width: 2200px) { :root { --student-max: 2000px; } }
 
 input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
+
+/* ---------- Chem Scheduler tokens (design system v2; components in css/scheduler.css) ---------- */
+:root {
+  /* Brand (shared with ChemWorks) */
+  --cs-navy: #00224F;
+  --cs-teal: #01A9AE;        /* fills, ticks, icons only: 2.9:1 on white, never body text */
+  --cs-teal-ink: #00797D;    /* teal as text on light: 5.3:1 */
+  --cs-teal-soft: #E1F4F4;
+
+  /* Neutral ramp, ink-tinted toward the navy */
+  --cs-n-0: #FFFFFF;
+  --cs-n-25: #F7F9FB;
+  --cs-n-50: #EFF3F7;
+  --cs-n-100: #E2E8EF;
+  --cs-n-200: #CDD6E0;
+  --cs-n-400: #7A889B;
+  --cs-n-600: #4A586C;
+  --cs-n-800: #1E2D42;
+  --cs-n-900: #0B1F3A;
+
+  /* Roles */
+  --cs-bg: var(--cs-n-25);
+  --cs-surface: var(--cs-n-0);
+  --cs-surface-2: var(--cs-n-50);
+  --cs-border: rgb(11 31 58 / 0.10);
+  --cs-border-strong: rgb(11 31 58 / 0.20);
+  --cs-control-border: #7A889B; /* 3.5:1, WCAG 1.4.11 */
+  --cs-text: var(--cs-n-900);       /* 16.5:1 */
+  --cs-text-2: var(--cs-n-600);     /* 7.1:1 */
+  --cs-text-3: #5F6D80;             /* 5.2:1, muted meta */
+  --cs-primary: var(--cs-navy);
+  --cs-primary-hover: #0A3A7A;
+  --cs-on-primary: #FFFFFF;
+  --cs-accent: var(--cs-teal);
+  --cs-accent-ink: var(--cs-teal-ink);
+  --cs-focus: 0 0 0 2px var(--cs-surface), 0 0 0 4px var(--cs-teal-ink);
+
+  /* Semantic: booking + calendar states (toned, meaning only) */
+  --cs-open: var(--cs-teal-ink);    --cs-open-soft: var(--cs-teal-soft);
+  --cs-booked: var(--cs-navy);      --cs-booked-soft: #E3ECF7;
+  --cs-holiday: #8A5A00;            --cs-holiday-soft: #FBF1D9;   /* holidays, days off */
+  --cs-danger: #B42323;             --cs-danger-soft: #FBE7E5;    /* cancelled, errors */
+  --cs-success: #08704F;            --cs-success-soft: #DDF3EA;
+  --cs-atrisk: #B8500A;             --cs-atrisk-soft: #FDE9D8;    /* F to D+ grades */
+
+  /* Type */
+  --cs-font-display: var(--cs-font-body);
+  --cs-font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --cs-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --cs-text-xs: 12px; --cs-text-sm: 14px; --cs-text-md: 16px; --cs-text-lg: 18px;
+  --cs-text-xl: 20px; --cs-text-2xl: 24px; --cs-text-3xl: 30px; --cs-text-4xl: 36px;
+  --cs-w-regular: 400; --cs-w-medium: 500; --cs-w-strong: 600;
+
+  /* Space (4px grid) */
+  --cs-s-1: 4px; --cs-s-2: 8px; --cs-s-3: 12px; --cs-s-4: 16px; --cs-s-5: 24px;
+  --cs-s-6: 32px; --cs-s-7: 48px; --cs-s-8: 64px;
+
+  /* Shape + depth */
+  --cs-r-sm: 6px; --cs-r-control: 8px; --cs-r-card: 12px; --cs-r-panel: 16px;
+  --cs-shadow-1: 0 1px 2px rgb(11 31 58 / 0.06);
+  --cs-shadow-2: 0 4px 12px rgb(11 31 58 / 0.08);
+  --cs-shadow-3: 0 12px 32px rgb(11 31 58 / 0.14);
+
+  /* Calendar scale: 1 hour = 96px, so 15 min = 24px (4px grid) */
+  --cs-hour: 96px;
+
+  /* Discord embed colors (decimal for the API in comments) */
+  --cs-discord-booked: #01A9AE;    /* 109998 */
+  --cs-discord-changed: #C98A12;   /* 13208082 */
+  --cs-discord-cancelled: #B42323; /* 11805475 */
+  --cs-discord-schedule: #4A586C;  /* 4872300 */
+  --cs-discord-reminder: #00224F;  /* 8783 */
+
+  /* Motion: one curve, three durations */
+  --cs-ease: cubic-bezier(0.2, 0, 0, 1);
+  --cs-fast: 150ms; --cs-base: 200ms; --cs-slow: 300ms;
+}
+
+[data-theme="dark"] .cs, .cs[data-theme="dark"], .cs-dark {
+  --cs-bg: #0B1524;
+  --cs-surface: #111E31;
+  --cs-surface-2: #17263C;
+  --cs-border: rgb(230 237 245 / 0.08);
+  --cs-border-strong: rgb(230 237 245 / 0.16);
+  --cs-control-border: #6B7B91;
+  --cs-text: #E6EDF5;
+  --cs-text-2: #A9B6C6;
+  --cs-text-3: #8796A9;
+  --cs-primary: #E6EDF5;            /* off-white button, navy text */
+  --cs-primary-hover: #FFFFFF;
+  --cs-on-primary: #00224F;
+  --cs-accent: #3CC8CC;
+  --cs-accent-ink: #5FD4D7;
+  --cs-teal-soft: rgb(60 200 204 / 0.12);
+  --cs-open: #5FD4D7;   --cs-open-soft: rgb(60 200 204 / 0.12);
+  --cs-booked: #A9C4EA; --cs-booked-soft: rgb(169 196 234 / 0.12);
+  --cs-holiday: #E8C06A; --cs-holiday-soft: rgb(232 192 106 / 0.12);
+  --cs-danger: #F19A92; --cs-danger-soft: rgb(241 154 146 / 0.12);
+  --cs-success: #6FD3AE; --cs-success-soft: rgb(111 211 174 / 0.12);
+  --cs-atrisk: #F2A86B; --cs-atrisk-soft: rgb(242 168 107 / 0.12);
+  --cs-shadow-1: none; --cs-shadow-2: none;
+  --cs-shadow-3: 0 12px 32px rgb(0 0 0 / 0.4);
+}
+

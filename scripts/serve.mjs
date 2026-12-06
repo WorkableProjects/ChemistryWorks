@@ -21,11 +21,23 @@ export function createServer() {
     const file = normalize(join(ROOT, path));
     if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
     try {
-      if (!(await stat(file)).isFile()) throw new Error('not a file');
-      const body = await readFile(file);
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      let target = file;
+      const st = await stat(file).catch(() => null);
+      // Like GitHub Pages: a folder without a trailing slash redirects, a folder with one serves its index.html.
+      if (st && st.isDirectory()) {
+        if (!url.pathname.endsWith('/')) { res.writeHead(301, { Location: url.pathname + '/' + url.search }); return res.end(); }
+        target = join(file, 'index.html');
+      }
+      if (!(await stat(target)).isFile()) throw new Error('not a file');
+      const body = await readFile(target);
+      const file2 = target;
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file2)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       res.end(body);
     } catch {
+      // Pages without a file get 404.html (GitHub Pages does the same), so its redirects can be tested locally.
+      if (!extname(path)) {
+        try { res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(await readFile(join(ROOT, '404.html'))); } catch { /* fall through */ }
+      }
       res.writeHead(404, { 'Content-Type': 'text/plain' });
       res.end('Not found');
     }

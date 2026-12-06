@@ -20,7 +20,8 @@ async function walk(dir, ext, out = []) {
 /** Paths relative to the site root, sorted so the output is stable. */
 export async function precacheFiles() {
   const icons = (await readdir(`${ROOT}assets/brand`)).filter((f) => f.endsWith('.png')).map((f) => `assets/brand/${f}`);
-  const files = ['index.html', 'manifest.webmanifest', ...(await walk('css/', '.css')), ...(await walk('js/', '.js')), ...icons];
+  const csIcons = (await readdir(`${ROOT}assets/brand/cs`)).filter((f) => /\.(png|svg)$/.test(f)).map((f) => `assets/brand/cs/${f}`);
+  const files = ['index.html', 'Scheduler/index.html', 'manifest.webmanifest', ...(await walk('css/', '.css')), ...(await walk('js/', '.js')), ...icons, ...csIcons];
   return files.sort();
 }
 

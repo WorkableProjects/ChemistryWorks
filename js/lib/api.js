@@ -357,3 +357,6 @@ export const importClassroomRoster = ({ gasUrl, adminKey, classId, mode, fetchIm
 export const previewGradeSync = ({ gasUrl, adminKey, assignmentId, fetchImpl } = {}) => adminCall('previewGradeSync', { assignmentId }, { gasUrl, adminKey, fetchImpl });
 // Call again with the returned `cursor` until `done`. -> { ok, data: { done, cursor, synced, failed, skipped, results: [{ email, status, error? }], syncAccount } }
 export const syncGrades = ({ gasUrl, adminKey, assignmentId, overwrite, emails, cursor, fetchImpl } = {}) => adminCall('syncGrades', { assignmentId, overwrite, emails, cursor }, { gasUrl, adminKey, fetchImpl });
+
+// ---------- Chem Scheduler (student side) ----------
+export const csStudentCall = (action, payload = {}, { gasUrl, idToken, fetchImpl } = {}) => studentCall(action, payload, { gasUrl, idToken, fetchImpl });

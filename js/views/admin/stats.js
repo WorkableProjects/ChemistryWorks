@@ -354,3 +354,10 @@ export function summarizeBulk(action, { done = 0, skipped = 0, failed = 0 } = {}
   if (failed) parts.push(`failed ${failed}`);
   return parts.join(' · ');
 }
+
+/** Chem Scheduler: a score is at risk when it is below 70% (F to D+ on the scale above) or below the test's pass mark. */
+export function isAtRiskScore(pct, passingPercent) {
+  const n = Number(pct);
+  if (pct === null || pct === undefined || pct === '' || !Number.isFinite(n)) return false;
+  return n < 70 || (typeof passingPercent === 'number' && n < passingPercent);
+}

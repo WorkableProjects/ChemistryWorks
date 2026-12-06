@@ -16,7 +16,7 @@
 import { CONFIG, killed } from './config.js';
 import { clearStore } from './lib/store.js';
 import { getUser, signOut, onAuthChange, googleConfigured, renderGoogleButton, getIdToken, getFreshIdToken } from './lib/auth.js';
-import { whoAmI } from './lib/api.js';
+import { whoAmI, csStudentCall } from './lib/api.js';
 import { confirmedAdminEmail, setAdminConfirmed, clearAdminConfirmed, demoAdminAllowed } from './lib/admin-session.js';
 import { checkBackendVersion, versionBanner } from './lib/version-check.js';
 import { loadTest, normalizeCode } from './lib/tests.js';
@@ -43,6 +43,8 @@ const VIEWS = {
   admin: () => import('./views/admin.js'),
   profile: () => import('./views/profile.js'),
   class: () => import('./views/class.js'),
+  scheduler: () => import('./views/scheduler/index.js'),
+  csadmin: () => import('./views/scheduler/admin.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -51,8 +53,13 @@ let navSeq = 0;
 const loaded = new Map();
 const resolveView = (view) => loaded.get(view) || VIEWS[view];
 
+// The Chem Scheduler direct link, /Scheduler/ (Scheduler/index.html with <base href="../">).
+const onSchedulerPath = () => /\/scheduler\/?$/i.test(location.pathname);
+
 function setUrl(params) {
   const url = new URL(location.href);
+  // Leaving the scheduler from its direct link: back to the app root, so a reload does not reopen the scheduler.
+  if (onSchedulerPath() && params.view !== 'scheduler') url.pathname = url.pathname.replace(/scheduler\/?$/i, '');
   url.search = '';
   for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, v);
   if (url.pathname.endsWith('/test') && !params.code) url.pathname = url.pathname.replace(/test$/, '');
@@ -88,7 +95,14 @@ function navigate(view, params = {}) {
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
-  else if (view === 'landing') setUrl({ code: params.code || null });
+  else if (view === 'csadmin') setUrl({ view: 'csadmin' });
+  else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
+  else if (view === 'landing') {
+    // A signed-out visit to the scheduler keeps its address, so signing in returns there.
+    const sp = new URLSearchParams(location.search);
+    const keep = !getUser() && (sp.get('view') === 'scheduler' || onSchedulerPath());
+    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : { code: params.code || null });
+  }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
   window.scrollTo({ top: 0 });
   const seq = ++navSeq;
@@ -245,10 +259,17 @@ async function adminGate() {
         return openAdmin();
       }
       clearAdminConfirmed();
+      if (res.error === 'not_admin' && await isScheduler(token)) return navigate('csadmin');
       return googleGateModal({ notice: gateNotice(res, u.email) });
     }
   }
   return googleGateModal({});
+}
+
+// A Chem Scheduler tutor who is not a ChemistryWorks admin gets the scheduler admin on its own.
+async function isScheduler(token) {
+  const res = await csStudentCall('csWhoami', { idToken: token }, { gasUrl: CONFIG.GAS_WEB_APP_URL, idToken: token });
+  return !!(res.ok && res.data && res.data.role);
 }
 
 function gateNotice(res, email) {
@@ -280,11 +301,17 @@ function googleGateModal({ notice = '' }) {
       m.close();
       return openAdmin();
     }
+    if (res.error === 'not_admin' && token && await isScheduler(token)) { m.close(); return navigate('csadmin'); }
     msgEl.className = 'field-error';
     msgEl.textContent = gateNotice(res, user.email);
   };
   off = onAuthChange(confirm);
   renderGoogleButton(buttonHost, CONFIG, { onError: (e) => { msgEl.className = 'field-error'; msgEl.textContent = e; } });
+}
+
+// ?view=scheduler&from=test&id=<testId> (Book tutoring) and #sessions (My sessions).
+function schedulerParams(params) {
+  return { testId: params.get('from') === 'test' ? params.get('id') || '' : '', tab: location.hash === '#sessions' ? 'sessions' : 'week' };
 }
 
 function start() {
@@ -295,6 +322,8 @@ function start() {
 
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
+  if (params.get('view') === 'csadmin' && getUser()) return navigate('csadmin');
+  if ((params.get('view') === 'scheduler' || onSchedulerPath()) && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });
   navigate('landing', { code: code ? normalizeCode(code) : undefined });
 }
@@ -302,9 +331,11 @@ function start() {
 // When a student signs in on the landing screen with a pending ?code=, continue to the test.
 onAuthChange((user) => {
   if (!user || currentView !== 'landing' || adminGateBusy) return;
-  const code = new URLSearchParams(location.search).get('code');
+  const sp = new URLSearchParams(location.search);
+  const code = sp.get('code');
   toast(`Signed in as ${user.name}`, { type: 'success' });
-  if (code) openTest(code);
+  if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
+  else if (code) openTest(code);
   else navigate('landing');
 });
 

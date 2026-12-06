@@ -1,0 +1,198 @@
+// Chem Scheduler backend: auth + seeding, slots, routing, locking, window, days off, cancel, move, policies.
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeGas } from './helpers/gas.mjs';
+
+let g, owner, tutorA, tutorB, viewer, stu, stu2;
+const iso = (d, h, m = 0) => new Date(Date.UTC(2026, 10, d, h, m)).toISOString(); // clock = Wed Nov 18 2026 09:30 UTC
+const S = (tok, body) => g.post({ idToken: tok, ...body });
+
+beforeEach(() => {
+  g = makeGas();
+  g.ctx.getSheet_('Admins', ['Email', 'Role', 'Added by', 'Added at']).appendRow(['own@x.org', 'owner', '', '']);
+  g.ctx.getSheet_('Admins', ['Email', 'Role', 'Added by', 'Added at']).appendRow(['teach@x.org', 'admin', '', '']);
+  owner = g.login('own@x.org'); viewer = g.login('teach@x.org');
+  tutorA = g.login('ta@x.org'); tutorB = g.login('tb@x.org');
+  stu = g.login('s1@x.org', { name: 'Sam' }); stu2 = g.login('s2@x.org');
+  assert.equal(S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor' } }).result, 'success');
+  assert.equal(S(owner, { action: 'csSavePerson', person: { email: 'tb@x.org', name: 'Ben', role: 'tutor' } }).result, 'success');
+  const c = g.A({ action: 'saveClass', cls: { name: 'P1', period: '1', emails: ['s1@x.org', 's2@x.org'] } });
+  g.classId = c.cls ? c.cls.id : c.id;
+});
+
+const addSlot = (tok, d, h, extra = {}) => S(tok, { action: 'csSaveSlots', slots: [{ start: iso(d, h), end: iso(d, h + 1), location: 'Rm 12', ...extra }] });
+
+test('seeds Schedulers from Admins: owner stays owner, others viewer', () => {
+  const rows = g.rows('Schedulers');
+  assert.deepEqual(rows.slice(0, 2).map((r) => [r[0], r[2]]), [['own@x.org', 'owner'], ['teach@x.org', 'viewer']]);
+  assert.equal(S(viewer, { action: 'csWhoami' }).role, 'viewer');
+  assert.equal(S(stu, { action: 'csWhoami' }).error, 'not_scheduler');
+});
+
+test('viewer is read-only; tutor cannot manage people', () => {
+  assert.equal(addSlot(viewer, 19, 16).error, 'forbidden');
+  assert.equal(S(tutorA, { action: 'csSavePerson', person: { email: 'z@x.org', role: 'tutor' } }).error, 'forbidden');
+  assert.equal(S(viewer, { action: 'csListAll' }).result, 'success');
+});
+
+test('slot validation and ownership', () => {
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: iso(19, 16), end: iso(19, 15) }] }).error, 'invalid_time');
+  const r = addSlot(tutorA, 19, 16);
+  assert.equal(r.result, 'success');
+  assert.equal(S(tutorB, { action: 'csDeleteSlot', id: r.slots[0].id }).error, 'forbidden');
+  assert.equal(S(tutorA, { action: 'csDeleteSlot', id: r.slots[0].id }).result, 'success');
+});
+
+test('student sees merged times, routing prefers own tutor', () => {
+  addSlot(tutorA, 19, 16); addSlot(tutorB, 19, 16);
+  S(owner, { action: 'csSaveAssignment', classId: g.classId, tutorEmail: 'tb@x.org' });
+  const w = S(stu, { action: 'csGetWeek' });
+  assert.equal(w.times.length, 1);
+  assert.equal(JSON.stringify(w).includes('ta@x.org'), false);
+  const b = S(stu, { action: 'csBook', start: iso(19, 16), end: iso(19, 17), note: 'moles' });
+  assert.equal(b.result, 'success');
+  const all = S(owner, { action: 'csListAll' });
+  assert.equal(all.bookings[0].tutor_email, 'tb@x.org');
+  // second student gets the remaining tutor; a third finds nothing
+  assert.equal(S(stu2, { action: 'csBook', start: iso(19, 16), end: iso(19, 17) }).result, 'success');
+  assert.equal(S(g.login('s3@x.org'), { action: 'csBook', start: iso(19, 16), end: iso(19, 17) }).error, 'slot_taken');
+});
+
+test('window: only Saturday–Friday of this week, future only; per-window limit', () => {
+  addSlot(tutorA, 18, 8); // past
+  addSlot(tutorA, 22, 16); // next Sunday, outside window
+  addSlot(tutorA, 20, 16); addSlot(tutorA, 20, 18);
+  assert.equal(S(stu, { action: 'csGetWeek' }).times.length, 2);
+  assert.equal(S(stu, { action: 'csBook', start: iso(22, 16), end: iso(22, 17) }).error, 'slot_taken');
+  assert.equal(S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
+  assert.equal(S(stu, { action: 'csBook', start: iso(20, 18), end: iso(20, 19) }).error, 'limit_reached');
+});
+
+test('day off hides slots and flags existing bookings', () => {
+  addSlot(tutorA, 19, 16); addSlot(tutorA, 20, 16);
+  S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) });
+  assert.equal(S(tutorA, { action: 'csSaveEvent', event: { title: 'Holiday', type: 'holiday', start_date: '2026-11-19' } }).error, 'forbidden');
+  assert.equal(S(tutorA, { action: 'csSaveEvent', event: { title: 'Off', type: 'dayoff', start_date: '2026-11-19', end_date: '2026-11-20', tutor_email: 'ta@x.org' } }).result, 'success');
+  assert.equal(S(stu2, { action: 'csGetWeek' }).times.length, 0);
+  assert.equal(S(owner, { action: 'csListAll' }).bookings[0].flagged, true);
+});
+
+test('student cancel respects policy; tutor reveal timing', () => {
+  addSlot(tutorA, 20, 16);
+  const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).booking;
+  let s = S(stu, { action: 'csMySessions' }).sessions[0];
+  assert.equal(s.tutor, 'Ana'); // only one tutor has slots this week
+  addSlot(tutorB, 20, 18);
+  s = S(stu, { action: 'csMySessions' }).sessions[0];
+  assert.equal(s.tutor, ''); // > 24h away
+  S(owner, { action: 'csSavePolicies', policies: { studentCancel: false } });
+  assert.equal(S(stu, { action: 'csCancel', bookingId: b.id }).error, 'cancel_closed');
+  S(owner, { action: 'csSavePolicies', policies: { studentCancel: true } });
+  assert.equal(S(stu2, { action: 'csCancel', bookingId: b.id }).error, 'not_found');
+  assert.equal(S(stu, { action: 'csCancel', bookingId: b.id }).result, 'success');
+  assert.equal(S(stu2, { action: 'csGetWeek' }).times.length, 2);
+});
+
+test('move booking and booked slot protection', () => {
+  const a = addSlot(tutorA, 20, 16).slots[0]; const c = addSlot(tutorB, 20, 18).slots[0];
+  const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).booking;
+  assert.equal(S(tutorA, { action: 'csDeleteSlot', id: a.id }).error, 'slot_booked');
+  assert.equal(S(tutorB, { action: 'csMoveBooking', bookingId: b.id, slotId: c.id }).result, 'success');
+  const all = S(owner, { action: 'csListAll' });
+  assert.deepEqual(all.slots.map((x) => x.status), ['open', 'booked']);
+});
+
+test('last owner cannot be demoted; cannot remove self', () => {
+  assert.equal(S(owner, { action: 'csSavePerson', person: { email: 'own@x.org', role: 'tutor' } }).error, 'last_owner');
+  assert.equal(S(owner, { action: 'csRemovePerson', email: 'own@x.org' }).error, 'cannot_remove_self');
+});
+
+// ---------- phase 4: iCal, Discord, reminders, at-risk ----------
+const hooks = () => { g.props.DISCORD_WEBHOOK_BOOKINGS = 'https://discord.test/b'; g.props.DISCORD_WEBHOOK_SCHEDULE = 'https://discord.test/s'; g.props.DISCORD_WEBHOOK_REMINDERS = 'https://discord.test/r'; };
+
+test('iCal feed: token required, rotation breaks old links, bookings and holidays listed', () => {
+  addSlot(tutorA, 20, 16);
+  S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), note: 'Moles, ratios' });
+  S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25', end_date: '2026-11-27' } });
+  const tok = S(owner, { action: 'csFeed' }).token;
+  assert.equal(S(viewer, { action: 'csFeed' }).error, 'forbidden');
+  const get = (k) => g.ctx.doGet({ parameter: { action: 'ical', k } }).getContent();
+  assert.equal(get('nope'), 'Not found');
+  const ics = get(tok);
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /SUMMARY:Tutoring: Sam with Ana/);
+  assert.match(ics, /Moles\\, ratios/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20261125\r\nDTEND;VALUE=DATE:20261128/);
+  const tok2 = S(owner, { action: 'csRotateFeed' }).token;
+  assert.notEqual(tok2, tok);
+  assert.equal(get(tok), 'Not found');
+});
+
+test('Discord: booking, cancel and schedule posts; a failed post retries once and never blocks', () => {
+  hooks();
+  addSlot(tutorA, 20, 16);
+  g.discordFail = 2; // both attempts fail
+  const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), testId: 'CHEM101' });
+  assert.equal(b.result, 'success');
+  assert.equal(g.discord.length, 2);
+  assert.ok(g.rows('Errors').some((r) => String(r[1]).includes('discord')));
+  S(tutorA, { action: 'csCancelBooking', bookingId: b.booking.id, reason: 'sick' });
+  const cancel = g.discord.at(-1).body.embeds[0];
+  assert.match(cancel.title, /Cancelled/);
+  assert.equal(cancel.color, 11805475);
+  assert.ok(cancel.fields.some((f) => f.name === 'Reason' && f.value === 'sick'));
+  S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25' } });
+  assert.equal(g.discord.at(-1).url, 'https://discord.test/s');
+});
+
+test('weekend reminder: Saturday always, Sunday only when nothing is posted', () => {
+  hooks();
+  S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '123456789' } });
+  g.setClock(Date.UTC(2026, 10, 21, 12, 5)); // Sat noon UTC
+  assert.equal(g.ctx.csWeekendReminder(), 'sent');
+  assert.match(g.discord.at(-1).body.content, /@everyone Fill in your spots!/);
+  assert.match(g.discord.at(-1).body.embeds[0].description, /<@123456789>: 0 slots/);
+  g.setClock(Date.UTC(2026, 10, 22, 12, 5)); // Sun noon
+  tutorA = g.login('ta@x.org'); // tokens expire with the moved clock
+  addSlot(tutorA, 24, 16);
+  assert.equal(g.ctx.csWeekendReminder(), 'already_filled');
+  g.setClock(Date.UTC(2026, 10, 22, 13, 5));
+  assert.equal(g.ctx.csWeekendReminder(), 'not_now');
+});
+
+test('at-risk: 2 low scores in last 5 flags the student; list for admins; one Discord alert', () => {
+  hooks();
+  const sub = (id, pct, code = 'T1') => g.addSubmission({ Timestamp: new Date(g.clock + id * 1000).toISOString(), 'Submission ID': `s${id}`, 'Student Name': 'Sam', 'Student Email': 's1@x.org', 'Test Code': code, 'Percentage (%)': pct, Status: 'Auto-graded' });
+  sub(1, 95); sub(2, 65);
+  assert.equal(S(stu, { action: 'csMyAtRisk' }).atRisk, false);
+  sub(3, 68);
+  const me = S(stu, { action: 'csMyAtRisk' });
+  assert.deepEqual([me.atRisk, me.latestId, me.count], [true, 's3', 2]);
+  S(owner, { action: 'csSavePolicies', policies: { atRiskDiscord: true } });
+  S(stu, { action: 'csMyAtRisk' }); S(stu, { action: 'csMyAtRisk' });
+  assert.equal(g.discord.filter((d) => /At-risk/.test(d.body.embeds[0].title)).length, 1);
+  const list = g.A({ action: 'csAtRiskList' });
+  assert.equal(list.students[0].email, 's1@x.org');
+  assert.equal(S(viewer, { action: 'csAtRiskList' }).result, 'success');
+  assert.equal(S(stu2, { action: 'csAtRiskList' }).error, 'not_admin');
+});
+
+test('release checks: double-book race, day-off blocks booking, permission boundaries', () => {
+  addSlot(tutorA, 20, 16);
+  // two students race for the one open time: the lock lets exactly one through
+  const results = [S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }), S(stu2, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) })];
+  assert.deepEqual(results.map((r) => r.error || r.result).sort(), ['slot_taken', 'success']);
+  assert.equal(g.rows('Bookings').filter((r) => r[7] === 'booked').length, 1);
+  // a day off on the slot's date blocks a direct booking attempt, not just the listing
+  addSlot(tutorB, 19, 16);
+  S(owner, { action: 'csSaveEvent', event: { title: 'Off', type: 'holiday', start_date: '2026-11-19' } });
+  assert.equal(S(g.login('s9@x.org'), { action: 'csBook', start: iso(19, 16), end: iso(19, 17) }).error, 'slot_taken');
+  // students cannot use tutor actions; tutors cannot touch owner actions or other tutors' days off
+  for (const action of ['csListAll', 'csSaveSlots', 'csCancelBooking', 'csFeed']) assert.equal(S(stu, { action }).error, 'not_scheduler');
+  for (const action of ['csSavePolicies', 'csSaveAssignment', 'csRotateFeed', 'csRemovePerson']) assert.equal(S(tutorA, { action }).error, 'forbidden');
+  const off = S(tutorB, { action: 'csSaveEvent', event: { title: 'Off', type: 'dayoff', start_date: '2026-11-20', tutor_email: 'tb@x.org' } }).event;
+  assert.equal(S(tutorA, { action: 'csDeleteEvent', id: off.id }).error, 'forbidden');
+  assert.equal(S(tutorA, { action: 'csSaveEvent', event: { title: 'Off', type: 'dayoff', start_date: '2026-11-20', tutor_email: 'tb@x.org' } }).error, 'forbidden');
+  assert.equal(S(viewer, { action: 'csMoveBooking', bookingId: 'x', slotId: 'y' }).error, 'forbidden');
+  assert.equal(g.post({ action: 'csListAll' }).error, 'unauthorized');
+});

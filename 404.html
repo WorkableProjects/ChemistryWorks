@@ -8,6 +8,9 @@
     // GitHub Pages fallback: old links like .../test?code=CHEM101 (a Netlify rewrite) go to the app at ./?code=CHEM101.
     (function () {
       var p = location.pathname;
+      // Any casing of /scheduler (e.g. /scheduler, /SCHEDULER/) goes to the Chem Scheduler direct link, /Scheduler/.
+      var cs = p.match(/^(.*\/)scheduler\/?$/i);
+      if (cs) { location.replace(cs[1] + 'Scheduler/' + location.search + location.hash); return; }
       var base = p.replace(/\/test\/?$/, '/');
       if (base === p) base = p.replace(/[^/]*$/, '');
       location.replace(base + location.search + location.hash);

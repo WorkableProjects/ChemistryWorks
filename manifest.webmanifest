@@ -8,8 +8,36 @@
   "background_color": "#ffffff",
   "theme_color": "#00224F",
   "icons": [
-    { "src": "assets/brand/favicon-64.png", "sizes": "64x64", "type": "image/png" },
-    { "src": "assets/brand/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "assets/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "assets/brand/favicon-64.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/brand/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Chem Scheduler",
+      "short_name": "Tutoring",
+      "description": "Book a peer tutoring session",
+      "url": "Scheduler/",
+      "icons": [
+        {
+          "src": "assets/brand/cs/cs-app-icon-180.png",
+          "sizes": "180x180",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }
