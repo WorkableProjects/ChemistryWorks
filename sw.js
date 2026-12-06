@@ -1,6 +1,6 @@
 // ChemistryWorks service worker: the app shell works offline, tests and the changelog stay fresh when online.
 //  - Shell (sw-list.js): precached in a cache named for SITE_VERSION and served cache-first, so one version's files
-//    never mix with another's. A new version waits until the student chooses to reload.
+//    never mix with another's. A new version takes over automatically unless a test is open.
 //  - Everything else on this site (tests, catalog, changelog, config): network-first with a cache fallback.
 //  - Fonts and KaTeX from their CDNs: cached after first use.
 //  - Apps Script and Google requests are never touched.
@@ -36,7 +36,7 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// The page asks a waiting worker to take over only after the student presses Reload.
+// The page asks a waiting worker to take over: right away, or after a test ends (js/lib/sw-register.js).
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });

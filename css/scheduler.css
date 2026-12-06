@@ -140,8 +140,28 @@
 }
 
 @keyframes cs-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Motion polish: short, purposeful, one easing; disabled by prefers-reduced-motion below ---------- */
+.cs-week__col .cs-slot, .cs-agenda__times .cs-chip, .csa-chip, .csa-block, .cs-session { animation: cs-settle var(--cs-base) var(--cs-ease) both; }
+.cs-week__col:nth-child(2n) .cs-slot { animation-delay: 30ms; }
+.cs-week__col:nth-child(3n) .cs-slot { animation-delay: 60ms; }
+.cs-slot--open:hover, .cs-chip:hover:not([aria-pressed="true"]) { transform: translateY(-1px); box-shadow: var(--cs-shadow-1); }
+.cs-slot, .cs-chip { transition-property: background-color, border-color, color, transform, box-shadow; }
+.cs-slot[aria-pressed="true"], .cs-chip[aria-pressed="true"] { animation: cs-pick 220ms var(--cs-ease); }
+.cs-app:hover { box-shadow: var(--cs-shadow-2); }
+.cs-app { transition-property: border-color, background-color, box-shadow; }
+.cs-app__go { transition: transform var(--cs-fast) var(--cs-ease); }
+.cs-app:hover .cs-app__go { transform: translateX(3px); }
+.csa-pop { transform-origin: top left; animation: cs-pop var(--cs-base) var(--cs-ease); }
+.cs-dialog[open]::backdrop { animation: cs-fade var(--cs-base) var(--cs-ease); }
+.csa-create:active { transform: scale(0.98); }
+@keyframes cs-settle { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes cs-pick { 50% { transform: scale(1.03); } }
+@keyframes cs-pop { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes cs-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .cs *, .cs *::before, .cs *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  .cs *, .cs *::before, .cs *::after, .cs-dialog::backdrop { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+  .cs-slot--open:hover, .cs-chip:hover, .cs-app:hover .cs-app__go { transform: none !important; }
 }
 
 /* ---------- Page shell (student booking) ---------- */
