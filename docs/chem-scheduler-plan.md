@@ -73,7 +73,7 @@ Discord webhooks are called from Apps Script with `UrlFetchApp`. The URLs live i
 |---|---|
 | `#tutoring-bookings` | 🟢 New booking, 🔴 Cancelled, 🟡 Moved. Each is an embed with student, class or period, test failed (if any), note, time, length, location and tutor, plus a link to the admin view. |
 | `#tutoring-schedule` | Holiday or day off added, edited or removed. |
-| `#tutor-reminders` | Saturday and Sunday (time-driven trigger): "Fill in your spots for next week!" It @-mentions each tutor (by `discord_user_id`) and lists how many slots each has for next week. |
+| `#tutor-reminders` | Saturday at 12 pm, @everyone: "Fill in your spots!" with each tutor's slot count. Sunday at 12 pm, repeated only if no slots are posted yet (see §10.7). |
 
 Embed colors match the CW brand. A failed post is logged and retried once, and never blocks a booking.
 
@@ -91,12 +91,17 @@ Embed colors match the CW brand. A failed post is logged and retried once, and n
 5. **Brand**: CS logo, icons, home cards.
 6. **Release**: e2e tests (book, double-book race, day-off blocking, permission checks). Major version **7.0.0** (it needs a backend redeploy), a `BACKEND_VERSION` raise, changelog entry, and updated DEPLOYMENT.md (webhook and iCal setup steps).
 
-## 10. Open questions
+## 10. Resolved decisions (round 2)
 
-1. **Instant Google Calendar updates:** do you also want the direct Google Calendar sync (§6)?
-2. **Student cancellation:** can students cancel their own bookings, and up to how long before the session (e.g. 2 hours)?
-3. **Tutor name after booking:** should the student see who their tutor is once booked, or only the time and location?
-4. **Booking limits:** should there be a maximum number of upcoming sessions per student (e.g. 1)? Should booking only be allowed after a fail, or at any time?
-5. **Student notifications:** should students also get an email confirmation, or just the in-app notification?
-6. **"Fail" threshold:** what score counts as failing for the recommendation? Is it the test's existing pass mark?
-7. **Reminder time:** what time on Saturday and Sunday should the reminder go out? Should it repeat until a tutor posts slots?
+1. **Calendar sync, fastest possible:** every create, edit or cancel writes immediately to a shared Google Calendar via `CalendarApp`, running server-side under the script owner's account, so it updates within seconds. The iCal link stays as the fallback for anyone who can't use that calendar (for example, the district blocks Google sign-in for students). The iCal feed is regenerated on every change, but Google still re-fetches it on its own schedule (hours). **To check:** the script owner's account must be allowed to use Calendar. If the district also blocks that, only the iCal feed is possible.
+2. **Student cancellation:** a setting (on or off, plus a cutoff in hours) on one **Tutoring policies** page that applies to every session. The rest of the settings below live on the same page.
+3. **Tutor name:** students see time and location only. The tutor's name appears **N hours before the session** (setting, default 24). If only one tutor has slots that week, the name shows from the start.
+4. **Booking window:** a fixed week from **Saturday to the next Saturday**. Students can't book outside the current window. For example, on Friday they can't book the following Sunday. A setting limits how many sessions a student can have booked per window (default 1).
+5. **Notifications:** the student gets an in-app confirmation. Because the district blocks Google integration, the app sends no email. Instead, the Discord embed and the admin booking view show a **"Email student"** button (`mailto:` with the details filled in) to remind the tutor to reach out. The iCal link is the student-facing calendar option.
+6. **Tutoring suggestion:** shown when the score is below the test's pass mark **or** in the F to D+ range (below 70%, using the scale in `js/views/admin/stats.js`). D grades count as at-risk. The scale is shared from one place so the two never drift apart.
+7. **Weekend reminder:** Saturday 12:00 pm in `#tutor-reminders` with **@everyone**. Sunday 12:00 pm again, with @everyone, **only if no slots have been posted** for the next window. The time and channel are settings.
+
+## 11. Remaining checks before building
+
+- Which Google account owns the Apps Script, and can it create a shared Calendar? This decides whether item 1 is instant or iCal-only.
+- The Discord server and channel names for the three webhooks.
