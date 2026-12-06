@@ -116,3 +116,21 @@ test('direct link /Scheduler/: other casings land there, sign-in returns there, 
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });
+
+test('losing a booking race shows a plain message and reloads the open times', async () => {
+  const s = await newSession(env);
+  try {
+    mockScheduler(s);
+    const base = s.onGas;
+    let weeks = 0;
+    s.onGas = (b) => { if (b.action === 'csGetWeek') weeks++; return b.action === 'csBook' ? { result: 'error', error: 'slot_taken' } : base(b); };
+    await s.page.goto(s.url + '/');
+    await signIn(s.page);
+    await s.page.goto(s.url + '/Scheduler/');
+    await s.page.locator(`${tid('cs-week')} ${tid('cs-slot')}`).click();
+    await s.page.locator('#cs-topic').fill('Moles');
+    await s.page.locator(tid('cs-book')).click();
+    await waitText(s.page.locator(`${tid('cs-dialog')} .cs-error`), 'Someone just booked that time. Pick another one.');
+    assert.ok(weeks >= 2, 'open times reloaded');
+  } finally { await s.close(); }
+});

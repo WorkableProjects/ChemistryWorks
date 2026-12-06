@@ -153,6 +153,33 @@ The v6 site needs Code.gs **6.0.0**. The admin panel shows a banner until the ba
 
 **Rollback:** redeploy the previous Code.gs version and revert the site commit.
 
+### Upgrading to v7 (Chem Scheduler)
+
+The v7 site needs Code.gs **7.0.0**. The admin panel shows a banner until the backend is upgraded.
+
+1. Paste the new `apps-script/Code.gs` over the old one and **Save** (or run `npm run gas:push`).
+2. Run `setup` once from the editor. It adds the **Schedulers**, **TutorAssignments**, **Slots**, **Bookings** and **CalendarEvents** tabs. **Schedulers** is filled from **Admins**: the owner stays `owner` and every other admin becomes `viewer`. After that the two lists are separate. `setup` also installs an hourly `csWeekendReminder` trigger.
+3. **Deploy > Manage deployments > Edit > Version: New version > Deploy**. Redeploy the **existing** deployment so the URL stays the same.
+4. Check `YOUR_EXEC_URL?action=ping` reports `7.0.0`.
+5. In admin → **Chem Scheduler → Tutoring → People**, add each peer tutor (role `tutor`, name, Discord user ID). Then use **Assignments** to give each class a tutor, and **Policies** to set the cancel cutoff, the name reveal time, sessions per week, the at-risk threshold and the reminder hour.
+6. Optional script property `SITE_URL` (default `https://workableprojects.github.io/ChemistryWorks/`) sets the base of the "Open in admin" links in Discord.
+
+**Discord webhooks.** Create one webhook per channel: in Discord, **Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL**. Paste each URL into **Apps Script → Project Settings → Script properties**. Never commit them to the repo.
+
+| Channel | Script property | Posts |
+|---|---|---|
+| `#cs-bookings` | `DISCORD_WEBHOOK_BOOKINGS` | New, moved and cancelled bookings; at-risk alerts (if turned on in Policies) |
+| `#cs-schedule-changes` | `DISCORD_WEBHOOK_SCHEDULE` | Holidays, days off and events added, edited or removed |
+| `#reminders` | `DISCORD_WEBHOOK_REMINDERS` | Saturday at the reminder hour (@everyone); Sunday only if no slots are posted |
+
+A missing property just turns that channel off. A failed post is retried once, logged in the **Errors** tab, and never blocks a booking. For the bot avatar, set the webhook's image in Discord to `assets/brand/cs/cs-app-icon-512.png`.
+
+**Calendar feed.** In admin → **Chem Scheduler → Tutoring → Feed link**, copy the link, then in Google Calendar choose **Other calendars → + → From URL** and paste it (or use **Add to Google Calendar**). Anyone with the link can read student names, so share it only with tutors. **Make a new link** (owner) breaks the old one. Google refreshes subscribed feeds on its own schedule, usually every 8 to 24 hours; that cannot be made faster.
+
+**Direct link.** `/ChemistryWorks/Scheduler/` opens Chem Scheduler. `Scheduler/index.html` is generated from `index.html` by `npm run stamp:version`; never edit it by hand.
+
+**Rollback:** redeploy the previous Code.gs version and revert the site commit. The new tabs can stay; v6 ignores them.
+
 ### Copy this deployment for a second teacher
 
 Make a copy of the Google Sheet (File → Make a copy: it copies the bound Apps Script too), set its script properties, deploy it as a Web App, and point a second copy of the site (`js/config.js` `GAS_WEB_APP_URL`, `SHEET_URL`) at it. Move tests across with **Settings → Platform → Download backup / Restore from backup**.

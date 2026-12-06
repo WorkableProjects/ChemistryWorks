@@ -176,3 +176,23 @@ test('at-risk: 2 low scores in last 5 flags the student; list for admins; one Di
   assert.equal(S(viewer, { action: 'csAtRiskList' }).result, 'success');
   assert.equal(S(stu2, { action: 'csAtRiskList' }).error, 'not_admin');
 });
+
+test('release checks: double-book race, day-off blocks booking, permission boundaries', () => {
+  addSlot(tutorA, 20, 16);
+  // two students race for the one open time: the lock lets exactly one through
+  const results = [S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }), S(stu2, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) })];
+  assert.deepEqual(results.map((r) => r.error || r.result).sort(), ['slot_taken', 'success']);
+  assert.equal(g.rows('Bookings').filter((r) => r[7] === 'booked').length, 1);
+  // a day off on the slot's date blocks a direct booking attempt, not just the listing
+  addSlot(tutorB, 19, 16);
+  S(owner, { action: 'csSaveEvent', event: { title: 'Off', type: 'holiday', start_date: '2026-11-19' } });
+  assert.equal(S(g.login('s9@x.org'), { action: 'csBook', start: iso(19, 16), end: iso(19, 17) }).error, 'slot_taken');
+  // students cannot use tutor actions; tutors cannot touch owner actions or other tutors' days off
+  for (const action of ['csListAll', 'csSaveSlots', 'csCancelBooking', 'csFeed']) assert.equal(S(stu, { action }).error, 'not_scheduler');
+  for (const action of ['csSavePolicies', 'csSaveAssignment', 'csRotateFeed', 'csRemovePerson']) assert.equal(S(tutorA, { action }).error, 'forbidden');
+  const off = S(tutorB, { action: 'csSaveEvent', event: { title: 'Off', type: 'dayoff', start_date: '2026-11-20', tutor_email: 'tb@x.org' } }).event;
+  assert.equal(S(tutorA, { action: 'csDeleteEvent', id: off.id }).error, 'forbidden');
+  assert.equal(S(tutorA, { action: 'csSaveEvent', event: { title: 'Off', type: 'dayoff', start_date: '2026-11-20', tutor_email: 'tb@x.org' } }).error, 'forbidden');
+  assert.equal(S(viewer, { action: 'csMoveBooking', bookingId: 'x', slotId: 'y' }).error, 'forbidden');
+  assert.equal(g.post({ action: 'csListAll' }).error, 'unauthorized');
+});
