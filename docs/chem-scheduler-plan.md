@@ -12,7 +12,7 @@ A tutoring scheduler built into ChemistryWorks (CW), replacing Setmore. It runs 
 | Reminders | On Saturday and Sunday, Discord pings tutors in a reminders channel: "Fill in your spots!" |
 | Calendar feed | One iCal feed with full details. Anyone who has the link can read student names. |
 | Discord | Posts new bookings, cancellations and changes, schedule edits (days off and holidays), and the weekend reminders. Messages are embeds, not plain text. |
-| Entry points | A failed assignment shows "Book tutoring". After sign-in, the home screen offers both **ChemistryWorks** and **Chem Scheduler**. |
+| Entry points | A failed assignment shows "Book tutoring". After sign-in, the home screen offers both **ChemistryWorks** and **Chem Scheduler**. Direct link: **`/ChemistryWorks/Scheduler`** (§8a). |
 | Admin panel | Two sections: **ChemistryWorks** (tests) and **Chem Scheduler** (tutoring). |
 | Logo | Same treatment as the CW mark, with "CS" in place of "CW". |
 
@@ -96,6 +96,23 @@ Every screen is built from `css/cs-design-system.css`, following the rules in `d
 - **Dark theme:** follow the user's ChemWorks appearance setting by setting `data-theme="dark"` on the Chem Scheduler root.
 - **Accessibility:** a keyboard-only booking path (Tab to a slot, Enter, then fill the dialog), visible focus rings, and zero axe violations at 375, 768 and 1280 px.
 - **Later:** the same token file is the starting point for the `/WorkableProjects` UI refresh. Swap the brand colors, keep everything else.
+
+## 8a. Direct link: `https://workableprojects.github.io/ChemistryWorks/Scheduler`
+
+Chem Scheduler gets its own permanent link, just as ChemistryWorks has `https://workableprojects.github.io/ChemistryWorks/`. It opens straight to the Chem Scheduler main page (the student booking view), not the home chooser.
+
+- **How it works on GitHub Pages:** add a real folder, `Scheduler/index.html`. It loads the same app with the scheduler view selected, so the address bar keeps `/Scheduler`. A real file returns HTTP 200, with no redirect flash, and works when shared in Discord, email or Classroom.
+- **Other spellings:** GitHub Pages paths are case-sensitive. `/scheduler` and `/Scheduler/` both have to work, so:
+  - Add a small `scheduler/index.html` that redirects to `/Scheduler`.
+  - Extend `404.html` so any other casing (e.g. `/SCHEDULER`) goes to `/Scheduler` instead of the ChemistryWorks home.
+- **Sign-in:** a student who isn't signed in sees the normal sign-in card. After signing in, they come back to `/Scheduler`, not the ChemistryWorks home.
+- **Deep links:** this link is the base for every scheduler link the app or Discord produces:
+  - `/Scheduler?from=test&id=<testId>` comes from the "Book tutoring" button and fills in the class and test.
+  - `/Scheduler#sessions` opens "My sessions".
+  - The **Copy tutoring link** button (at-risk list) copies `/Scheduler`. The **Open in admin** link in Discord embeds uses `?admin=true#scheduler`.
+- **Home chooser:** the Chem Scheduler card on the home screen links to `/Scheduler` too, so there's one URL for the scheduler everywhere.
+- **App setup:** register `/Scheduler` in the service worker (`sw.js`, `sw-list.js`) so it works offline. Give it its own `<title>` ("Chem Scheduler") and favicon (`cs-favicon.svg`) so the browser tab is clearly the scheduler. The PWA manifest gets a "Chem Scheduler" shortcut pointing to it.
+- **Tests:** an e2e test opens `/Scheduler`, `/scheduler`, and `/Scheduler?from=test&id=X` (signed in and signed out), and checks that each lands on the right view.
 
 ## 9. Build phases
 
