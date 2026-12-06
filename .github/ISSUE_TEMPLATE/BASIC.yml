@@ -1,0 +1,55 @@
+name: "⭐ BASIC — Report a Problem or Ask a Question"
+description: "Simple report for teachers, students, and anyone new to GitHub"
+title: "Basic report: "
+labels: ["needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Start here
+        Please tell us what happened in a few simple sentences. You do not need to understand GitHub or provide technical details.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem, question, or result you expected.
+      placeholder: "Example: I could not submit a test after signing in."
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Supporting evidence
+      description: Add screenshots, links, error messages, or any other helpful information. Remove student names, email addresses, grades, passwords, and other private information.
+      placeholder: "Paste a link or describe what you saw. You can also drag screenshots here."
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing before it happened?
+      description: Describe the steps in any order. Leave blank if you are not sure.
+      placeholder: |
+        1. I opened ChemistryWorks.
+        2. I clicked Sign In.
+        3. ...
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: I am
+      options:
+        - A student
+        - A teacher or administrator
+        - A parent or guardian
+        - A developer or other advanced user
+        - Not sure
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed or hid any private or sensitive information.
+          required: true
