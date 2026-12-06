@@ -131,10 +131,13 @@ test('iCal feed: token required, rotation breaks old links, bookings and holiday
 test('Discord: booking, cancel and schedule posts; a failed post retries once and never blocks', () => {
   hooks();
   addSlot(tutorA, 20, 16);
-  g.discordFail = 2; // both attempts fail
+  assert.equal(g.discord.at(-1).url, 'https://discord.test/s');
+  assert.match(g.discord.at(-1).body.embeds[0].title, /Slots updated/);
+  const before = g.discord.length;
+  g.discordFail = 3; // every attempt fails
   const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), testId: 'CHEM101' });
   assert.equal(b.result, 'success');
-  assert.equal(g.discord.length, 2);
+  assert.equal(g.discord.length, before + 3);
   assert.ok(g.rows('Errors').some((r) => String(r[1]).includes('discord')));
   S(tutorA, { action: 'csCancelBooking', bookingId: b.booking.id, reason: 'sick' });
   const cancel = g.discord.at(-1).body.embeds[0];
@@ -143,6 +146,18 @@ test('Discord: booking, cancel and schedule posts; a failed post retries once an
   assert.ok(cancel.fields.some((f) => f.name === 'Reason' && f.value === 'sick'));
   S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25' } });
   assert.equal(g.discord.at(-1).url, 'https://discord.test/s');
+});
+
+test('Discord: a 429 waits for retry_after and then posts', () => {
+  hooks();
+  const slept = [];
+  g.ctx.Utilities.sleep = (ms) => slept.push(ms);
+  g.discordFail = 1; g.discordFailCode = 429;
+  const n = g.discord.length;
+  addSlot(tutorA, 21, 16);
+  g.discordFailCode = 0;
+  assert.equal(g.discord.length, n + 2);
+  assert.deepEqual(slept, [700]);
 });
 
 test('weekend reminder: Saturday always, Sunday only when nothing is posted', () => {

@@ -79,7 +79,7 @@ export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 
       newTrigger: (h) => { const t = { getHandlerFunction: () => h, spec: {} }; const b = { timeBased: () => b, everyDays: (n) => { t.spec.everyDays = n; return b; }, everyHours: (n) => { t.spec.everyHours = n; return b; }, atHour: (n) => { t.spec.atHour = n; return b; }, create: () => { g.triggers.push(t); return t; } }; return b; },
     },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
-    Utilities: {
+    Utilities: { sleep() {},
       DigestAlgorithm: { SHA_256: 1 },
       computeDigest: (_a, s) => Array.from(Buffer.from(String(s))).slice(0, 16),
       formatDate(d, zone, fmt) {
@@ -105,8 +105,9 @@ export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 
     UrlFetchApp: { fetch(url, opts) {
       if (String(url).startsWith('https://discord.test/')) {
         g.discord.push({ url, body: JSON.parse(opts.payload) });
-        const code = g.discordFail > 0 ? (g.discordFail--, 500) : 204;
-        return { getResponseCode: () => code, getContentText: () => '' };
+        const code = g.discordFail > 0 ? (g.discordFail--, g.discordFailCode || 500) : 204;
+        const text = code === 429 ? JSON.stringify({ retry_after: 0.7 }) : '';
+        return { getResponseCode: () => code, getContentText: () => text, getHeaders: () => ({}) };
       }
       const info = g.tokens[decodeURIComponent(url.split('id_token=')[1])];
       return { getResponseCode: () => (info ? 200 : 400), getContentText: () => JSON.stringify(info || {}) };

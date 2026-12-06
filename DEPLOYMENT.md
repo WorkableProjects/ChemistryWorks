@@ -169,7 +169,7 @@ The v7 site needs Code.gs **7.0.0**. The admin panel shows a banner until the ba
 | Channel | Script property | Posts |
 |---|---|---|
 | `#cs-bookings` | `DISCORD_WEBHOOK_BOOKINGS` | New, moved and cancelled bookings; at-risk alerts (if turned on in Policies) |
-| `#cs-schedule-changes` | `DISCORD_WEBHOOK_SCHEDULE` | Holidays, days off and events added, edited or removed |
+| `#cs-schedule-changes` | `DISCORD_WEBHOOK_SCHEDULE` | Holidays, days off, events and tutoring slots added, edited or removed |
 | `#reminders` | `DISCORD_WEBHOOK_REMINDERS` | Saturday at the reminder hour (@everyone); Sunday only if no slots are posted |
 
 A missing property just turns that channel off. A failed post is retried once, logged in the **Errors** tab, and never blocks a booking. For the bot avatar, set the webhook's image in Discord to `assets/brand/cs/cs-app-icon-512.png`.
