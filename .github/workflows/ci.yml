@@ -40,7 +40,14 @@ jobs:
         run: git diff --exit-code
 
   e2e:
+    # Split across 4 machines (node --test-shard), 2 files at a time on each. Every e2e file starts its own server on a
+    # free port and its own browser, so files don't share state.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: e2e (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -48,13 +55,22 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --test-reporter=spec
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/4 --test-reporter=spec test/e2e/*.test.mjs
       - name: Upload failure screenshots
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-failures
+          name: e2e-failures-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
 

@@ -1,0 +1,42 @@
+name: Task
+description: A chore or a piece of planned work, such as setup, a refactor, docs or a build-phase step.
+title: "Task: "
+labels: ["Task"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing
+    validations: { required: true }
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Chem Scheduler build phase
+      description: From docs/chem-scheduler-plan.md §9. Pick "Not part of Chem Scheduler" for anything else.
+      options: [Not part of Chem Scheduler, 1. Backend, 2. Student UI, 3. Admin UI, 4. Integrations, 5. Brand and polish, 6. Release]
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Link to the plan section, issue or PR this comes from.
+      placeholder: "docs/chem-scheduler-plan.md §9, phase 1"
+  - type: textarea
+    id: checklist
+    attributes:
+      label: Checklist
+      value: |
+        - [ ] 
+        - [ ] Tests pass (`npm test`, `npm run test:e2e`)
+        - [ ] Version bumped + changelog (if user-facing)
+  - type: input
+    id: due
+    attributes:
+      label: Needed by
+      placeholder: Before winter break
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue has no student names, emails, grades or secrets (webhook URLs, keys).
+          required: true
