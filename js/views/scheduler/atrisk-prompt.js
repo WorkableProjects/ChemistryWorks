@@ -13,8 +13,10 @@ export async function maybePromptTutoring(root, ctx) {
       h('h2', { class: 'cs-dialog__title', id: 'cs-risk-title' }, 'A tutoring session could help'),
       h('p', {}, 'You\'ve struggled on a few assignments. A peer tutor can go over them with you this week.')),
     h('div', { class: 'cs-dialog__foot' },
-      h('button', { type: 'button', class: 'cs-btn cs-btn--ghost', on: { click: () => dlg.close() } }, 'Not now'),
-      h('button', { type: 'button', class: 'cs-btn cs-btn--primary', dataset: { testid: 'atrisk-book' }, on: { click: () => { dlg.close(); ctx.navigate('scheduler'); } } }, 'Book tutoring')));
+      h('button', { type: 'button', class: 'cs-btn cs-btn--ghost', on: { click: () => { seen(); dlg.close(); } } }, 'Not now'),
+      h('button', { type: 'button', class: 'cs-btn cs-btn--primary', dataset: { testid: 'atrisk-book' }, on: { click: () => { seen(); dlg.close(); ctx.navigate('scheduler'); } } }, 'Book tutoring')));
+  // Saved on click as well as on close: the close event runs a task later, after a quick reload could have started.
+  dlg.addEventListener('cancel', seen);
   dlg.addEventListener('close', () => { seen(); dlg.remove(); });
   root.append(dlg);
   dlg.showModal();
