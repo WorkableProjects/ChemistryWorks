@@ -4338,3 +4338,17 @@ function csMyAtRisk_(who) {
   }
   return { result: 'success', atRisk: true, latestId: me.latestId, count: me.count };
 }
+
+// Run once from the editor: creates the Chem Scheduler sheets (and fills Schedulers from Admins) and installs the reminder trigger.
+// setup() does the same as part of the full setup; this one runs on its own if setup() stops early.
+function setupChemScheduler() {
+  resetRequest_();
+  var made = [];
+  [[CS_SCHEDULERS_SHEET, CS_SCHEDULER_HEADERS], [CS_ASSIGN_SHEET, CS_ASSIGN_HEADERS], [CS_SLOTS_SHEET, CS_SLOT_HEADERS],
+    [CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS], [CS_EVENTS_SHEET, CS_EVENT_HEADERS]].forEach(function (s) { getSheet_(s[0], s[1]); made.push(s[0]); });
+  var people = csPeople_();
+  var hasTrigger = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'csWeekendReminder'; });
+  if (!hasTrigger) ScriptApp.newTrigger('csWeekendReminder').timeBased().everyHours(1).create();
+  Logger.log('Chem Scheduler sheets ready: ' + made.join(', ') + '. Schedulers has ' + people.length + ' people. Reminder trigger ' + (hasTrigger ? 'already installed.' : 'installed.'));
+  return made;
+}
