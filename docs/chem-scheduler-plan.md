@@ -1,5 +1,10 @@
 # Chem Scheduler — plan
 
+**Status: built in 7.0.0.** Setup steps: DEPLOYMENT.md, "Upgrading to v7 (Chem Scheduler)". Differences from this plan:
+- Other casings of `/Scheduler` are handled by `404.html` only. A separate lowercase `scheduler/` folder would collide with `Scheduler/` on Mac and Windows clones.
+- The scheduler admin lives in the ChemistryWorks admin under **Chem Scheduler → Tutoring**. Tutors who are not ChemistryWorks admins get it on its own page (`?view=csadmin`).
+- Students' topic and note are stored together in the booking's `note` column.
+
 A tutoring scheduler built into ChemistryWorks (CW), replacing Setmore. It runs on the existing Apps Script + Google Sheets backend.
 
 ## 1. Decisions so far
