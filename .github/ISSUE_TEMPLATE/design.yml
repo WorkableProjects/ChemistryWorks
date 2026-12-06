@@ -36,3 +36,10 @@ body:
         - label: WCAG AA contrast in light and dark
         - label: Works at 375 px wide
         - label: Keyboard reachable with a visible focus ring
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue has no student names, emails, grades or secrets (webhook URLs, keys).
+          required: true

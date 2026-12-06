@@ -57,3 +57,10 @@ body:
     attributes:
       label: Screenshots
       description: Drag images here. Hide student names and emails first.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue has no student names, emails, grades or secrets (webhook URLs, keys).
+          required: true

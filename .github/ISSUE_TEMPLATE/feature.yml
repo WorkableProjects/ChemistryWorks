@@ -42,3 +42,10 @@ body:
       label: Needs a backend change
       description: A new Code.gs means a backend redeploy and a major or minor version bump.
       options: ["Not sure", "Yes", "No"]
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue has no student names, emails, grades or secrets (webhook URLs, keys).
+          required: true

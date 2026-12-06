@@ -18,3 +18,10 @@ body:
     attributes:
       label: Area
       options: [ChemistryWorks (tests), Chem Scheduler, Admin panel, Backend (Apps Script), Deployment, Other]
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue has no student names, emails, grades or secrets (webhook URLs, keys).
+          required: true
