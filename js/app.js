@@ -16,7 +16,7 @@
 import { CONFIG, killed } from './config.js';
 import { clearStore } from './lib/store.js';
 import { getUser, signOut, onAuthChange, googleConfigured, renderGoogleButton, getIdToken, getFreshIdToken } from './lib/auth.js';
-import { whoAmI } from './lib/api.js';
+import { whoAmI, csStudentCall } from './lib/api.js';
 import { confirmedAdminEmail, setAdminConfirmed, clearAdminConfirmed, demoAdminAllowed } from './lib/admin-session.js';
 import { checkBackendVersion, versionBanner } from './lib/version-check.js';
 import { loadTest, normalizeCode } from './lib/tests.js';
@@ -44,6 +44,7 @@ const VIEWS = {
   profile: () => import('./views/profile.js'),
   class: () => import('./views/class.js'),
   scheduler: () => import('./views/scheduler/index.js'),
+  csadmin: () => import('./views/scheduler/admin.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -89,6 +90,7 @@ function navigate(view, params = {}) {
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
+  else if (view === 'csadmin') setUrl({ view: 'csadmin' });
   else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
   else if (view === 'landing') {
     // A signed-out visit to the scheduler keeps its address, so signing in returns there.
@@ -252,10 +254,17 @@ async function adminGate() {
         return openAdmin();
       }
       clearAdminConfirmed();
+      if (res.error === 'not_admin' && await isScheduler(token)) return navigate('csadmin');
       return googleGateModal({ notice: gateNotice(res, u.email) });
     }
   }
   return googleGateModal({});
+}
+
+// A Chem Scheduler tutor who is not a ChemistryWorks admin gets the scheduler admin on its own.
+async function isScheduler(token) {
+  const res = await csStudentCall('csWhoami', { idToken: token }, { gasUrl: CONFIG.GAS_WEB_APP_URL, idToken: token });
+  return !!(res.ok && res.data && res.data.role);
 }
 
 function gateNotice(res, email) {
@@ -287,6 +296,7 @@ function googleGateModal({ notice = '' }) {
       m.close();
       return openAdmin();
     }
+    if (res.error === 'not_admin' && token && await isScheduler(token)) { m.close(); return navigate('csadmin'); }
     msgEl.className = 'field-error';
     msgEl.textContent = gateNotice(res, user.email);
   };
@@ -307,6 +317,7 @@ function start() {
 
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
+  if (params.get('view') === 'csadmin' && getUser()) return navigate('csadmin');
   if (params.get('view') === 'scheduler' && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });
   navigate('landing', { code: code ? normalizeCode(code) : undefined });

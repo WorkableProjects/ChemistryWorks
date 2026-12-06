@@ -25,7 +25,7 @@ import { clearAdminConfirmed } from '../lib/admin-session.js';
 export * from './admin/stats.js';
 
 // `?section=` is the old deep link; `params.tab` wins when a caller passes one.
-const requestedTab = (params) => params?.tab || new URLSearchParams(location.search).get('section') || '';
+const requestedTab = (params) => params?.tab || new URLSearchParams(location.search).get('section') || (location.hash === '#scheduler' ? 'scheduler' : '');
 
 // Tools views in the sidebar shell.
 registerNavItem({ id: 'bank', render: (host, ctx, o) => renderBank(host, ctx, o) });
@@ -35,6 +35,9 @@ registerNavItem({ id: 'live', render: (host, ctx, o) => renderLive(host, ctx, o)
 registerNavItem({ id: 'tags', render: (host, ctx, o) => renderTags(host, ctx, o) });
 registerNavItem({ id: 'import', render: (host, ctx, o) => renderImport(host, ctx, o) });
 // Teacher student view: opened by link (?section=student&email=), not listed in the sidebar.
+// Chem Scheduler section: shown to every admin; the backend decides what each role sees (not on Schedulers -> a notice).
+registerNavItem({ id: 'scheduler', label: 'Tutoring', icon: 'calendar', group: 'scheduler',
+  render: (host, ctx) => { let off = null; import('./scheduler/admin.js').then((m) => { if (host.isConnected) off = m.renderSchedulerAdmin(host, ctx); }); return () => off?.(); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
 
 /* ---------------------------------------------------------------------------------------------------------------

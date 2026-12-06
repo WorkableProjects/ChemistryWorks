@@ -164,3 +164,17 @@
 .cs-app__text strong { font-weight: var(--cs-w-strong); }
 .cs-results-banner { margin-top: var(--cs-s-4); }
 @media (min-width: 721px) { .cs-agenda--phone { display: none; } }
+
+/* ---------- Scheduler admin ---------- */
+.csa { background: transparent; }
+.csa-inner { display: grid; gap: var(--cs-s-5); }
+.csa-body, .csa-stack { display: grid; gap: var(--cs-s-4); }
+.csa-form { display: grid; gap: var(--cs-s-4); }
+.csa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cs-s-4); align-items: start; }
+.csa-row { display: flex; gap: var(--cs-s-2); }
+.csa-check { display: flex; align-items: center; gap: var(--cs-s-2); font-size: var(--cs-text-sm); min-height: 40px; }
+.csa-check input { width: 18px; height: 18px; accent-color: var(--cs-primary); }
+.csa-tablewrap { overflow-x: auto; }
+.csa-actions { white-space: nowrap; text-align: right; }
+.csa-actions > * + * { margin-left: var(--cs-s-1); }
+.csa-tabs { flex-wrap: wrap; width: auto; }
