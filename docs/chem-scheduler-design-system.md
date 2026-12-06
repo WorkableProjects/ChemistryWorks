@@ -2,7 +2,7 @@
 
 These are the visual rules for Chem Scheduler. The same rules are also the baseline for the UI refresh across `/WorkableProjects`: copy the tokens and change only the brand colors.
 
-- Tokens and components: `css/cs-design-system.css`. Everything is prefixed `cs-`, so it can't clash with ChemWorks CSS.
+- Tokens and components: `docs/design-system/cs-design-system.css` (moves to `css/` during the build, with its hex values turned into `base.css` tokens per `brand-names.test.mjs`). Everything is prefixed `cs-`, so it can't clash with ChemWorks CSS.
 - Live reference page: `docs/design-system/chem-scheduler.html`. Open it with `npm start` at `/docs/design-system/chem-scheduler.html`.
 - Logo files: `assets/brand/cs/`. There's also a themeable copy at `assets/brand/source/chemscheduler-mark.svg`, which uses CSS variables.
 
