@@ -16,7 +16,6 @@ import { THEMES, getThemePref, setThemePref, onThemeChange, prefersReducedMotion
 export const NAV_GROUPS = [
   { id: 'teaching', label: 'Teaching' },
   { id: 'tools', label: 'Tools' },
-  { id: 'scheduler', label: 'Chem Scheduler' },
   { id: 'bottom', label: '' },
 ];
 

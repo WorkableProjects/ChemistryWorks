@@ -9,7 +9,9 @@
 //   results  params: { test, grade, payload, submission, preview?: boolean }
 // feedback params: { payload } (a past submission from getLocalResults()) | { test, source, status, canRetake, practiceOnly }
 // submitted params: { test, source, status, canRetake } (submitted, not released yet)
-//   admin    params: {}
+//   admin    params: {}                     (ChemWorks teacher panel)
+//   apps     params: {}                     (teacher app launcher: ChemWorks or Chem Scheduler)
+//   csadmin  params: { fromApps?: boolean } (Chem Scheduler calendar for tutors, owners and viewers)
 //
 // URL state: ?code=CHEM101 (or /test?code=CHEM101) opens a test; ?admin=true opens the admin panel.
 
@@ -45,6 +47,7 @@ const VIEWS = {
   class: () => import('./views/class.js'),
   scheduler: () => import('./views/scheduler/index.js'),
   csadmin: () => import('./views/scheduler/admin.js'),
+  apps: () => import('./views/apps.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -90,8 +93,10 @@ function navigate(view, params = {}) {
   currentView = view;
   document.body.dataset.view = view;
   // Teacher accent in the admin panel and in admin previews of a test; student accent everywhere else.
-  applyRole(view === 'admin' || params.preview ? 'admin' : 'student');
-  if (view === 'admin') setUrl({ admin: 'true' });
+  applyRole(view === 'admin' || view === 'apps' || params.preview ? 'admin' : 'student');
+  if (view === 'admin') setUrl({ admin: 'true', app: 'cw' });
+  else if (view === 'apps') setUrl({ admin: 'true' });
+  else if (view === 'csadmin' && params.fromApps) setUrl({ admin: 'true', app: 'cs' });
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
@@ -226,8 +231,13 @@ async function openTest(code, opts = {}) {
 }
 
 // Opens the admin panel and, for admins only, checks the backend version (banner when the Apps Script is older).
+// ?admin=true opens the teacher app launcher (ChemWorks or Chem Scheduler); &app=cw / &app=cs, an old ?section= link
+// or #section goes straight to that app. #scheduler is the old link to the scheduler tab, now its own page.
 function openAdmin() {
-  navigate('admin');
+  const sp = new URLSearchParams(location.search);
+  const app = sp.get('app') || (location.hash === '#scheduler' ? 'cs' : sp.get('section') ? 'cw' : '');
+  if (app === 'cs') return navigate('csadmin', { fromApps: true });
+  navigate(app === 'cw' ? 'admin' : 'apps');
   runVersionCheck();
 }
 
@@ -235,8 +245,8 @@ async function runVersionCheck() {
   if (!CONFIG.GAS_WEB_APP_URL) return;
   const info = await checkBackendVersion({ gasUrl: CONFIG.GAS_WEB_APP_URL });
   if (!info.outdated) return;
-  for (let i = 0; i < 40 && !(currentView === 'admin' && loaded.has('admin') && root.firstChild); i++) await new Promise((r) => setTimeout(r, 50));
-  if (currentView !== 'admin' || root.querySelector('[data-testid="version-banner"]')) return;
+  for (let i = 0; i < 40 && !((currentView === 'admin' || currentView === 'apps') && loaded.has(currentView) && root.firstChild); i++) await new Promise((r) => setTimeout(r, 50));
+  if ((currentView !== 'admin' && currentView !== 'apps') || root.querySelector('[data-testid="version-banner"]')) return;
   root.insertBefore(versionBanner(info), root.firstChild);
 }
 

@@ -708,6 +708,10 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-danger: #B42323;             --cs-danger-soft: #FBE7E5;    /* cancelled, errors */
   --cs-success: #08704F;            --cs-success-soft: #DDF3EA;
   --cs-atrisk: #B8500A;             --cs-atrisk-soft: #FDE9D8;    /* F to D+ grades */
+  /* Tutor colours in the scheduler calendar: white text on each fill is 4.5:1 or better. */
+  --cs-tutor-0: #00797D; --cs-tutor-1: #1F5FAD; --cs-tutor-2: #7B3FA0; --cs-tutor-3: #B0412E;
+  --cs-tutor-4: #2E7D32; --cs-tutor-5: #8A5A00; --cs-tutor-6: #AD1457; --cs-tutor-7: #455A64;
+  --cs-on-fill: #FFFFFF; --cs-on-holiday: #FFFFFF;
 
   /* Type */
   --cs-font-display: var(--cs-font-body);
@@ -764,6 +768,9 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-danger: #F19A92; --cs-danger-soft: rgb(241 154 146 / 0.12);
   --cs-success: #6FD3AE; --cs-success-soft: rgb(111 211 174 / 0.12);
   --cs-atrisk: #F2A86B; --cs-atrisk-soft: rgb(242 168 107 / 0.12);
+  --cs-tutor-0: #1E7F83; --cs-tutor-1: #3A6DB0; --cs-tutor-2: #8457A8; --cs-tutor-3: #B5533F;
+  --cs-tutor-4: #3C8040; --cs-tutor-5: #8E6512; --cs-tutor-6: #B23A6C; --cs-tutor-7: #56707D;
+  --cs-on-holiday: #1A1300;
   --cs-shadow-1: none; --cs-shadow-2: none;
   --cs-shadow-3: 0 12px 32px rgb(0 0 0 / 0.4);
 }

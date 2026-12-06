@@ -9,7 +9,7 @@
   position: sticky; top: 0; z-index: 60; height: var(--header-h); display: flex; align-items: center; gap: 8px; padding: 0 12px;
   background: var(--header-bg); color: var(--header-fg); border-bottom: 1px solid var(--header-line);
 }
-.ash-top .brand, .ash-top .ash-icon-btn, .ash-top .ash-crumbnav, .ash-top .ash-top__right > .btn {
+.ash-top .brand, .ash-top .ash-icon-btn, .ash-top .ash-crumbnav, .ash-top .ash-top__right > .btn, .ash-top .ash-toplinks > .btn {
   --text: var(--header-fg); --text-muted: var(--header-fg-muted); --text-faint: var(--header-fg-muted);
   --bg-elev: rgb(255 255 255 / 0.06); --bg-sunken: rgb(255 255 255 / 0.12); --border: var(--header-line); --border-strong: rgb(255 255 255 / 0.32);
   --primary: var(--brand-teal-on-header); --primary-soft: rgb(255 255 255 / 0.12); --primary-hover: var(--header-fg); --primary-line: rgb(255 255 255 / 0.3);
@@ -270,3 +270,5 @@
 .bld2-ol__grip { min-width: 28px; min-height: 36px; align-items: center; justify-content: center; cursor: grab; touch-action: none; }
 .ash .adm-toolbar { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .ash-top .theme-ctl__btn { color: var(--header-fg); background: rgb(255 255 255 / 0.06); border-color: var(--header-line); }
+.ash-toplinks { display: contents; }
+@media (max-width: 1100px) { .ash-hide-md { display: none; } }

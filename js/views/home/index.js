@@ -5,7 +5,7 @@
 
 import { h, mount, icon, themeControl, emptyState } from '../../ui.js';
 import { getUser } from '../../lib/auth.js';
-import { load, save, remove } from '../../lib/storage.js';
+import { load, remove } from '../../lib/storage.js';
 import { loadProfile, subscribeProfile } from '../../lib/profile.js';
 import { getSyncState, onSyncState } from '../../lib/sync.js';
 import { firstNameOf } from '../../lib/greetings.js';
@@ -96,14 +96,13 @@ export function render(root, ctx, params = {}) {
   // Offline / "a submission is waiting to be sent" banner, with Send now.
   const banner = networkBanner({ config: ctx.config });
 
-  // App chooser: ChemWorks (this screen) and Chem Scheduler. The last one used is remembered.
-  const lastApp = load('cs:lastApp', 'cw');
-  const appCard = (id, href, img, title, sub, onClick) => h('a', { class: 'cs-app', href, dataset: { testid: `app-${id}` }, 'aria-current': lastApp === id ? 'true' : null,
-    on: { click: (e) => { save('cs:lastApp', id); if (onClick) { e.preventDefault(); onClick(); } } } },
-  h('img', { src: img, alt: '', width: 40, height: 56 }), h('span', { class: 'cs-app__text' }, h('strong', {}, title), h('span', { class: 'cs-meta' }, sub)));
+  // Chem Scheduler has its own page; ChemWorks work is already on this screen (In progress, Results).
   const apps = h('nav', { class: 'cs cs-apps cs-home-apps', 'aria-label': 'Apps', dataset: { testid: 'home-apps' } },
-    appCard('cw', '#home-upnext', 'assets/brand/mark.png', 'ChemWorks', 'Tests, practice and games'),
-    appCard('cs', '?view=scheduler', 'assets/brand/cs/cs-mark.svg', 'Chem Scheduler', 'Book a peer tutoring session', () => ctx.navigate('scheduler')));
+    h('a', { class: 'cs-app', href: '?view=scheduler', dataset: { testid: 'app-cs' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('scheduler'); } } },
+    h('img', { src: 'assets/brand/cs/cs-mark.svg', alt: '', width: 40, height: 56 }),
+    h('span', { class: 'cs-app__text' }, h('strong', {}, 'Chem Scheduler'), h('span', { class: 'cs-meta' }, 'Book a peer tutoring session')),
+    icon('right', { size: 18, className: 'cs-app__go' })));
 
   const main = h('main', { class: 'home', dataset: { testid: 'home' } }, topbar, banner ? banner.el : null, header, apps,
     h('div', { class: 'home-grid' },
