@@ -132,7 +132,7 @@ test('Discord: booking, cancel and schedule posts; a failed post retries once an
   hooks();
   addSlot(tutorA, 20, 16);
   assert.equal(g.discord.at(-1).url, 'https://discord.test/s');
-  assert.match(g.discord.at(-1).body.embeds[0].title, /Slots updated/);
+  assert.match(g.discord.at(-1).body.embeds[0].title, /Tutoring slots/);
   const before = g.discord.length;
   g.discordFail = 3; // every attempt fails
   const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), testId: 'CHEM101' });
@@ -210,4 +210,31 @@ test('release checks: double-book race, day-off blocks booking, permission bound
   assert.equal(S(tutorA, { action: 'csSaveEvent', event: { title: 'Off', type: 'dayoff', start_date: '2026-11-20', tutor_email: 'tb@x.org' } }).error, 'forbidden');
   assert.equal(S(viewer, { action: 'csMoveBooking', bookingId: 'x', slotId: 'y' }).error, 'forbidden');
   assert.equal(g.post({ action: 'csListAll' }).error, 'unauthorized');
+});
+
+test('events keep a known color, a location and only https links', () => {
+  const r = S(owner, { action: 'csSaveEvent', event: { title: 'Fair', type: 'event', start_date: '2026-12-10', color: 'teal', location: 'Gym', url: 'https://example.org/fair' } });
+  assert.equal(r.result, 'success');
+  assert.equal(r.event.color, 'teal'); assert.equal(r.event.location, 'Gym'); assert.equal(r.event.url, 'https://example.org/fair');
+  const bad = S(owner, { action: 'csSaveEvent', event: { title: 'X', type: 'event', start_date: '2026-12-11', color: 'url(evil)', url: 'javascript:alert(1)' } });
+  assert.equal(bad.event.color, ''); assert.equal(bad.event.url, '');
+});
+
+test('Discord: an edited event lists exactly what changed and who changed it', () => {
+  hooks();
+  const r = S(owner, { action: 'csSaveEvent', event: { title: 'Lab day', type: 'event', start_date: '2026-12-14', location: 'Room 1' } });
+  const ev = r.event;
+  assert.match(g.discord.at(-1).body.embeds[0].title, /New event: Lab day/);
+  S(owner, { action: 'csSaveEvent', event: { ...ev, location: 'Room 2', start_time: '10:00', end_time: '11:00', color: 'blue' } });
+  const e = g.discord.at(-1).body.embeds[0];
+  assert.match(e.title, /Updated event/);
+  assert.match(e.description, /Location:\*\* ~~Room 1~~ → Room 2/);
+  assert.match(e.description, /Starts/);
+  assert.match(e.description, /Color/);
+  assert.doesNotMatch(e.description, /Name:/);
+  assert.match(e.footer.text, /Edited by/);
+  assert.equal(e.color, 0x1D4ED8);
+  const n = g.discord.length;
+  S(owner, { action: 'csSaveEvent', event: { ...ev, location: 'Room 2', start_time: '10:00', end_time: '11:00', color: 'blue' } });
+  assert.equal(g.discord.length, n, 'no post when nothing changed');
 });

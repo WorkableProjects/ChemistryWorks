@@ -73,3 +73,12 @@ test('Chem Scheduler direct link: Scheduler/index.html is generated from index.h
   assert.equal(JSON.parse(read('manifest.webmanifest')).shortcuts[0].url, 'Scheduler/');
   assert.match(read('404.html'), /scheduler\\\/\?\$\/i/);
 });
+
+test('updates bypass the HTTP cache and only wait while a test is open', async () => {
+  const src = read('js/lib/sw-register.js');
+  assert.match(src, /updateViaCache: 'none'/);
+  const { isBusy } = await import('../../js/lib/sw-register.js');
+  assert.equal(isBusy({ body: { dataset: { view: 'runner' } } }), true);
+  assert.equal(isBusy({ body: { dataset: { view: 'game' } } }), true);
+  assert.equal(isBusy({ body: { dataset: { view: 'home' } } }), false);
+});

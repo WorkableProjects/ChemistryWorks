@@ -140,8 +140,28 @@
 }
 
 @keyframes cs-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Motion polish: short, purposeful, one easing; disabled by prefers-reduced-motion below ---------- */
+.cs-week__col .cs-slot, .cs-agenda__times .cs-chip, .csa-chip, .csa-block, .cs-session { animation: cs-settle var(--cs-base) var(--cs-ease) both; }
+.cs-week__col:nth-child(2n) .cs-slot { animation-delay: 30ms; }
+.cs-week__col:nth-child(3n) .cs-slot { animation-delay: 60ms; }
+.cs-slot--open:hover, .cs-chip:hover:not([aria-pressed="true"]) { transform: translateY(-1px); box-shadow: var(--cs-shadow-1); }
+.cs-slot, .cs-chip { transition-property: background-color, border-color, color, transform, box-shadow; }
+.cs-slot[aria-pressed="true"], .cs-chip[aria-pressed="true"] { animation: cs-pick 220ms var(--cs-ease); }
+.cs-app:hover { box-shadow: var(--cs-shadow-2); }
+.cs-app { transition-property: border-color, background-color, box-shadow; }
+.cs-app__go { transition: transform var(--cs-fast) var(--cs-ease); }
+.cs-app:hover .cs-app__go { transform: translateX(3px); }
+.csa-pop { transform-origin: top left; animation: cs-pop var(--cs-base) var(--cs-ease); }
+.cs-dialog[open]::backdrop { animation: cs-fade var(--cs-base) var(--cs-ease); }
+.csa-create:active { transform: scale(0.98); }
+@keyframes cs-settle { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes cs-pick { 50% { transform: scale(1.03); } }
+@keyframes cs-pop { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes cs-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .cs *, .cs *::before, .cs *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  .cs *, .cs *::before, .cs *::after, .cs-dialog::backdrop { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+  .cs-slot--open:hover, .cs-chip:hover, .cs-app:hover .cs-app__go { transform: none !important; }
 }
 
 /* ---------- Page shell (student booking) ---------- */
@@ -392,3 +412,102 @@
 .cs-app__go { color: var(--cs-text-3); }
 .cs-app:hover .cs-app__go { color: var(--cs-accent-ink); }
 .csa [hidden] { display: none !important; }
+
+/* ---------- Custom event colors (EVENT_COLORS in js/views/scheduler/admin.js; white text passes AA on each) ---------- */
+.csa-ec--slate { --ec: var(--cs-ev-slate); } .csa-ec--red { --ec: var(--cs-ev-red); } .csa-ec--orange { --ec: var(--cs-ev-orange); } .csa-ec--amber { --ec: var(--cs-ev-amber); }
+.csa-ec--green { --ec: var(--cs-ev-green); } .csa-ec--teal { --ec: var(--cs-ev-teal); } .csa-ec--blue { --ec: var(--cs-ev-blue); } .csa-ec--indigo { --ec: var(--cs-ev-indigo); }
+.csa-ec--purple { --ec: var(--cs-ev-purple); } .csa-ec--pink { --ec: var(--cs-ev-pink); }
+.csa-bar[class*="csa-ec--"] { background: var(--ec); color: var(--cs-on-fill); }
+.csa-sw[class*="csa-ec--"] { --c: var(--ec); }
+.csa-colors { display: flex; flex-wrap: wrap; gap: var(--cs-s-2); }
+.csa-color { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--cs-surface); background: var(--ec); box-shadow: 0 0 0 1px var(--cs-border-strong); cursor: pointer; transition: transform var(--cs-fast) var(--cs-ease), box-shadow var(--cs-fast) var(--cs-ease); }
+.csa-color--default { background: linear-gradient(135deg, var(--cs-holiday) 50%, var(--cs-text-2) 50%); }
+.csa-color:hover { transform: scale(1.08); }
+.csa-color[aria-checked="true"] { box-shadow: 0 0 0 2px var(--cs-text); }
+.csa-color:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+
+/* ---------- Google profile photos on avatars ---------- */
+.csa-avatar { position: relative; overflow: hidden; flex: none; }
+.csa-avatar__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.csa-avatar.has-pic { color: transparent; }
+@media (prefers-reduced-motion: reduce) { .csa-color:hover { transform: none; } }
+
+/* ---------- Motion v2: view transitions, staggered content, tactile controls ----------
+   One curve (--cs-ease), 150–320ms, transform/opacity only. Everything collapses under prefers-reduced-motion. */
+.csa-enter { animation: csa-in var(--cs-slow) var(--cs-ease) both; }
+.csa-enter--next { animation-name: csa-in-next; }
+.csa-enter--prev { animation-name: csa-in-prev; }
+@keyframes csa-in { from { opacity: 0; } to { opacity: 1; } } /* opacity only: drag math on the time grid reads positions right away */
+@keyframes csa-in-next { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes csa-in-prev { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+
+/* Month cells and agenda rows cascade in on first paint of a view. */
+.csa-enter .csa-month__row { animation: cs-settle var(--cs-slow) var(--cs-ease) both; }
+.csa-enter .csa-month__row:nth-child(3) { animation-delay: 30ms; } .csa-enter .csa-month__row:nth-child(4) { animation-delay: 60ms; }
+.csa-enter .csa-month__row:nth-child(5) { animation-delay: 90ms; } .csa-enter .csa-month__row:nth-child(6) { animation-delay: 120ms; }
+.csa-enter .csa-month__row:nth-child(7) { animation-delay: 150ms; }
+.csa-enter .csa-agenda__day, .csa-enter tbody tr { animation: cs-settle var(--cs-slow) var(--cs-ease) both; }
+.csa-enter .csa-agenda__day:nth-child(2), .csa-enter tbody tr:nth-child(2) { animation-delay: 25ms; }
+.csa-enter .csa-agenda__day:nth-child(3), .csa-enter tbody tr:nth-child(3) { animation-delay: 50ms; }
+.csa-enter .csa-agenda__day:nth-child(4), .csa-enter tbody tr:nth-child(4) { animation-delay: 75ms; }
+.csa-enter .csa-agenda__day:nth-child(n+5), .csa-enter tbody tr:nth-child(n+5) { animation-delay: 100ms; }
+
+/* Calendar items: lift on hover, press down on click. */
+.csa-chip, .csa-bar, .csa-block { transition: transform var(--cs-fast) var(--cs-ease), box-shadow var(--cs-fast) var(--cs-ease), filter var(--cs-fast) var(--cs-ease), background-color var(--cs-fast) var(--cs-ease); }
+.csa-chip:hover, .csa-bar:hover { transform: translateY(-1px); box-shadow: var(--cs-shadow-1); }
+.csa-block:hover { box-shadow: var(--cs-shadow-2); filter: saturate(1.08); }
+.csa-chip:active, .csa-bar:active, .csa-block:active { transform: scale(0.98); }
+.csa-bar__time { font-family: var(--cs-font-mono); font-weight: var(--cs-w-medium); font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+/* Day cells: soft hover wash; today's number gets a ring that draws in. */
+.csa-day:hover { background-color: color-mix(in srgb, var(--cs-surface-2) 60%, transparent); }
+.csa-day__num { transition: background-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
+.csa-day__num:hover { transform: scale(1.08); }
+.csa-day__add { opacity: 0; transform: scale(0.8); transition: opacity var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
+.csa-day:hover .csa-day__add, .csa-day__add:focus-visible { opacity: 1; transform: none; }
+
+/* Create button, tabs and nav. */
+.csa-create { transition: box-shadow var(--cs-base) var(--cs-ease), transform var(--cs-fast) var(--cs-ease), background-color var(--cs-fast) var(--cs-ease); }
+.csa-create:hover { box-shadow: var(--cs-shadow-3); transform: translateY(-1px); }
+.csa-create .icon { transition: transform var(--cs-base) var(--cs-ease); }
+.csa-create:hover .icon { transform: rotate(90deg); }
+.cs-tab[aria-selected="true"] { animation: cs-pick 220ms var(--cs-ease); }
+.csa-nav, .csa-navbtns button { transition: background-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
+.csa-navbtns button:active { transform: scale(0.94); }
+
+/* Popover and dialogs: scale from the anchor, content fades a beat later. */
+.csa-pop .csa-pop__body > * { animation: cs-settle var(--cs-base) var(--cs-ease) both; }
+.csa-pop .csa-pop__body > *:nth-child(2) { animation-delay: 30ms; } .csa-pop .csa-pop__body > *:nth-child(3) { animation-delay: 50ms; }
+.csa-pop .csa-pop__body > *:nth-child(n+4) { animation-delay: 70ms; }
+.cs-dialog[open] { animation: cs-dialog-in var(--cs-slow) var(--cs-ease); }
+@keyframes cs-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.cs-dialog__body > .csa-form > * { animation: cs-settle var(--cs-slow) var(--cs-ease) both; }
+.cs-dialog__body > .csa-form > *:nth-child(2) { animation-delay: 20ms; } .cs-dialog__body > .csa-form > *:nth-child(3) { animation-delay: 40ms; }
+.cs-dialog__body > .csa-form > *:nth-child(n+4) { animation-delay: 60ms; }
+
+/* Toasts slide up; buttons and inputs feel tactile. */
+.cs-toast { animation: cs-toast-in var(--cs-slow) var(--cs-ease); }
+@keyframes cs-toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+.cs-btn--primary { box-shadow: 0 1px 0 color-mix(in srgb, var(--cs-n-900) 12%, transparent); }
+.cs-btn--primary:hover:not(:disabled) { box-shadow: var(--cs-shadow-1); }
+.cs-input:hover:not(:focus-visible), .cs-select:hover:not(:focus-visible), .cs-textarea:hover:not(:focus-visible) { border-color: var(--cs-border-strong); }
+
+/* Skeleton: a moving sheen instead of a flat pulse. */
+.csa-skel span { background: linear-gradient(90deg, var(--cs-surface) 0%, var(--cs-surface-2) 50%, var(--cs-surface) 100%); background-size: 200% 100%; animation: csa-sheen 1.3s ease-in-out infinite; }
+@keyframes csa-sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* Student booking page: notices the teacher shows students, plus page entrance. */
+.cs-notice { display: flex; align-items: center; gap: 4px; max-width: 100%; margin-top: 4px; padding: 2px 6px; border-radius: var(--cs-r-sm); overflow: hidden;
+  background: var(--ec, var(--cs-text-2)); color: var(--cs-on-fill); font: var(--cs-w-medium) var(--cs-text-xs)/1.4 var(--cs-font-body); white-space: nowrap; text-overflow: ellipsis; animation: cs-settle var(--cs-base) var(--cs-ease) both; }
+.cs-notice b { font-family: var(--cs-font-mono); font-weight: var(--cs-w-medium); }
+.cs-notices { display: flex; flex-wrap: wrap; gap: var(--cs-s-1, 4px); }
+.cs-page__inner > * { animation: cs-settle var(--cs-slow) var(--cs-ease) both; }
+.cs-page__inner > *:nth-child(2) { animation-delay: 40ms; } .cs-page__inner > *:nth-child(3) { animation-delay: 80ms; }
+.cs-agenda__day { animation: cs-settle var(--cs-slow) var(--cs-ease) both; }
+.cs-session { transition: box-shadow var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
+.cs-session:hover { box-shadow: var(--cs-shadow-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .csa-enter, .csa-enter *, .csa-pop *, .cs-dialog *, .cs-page__inner > *, .cs-notice, .csa-skel span { animation: none !important; }
+  .csa-chip:hover, .csa-bar:hover, .csa-create:hover, .csa-create:hover .icon, .csa-day__num:hover { transform: none !important; }
+}

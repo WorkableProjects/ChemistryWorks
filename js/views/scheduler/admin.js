@@ -11,6 +11,7 @@
 import { h, mount, icon } from '../../ui.js';
 import { ensureCss } from '../../lib/css-loader.js';
 import { csStudentCall } from '../../lib/api.js';
+import { getUser } from '../../lib/auth.js';
 import { fmtTime, fmtWhen, fmtDay, minutesBetween, localDate } from '../../lib/cs-time.js';
 
 const ERR = {
@@ -37,6 +38,11 @@ const HOUR_PX = 48;
 const MAX_BULK = 60;
 const COLORS = 8;
 const typeName = { holiday: 'Holiday', dayoff: 'Day off', event: 'Event' };
+// Event colors (Code.gs CS_EVENT_COLORS). '' = the type's default color.
+export const EVENT_COLORS = [['', 'Default'], ['slate', 'Slate'], ['red', 'Red'], ['orange', 'Orange'], ['amber', 'Amber'], ['green', 'Green'],
+  ['teal', 'Teal'], ['blue', 'Blue'], ['indigo', 'Indigo'], ['purple', 'Purple'], ['pink', 'Pink']];
+const colorClass = (e) => (e.color && EVENT_COLORS.some(([k]) => k === e.color) ? `csa-ec--${e.color}` : '');
+const safeUrl = (u) => (/^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : '');
 
 export const styles = ['scheduler'];
 
@@ -47,6 +53,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   let alive = true;
   let page = 'calendar';
   let view = window.matchMedia?.('(max-width: 720px)').matches ? 'agenda' : 'month';
+  let lastPaintKey = '';
   let cursor = new Date(); cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
   let miniMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   let query = '';
@@ -101,6 +108,22 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   const tutors = () => people().filter((p) => p.role !== 'viewer');
   const colorOf = (email) => { const i = tutors().findIndex((p) => lc(p.email) === lc(email)); return `csa-c${(i < 0 ? 0 : i) % COLORS}`; };
   const initials = (email) => nameOf(email).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  // Google profile photo when the tutor has one (saved when they sign in), else colored initials.
+  const pictureOf = (email) => {
+    const p = people().find((x) => lc(x.email) === lc(email));
+    const me = getUser();
+    return (p && p.picture) || (me && lc(me.email) === lc(email) && me.picture) || '';
+  };
+  const avatar = (email) => {
+    const pic = pictureOf(email);
+    const el = h('span', { class: ['csa-avatar', colorOf(email), pic ? 'has-pic' : ''] }, initials(email));
+    if (pic) {
+      const img = h('img', { class: 'csa-avatar__img', src: pic, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy', decoding: 'async' });
+      img.addEventListener('error', () => { img.remove(); el.classList.remove('has-pic'); });
+      el.append(img);
+    }
+    return el;
+  };
   const canEditSlot = (s) => canWrite() && (isOwner() || lc(s.tutor_email) === me());
   const canEditEvent = (e) => canWrite() && (isOwner() || lc(e.tutor_email) === me());
   const bookingOf = (s) => data.bookings.find((b) => b.slot_id === s.id && b.status === 'booked') || null;
@@ -184,7 +207,17 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     closePop();
     paintTitle();
     const pages = { calendar: calendarPage, bookings, assignments, people: peopleView, policies, feed };
-    mount(body, (pages[page] || calendarPage)());
+    const prevKey = lastPaintKey;
+    lastPaintKey = `${page}|${view}|${cursor.getTime()}`;
+    const fwd = prevKey && prevKey.split('|')[0] === page && Number(prevKey.split('|')[2]) < cursor.getTime();
+    const next = (pages[page] || calendarPage)();
+    // Animate only real navigation (page, view or date change), never a background refresh.
+    if (prevKey !== lastPaintKey && next instanceof Element) {
+      const dir = !prevKey || prevKey.split('|').slice(0, 2).join() !== `${page},${view}` ? 'csa-enter' : fwd ? 'csa-enter--next' : 'csa-enter--prev';
+      next.classList.add('csa-enter', dir);
+      next.addEventListener('animationend', () => next.classList.remove('csa-enter', 'csa-enter--next', 'csa-enter--prev'), { once: true });
+    }
+    mount(body, next);
   }
   function setView(id) { view = id; page = 'calendar'; paintViews(); paintSide(); paintBody(); }
   function setPage(id) { page = id; if (sideOpen) menuBtn.click(); paintViews(); paintSide(); paintBody(); }
@@ -218,7 +251,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           const w = load7(p.email);
           return h('label', { class: 'csa-check csa-tutor', title: `${w.booked} booked of ${hours(w.mins)} in slots this week` },
             h('input', { type: 'checkbox', checked: !hiddenTutors.has(lc(p.email)), on: { change: (e) => { if (e.target.checked) hiddenTutors.delete(lc(p.email)); else hiddenTutors.add(lc(p.email)); paintBody(); } } }),
-            h('span', { class: ['csa-sw', colorOf(p.email)] }), h('span', { class: 'csa-tutor__name' }, p.name || p.email),
+            h('span', { class: ['csa-sw', colorOf(p.email)] }), avatar(p.email), h('span', { class: 'csa-tutor__name' }, p.name || p.email),
             h('span', { class: 'csa-tutor__load cs-num' }, `${w.booked}/${hours(w.mins)}`));
         })) : null,
       h('nav', { class: 'csa-group', 'aria-label': 'Manage' }, h('h2', { class: 'csa-group__title' }, 'Manage'),
@@ -265,10 +298,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     h('span', { class: 'csa-chip__dot' }), h('span', { class: 'csa-chip__time' }, fmtTime(s.start).replace(':00', '').replace(' ', '').toLowerCase()),
     h('span', { class: 'csa-chip__text' }, b ? (b.student_name || b.student_email) : nameOf(s.tutor_email)));
   };
-  const barFor = (e, day) => h('button', { type: 'button', class: ['csa-bar', `csa-bar--${e.type}`, day > e.start_date ? 'is-cont' : '', day < (e.end_date || e.start_date) ? 'is-more' : ''],
+  const barFor = (e, day) => h('button', { type: 'button', class: ['csa-bar', `csa-bar--${e.type}`, colorClass(e), day > e.start_date ? 'is-cont' : '', day < (e.end_date || e.start_date) ? 'is-more' : ''],
     dataset: { testid: 'csa-ev' }, 'aria-label': `${typeName[e.type] || 'Event'}: ${e.title}${e.tutor_email ? `, ${nameOf(e.tutor_email)}` : ''}`,
     on: { click: (ev) => { ev.stopPropagation(); openPop(eventCard(e), ev.currentTarget); } } },
-  e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${nameOf(e.tutor_email)}`) : null);
+  e.start_time ? h('b', { class: 'csa-bar__time' }, `${e.start_time} `) : null, e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${nameOf(e.tutor_email)}`) : null);
 
   function monthView() {
     const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
@@ -491,7 +524,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       h('div', { class: 'csa-pop__head' }, h('span', { class: ['csa-sw', colorOf(s.tutor_email), b ? '' : 'is-hollow'] }),
         h('div', {}, h('h2', { class: 'csa-pop__title' }, b ? (b.student_name || b.student_email) : 'Open slot'),
           h('p', { class: 'cs-meta' }, `${dateOf(localDate(s.start)).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · ${fmtTime(s.start)} – ${fmtTime(s.end)}`))),
-      popRow('user', h('span', { class: ['csa-avatar', colorOf(s.tutor_email)] }, initials(s.tutor_email)), ` ${nameOf(s.tutor_email)}`),
+      popRow('user', avatar(s.tutor_email), ` ${nameOf(s.tutor_email)}`),
       s.location ? popRow('home', s.location) : null,
       b ? popRow('book', b.note || 'No topic given', b.class_id ? h('div', { class: 'cs-meta' }, cls[b.class_id] || '', b.test_id ? ` · after ${b.test_id}` : '') : null) : null,
       off ? popRow('alert', h('span', { class: 'cs-tag cs-tag--holiday' }, `${typeName[off.type] || 'Time off'}: ${off.title}`), h('div', { class: 'cs-meta' }, b ? 'Students were booked before this was added. Move or cancel.' : 'Hidden from students.')) : null,
@@ -508,9 +541,12 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const hit = data.bookings.filter((b) => b.status === 'booked' && b.start && localDate(b.start) >= e.start_date && localDate(b.start) <= (e.end_date || e.start_date)
       && (!e.tutor_email || e.type === 'holiday' || lc(b.tutor_email) === lc(e.tutor_email)) && e.type !== 'event');
     return h('div', { class: 'csa-pop__body' },
-      h('div', { class: 'csa-pop__head' }, h('span', { class: ['csa-sw', `csa-sw--${e.type === 'event' ? 'event' : 'off'}`] }),
-        h('div', {}, h('h2', { class: 'csa-pop__title' }, e.title), h('p', { class: 'cs-meta' }, `${typeName[e.type] || e.type} · ${range}`))),
+      h('div', { class: 'csa-pop__head' }, h('span', { class: ['csa-sw', `csa-sw--${e.type === 'event' ? 'event' : 'off'}`, colorClass(e)] }),
+        h('div', {}, h('h2', { class: 'csa-pop__title' }, e.title), h('p', { class: 'cs-meta' }, `${typeName[e.type] || e.type} · ${range}${e.start_time ? ` · ${e.start_time}${e.end_time ? `–${e.end_time}` : ''}` : ''}`))),
       popRow('user', e.tutor_email ? nameOf(e.tutor_email) : 'Everyone'),
+      e.location ? popRow('flag', e.location) : null,
+      e.type === 'event' && String(e.students) === 'true' ? popRow('eye', 'Shown to students') : null,
+      safeUrl(e.url) ? popRow('external', h('a', { class: 'csa-link', href: safeUrl(e.url), target: '_blank', rel: 'noopener noreferrer' }, 'Open link')) : null,
       e.note ? popRow('info', e.note) : null,
       hit.length ? popRow('alert', `${hit.length} booking${hit.length === 1 ? '' : 's'} on ${hit.length === 1 ? 'this day' : 'these days'} need${hit.length === 1 ? 's' : ''} a move or cancel.`,
         h('div', {}, h('button', { type: 'button', class: 'csa-link', on: { click: () => { bookingFilter = 'attention'; setPage('bookings'); } } }, 'See them in Bookings'))) : null,
@@ -644,6 +680,17 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const to = h('input', { class: 'cs-input', type: 'date', value: event && event.end_date !== event.start_date ? event.end_date : '' });
     const who = isOwner() ? h('select', { class: 'cs-select' }, h('option', { value: '' }, 'Everyone'), ...tutors().map((p) => h('option', { value: p.email, selected: event && lc(event.tutor_email) === lc(p.email) }, p.name || p.email))) : null;
     const note = h('input', { class: 'cs-input', maxlength: 300, value: event?.note || '', placeholder: 'Optional' });
+    const place = h('input', { class: 'cs-input', maxlength: 120, value: event?.location || '', placeholder: 'Optional, e.g. Room 214' });
+    const link = h('input', { class: 'cs-input', type: 'url', maxlength: 500, value: event?.url || '', placeholder: 'https://… (optional)' });
+    const startT = h('input', { class: 'cs-input', type: 'time', step: 300, value: event?.start_time || '' });
+    const endT = h('input', { class: 'cs-input', type: 'time', step: 300, value: event?.end_time || '' });
+    const students = h('input', { type: 'checkbox', checked: String(event?.students) === 'true' });
+    const studentsRow = h('label', { class: 'csa-check' }, students, h('span', {}, 'Show this event to students on the booking page'));
+    let color = event?.color || '';
+    const swatches = h('div', { class: 'csa-colors', role: 'radiogroup', 'aria-label': 'Color' },
+      ...EVENT_COLORS.map(([k, label]) => h('button', { type: 'button', role: 'radio', class: ['csa-color', k ? `csa-ec--${k}` : `csa-color--default`],
+        'aria-checked': String(color === k), 'aria-label': label, title: label, dataset: { color: k },
+        on: { click: (ev) => { color = k; swatches.querySelectorAll('.csa-color').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === k))); ev.currentTarget.focus(); } } })));
     const err = h('p', { class: 'cs-error', role: 'alert' });
     const effect = h('p', { class: 'cs-hint', 'aria-live': 'polite' });
     const preset = (label, n) => h('button', { type: 'button', class: 'cs-chip csa-preset', on: { click: () => { if (!from.value) from.value = day || ymd(new Date()); to.value = n ? ymd(addDays(dateOf(from.value), n)) : ''; update(); } } }, label);
@@ -656,6 +703,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       effect.textContent = type.value === 'event' ? 'Shows on the calendar only. Slots stay open.'
         : `Slots ${type.value === 'holiday' || !whoEmail ? 'for everyone' : `for ${nameOf(whoEmail)}`} on these days are hidden from students.${hitting.length ? ` ${hitting.length} booking${hitting.length === 1 ? '' : 's'} already on these days will be flagged.` : ''}`;
     }
+    const syncKind = () => { studentsRow.hidden = type.value !== 'event'; };
+    type.addEventListener('change', syncKind); syncKind();
     [type, from, to, who].forEach((el) => el?.addEventListener('change', update));
     update();
     return {
@@ -663,14 +712,19 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('div', { class: 'csa-grid' }, field('Name', title), field('Type', type), who ? field('Applies to', who) : null),
         h('div', { class: 'csa-grid' }, field('From', from), field('To', to, 'Leave empty for one day.')),
         h('div', { class: 'csa-row csa-presets' }, h('span', { class: 'cs-hint' }, 'Quick:'), preset('One day', 0), preset('3 days', 2), preset('1 week', 6), preset('2 weeks', 13)),
-        field('Note', note), effect, err),
+        h('div', { class: 'csa-grid' }, field('Starts', startT, 'Leave empty for all day.'), field('Ends', endT)),
+        field('Color', swatches),
+        h('div', { class: 'csa-grid' }, field('Location', place), field('Link', link)),
+        field('Note', note), studentsRow, effect, err),
       label: () => (event ? 'Save' : 'Add to calendar'),
       submit: async (btn) => {
         if (!title.value.trim()) { err.textContent = 'Give it a name.'; title.focus(); return false; }
         if (!from.value) { err.textContent = 'Pick a start date.'; from.focus(); return false; }
         if (to.value && to.value < from.value) { err.textContent = '“To” is before “From”.'; to.focus(); return false; }
+        if (endT.value && (!startT.value || endT.value <= startT.value)) { err.textContent = '“Ends” must be after “Starts”.'; endT.focus(); return false; }
+        if (link.value.trim() && !safeUrl(link.value.trim())) { err.textContent = 'Links must start with https://'; link.focus(); return false; }
         const r = await act(btn, 'csSaveEvent', { event: { id: event?.id || '', title: title.value.trim(), type: type.value, start_date: from.value, end_date: to.value || from.value,
-          tutor_email: isOwner() ? who.value : data.me.email, note: note.value } }, event ? 'Saved' : 'Added to the calendar');
+          tutor_email: isOwner() ? who.value : data.me.email, note: note.value, color, location: place.value.trim(), url: link.value.trim(), start_time: startT.value, end_time: endT.value, students: type.value === 'event' && students.checked } }, event ? 'Saved' : 'Added to the calendar');
         return !!r;
       },
     };
@@ -700,7 +754,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('td', {}, h('span', { class: 'cs-time' }, fmtWhen(b.start)), h('div', { class: 'cs-meta' }, `${minutesBetween(b.start, b.end)} min`)),
         h('td', {}, b.student_name || b.student_email, b.note ? h('div', { class: 'cs-meta' }, b.note) : null),
         h('td', {}, cls[b.class_id] || '—', b.test_id ? h('div', { class: 'cs-meta' }, `After ${b.test_id}`) : null),
-        h('td', {}, h('span', { class: 'csa-who' }, h('span', { class: ['csa-avatar', colorOf(b.tutor_email)] }, initials(b.tutor_email)), nameOf(b.tutor_email))),
+        h('td', {}, h('span', { class: 'csa-who' }, avatar(b.tutor_email), nameOf(b.tutor_email))),
         h('td', {}, b.location || '—'),
         h('td', {}, tagFor(b.status), b.flagged && b.status === 'booked' ? h('span', { class: 'cs-tag cs-tag--holiday' }, 'On a day off') : null),
         h('td', { class: 'csa-actions' },
@@ -742,7 +796,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       const t = cur[c.id];
       const upcoming = t ? data.slots.filter((s) => lc(s.tutor_email) === lc(t) && s.status !== 'cancelled' && new Date(s.start) > Date.now()).length : 0;
       return h('tr', {}, h('td', {}, c.name), h('td', { class: 'num' }, c.period || '—'),
-        h('td', {}, h('span', { class: 'csa-who' }, t ? h('span', { class: ['csa-avatar', colorOf(t)] }, initials(t)) : null, sel)),
+        h('td', {}, h('span', { class: 'csa-who' }, t ? avatar(t) : null, sel)),
         h('td', { class: 'cs-meta' }, t ? `${upcoming} upcoming slot${upcoming === 1 ? '' : 's'}` : 'Students in this class see every tutor\'s slots'));
     });
     return h('div', { class: 'csa-stack csa-pagepad' },
@@ -778,7 +832,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
             ...['owner', 'tutor', 'viewer'].map((r) => h('option', { value: r, selected: p.role === r }, r[0].toUpperCase() + r.slice(1))));
           const mine = data.slots.filter((s) => lc(s.tutor_email) === lc(p.email) && s.status !== 'cancelled' && new Date(s.start) >= wk && new Date(s.start) < wkEnd);
           return h('tr', {},
-            h('td', {}, h('span', { class: 'csa-who' }, h('span', { class: ['csa-avatar', colorOf(p.email)] }, initials(p.email)), p.name || '—')),
+            h('td', {}, h('span', { class: 'csa-who' }, avatar(p.email), p.name || '—')),
             h('td', {}, p.email), h('td', {}, rs),
             h('td', { class: 'num' }, p.role === 'viewer' ? '—' : `${mine.filter((s) => bookingOf(s)).length} booked · ${hours(mine.reduce((n, s) => n + minutesBetween(s.start, s.end), 0))}`),
             h('td', { class: 'num' }, p.discord_user_id ? 'Linked' : '—'),
