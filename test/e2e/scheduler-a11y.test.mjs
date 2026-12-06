@@ -4,7 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { startEnv, newSession, tid, signIn, unlockAdmin } from './helpers.mjs';
+import { startEnv, newSession, tid, signIn } from './helpers.mjs';
 
 let env;
 before(async () => { env = await startEnv(); });
@@ -59,13 +59,28 @@ for (const theme of ['light', 'dark']) {
         await s.page.keyboard.press('Escape');
         await s.page.locator(tid('cs-tab-sessions')).click();
         found.push(...await axe(s.page, `${theme} ${width} sessions`));
-        await unlockAdmin(s.page, s.url, { path: '/?admin=true#scheduler', dashboard: true });
-        await s.page.locator(tid('csa-bookings')).waitFor();
+        await s.page.goto(s.url + '/?admin=true&app=cs');
+        await s.page.locator(width < 721 ? tid('csa-agenda') : tid('csa-month')).waitFor();
         await s.page.waitForTimeout(350);
-        found.push(...await axe(s.page, `${theme} ${width} admin`));
-        await s.page.locator(tid('csa-tab-calendar')).click();
-        await s.page.waitForTimeout(200);
         found.push(...await axe(s.page, `${theme} ${width} admin calendar`));
+        if (width >= 721) {
+          await s.page.locator(tid('csa-view-week')).click();
+          await s.page.locator(tid('csa-timegrid')).waitFor();
+          found.push(...await axe(s.page, `${theme} ${width} admin week`));
+          const ev = s.page.locator(`${tid('csa-timegrid')} ${tid('csa-ev')}`);
+          if (await ev.count()) {
+            await ev.first().click();
+            await s.page.locator(tid('csa-pop')).waitFor();
+            await s.page.waitForTimeout(350);
+            found.push(...await axe(s.page, `${theme} ${width} admin card`));
+            await s.page.keyboard.press('Escape');
+          }
+        }
+        if (width < 901) { await s.page.locator('.csa-menu').click(); await s.page.waitForTimeout(300); }
+        await s.page.locator(tid('csa-tab-bookings')).click();
+        await s.page.locator(tid('csa-bookings')).waitFor();
+        await s.page.waitForTimeout(200);
+        found.push(...await axe(s.page, `${theme} ${width} admin bookings`));
       } finally { await s.close(); }
     }
     assert.deepEqual(found, []);

@@ -26,7 +26,7 @@ test('boot: landing view loads', { timeout: 10000 }, () => bootCase('/', {
   afterBoot: (s) => s.page.locator(tid('demo-signin')).waitFor({ timeout: 5000 }),
 }));
 
-test('boot: admin panel opens with the demo admin when Google is not configured', { timeout: 10000 }, () => bootCase('/?admin=true', {
+test('boot: admin panel opens with the demo admin when Google is not configured', { timeout: 10000 }, () => bootCase('/?admin=true&app=cw', {
   afterBoot: (s) => s.page.locator(tid('admin')).waitFor({ timeout: 5000 }),
 }));
 

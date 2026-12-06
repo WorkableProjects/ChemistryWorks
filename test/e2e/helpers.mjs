@@ -242,7 +242,9 @@ export async function noHorizontalScroll(page) {
 }
 
 export async function unlockAdmin(page, baseUrl, { path = '/?admin=true', dashboard = false } = {}) {
-  // No Google client ID in tests, so the demo admin opens the panel directly.
+  // No Google client ID in tests, so the demo admin opens the panel directly. ?admin=true alone opens the teacher app
+  // launcher; &app=cw goes straight to the ChemWorks panel.
+  if (/admin=true/.test(path) && !/[?&]app=/.test(path)) path = path.replace(/admin=true/, 'admin=true&app=cw');
   await page.goto(baseUrl + path);
   await page.locator(tid('admin')).waitFor();
   // The admin shell opens on the Dashboard; tests that want the Library start there with dashboard: false.

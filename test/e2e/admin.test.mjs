@@ -11,7 +11,7 @@ before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
 test('admin panel opens without any code when Google is not configured, and Lock returns to the landing page', () => withSession(env, {}, async ({ page, url }) => {
-  await page.goto(`${url}/?admin=true`);
+  await page.goto(`${url}/?admin=true&app=cw`);
   await page.locator(tid('admin')).waitFor();
   assert.equal(await page.locator(tid('admin-gate')).count(), 0);
   assert.equal(await page.locator(tid('admin-code-input')).count(), 0);
@@ -47,7 +47,7 @@ test('a signed-in Google admin goes straight in', () => withSession(env, { confi
     sessionStorage.setItem('cw:user', JSON.stringify({ name: 'Ada', email: 'ada@example.org', provider: 'google', idToken: 'test-token', idTokenExp: Math.floor(Date.now() / 1000) + 3600 }));
   });
   s.onGas = (b) => (b.action === 'whoami' ? { result: 'success', email: 'ada@example.org', role: 'owner', via: 'sheet' } : null);
-  await page.goto(`${url}/?admin=true`);
+  await page.goto(`${url}/?admin=true&app=cw`);
   await page.locator(tid('admin')).waitFor();
   assert.equal(await page.locator(tid('admin-gate')).count(), 0);
 }));

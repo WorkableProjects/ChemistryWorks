@@ -25,7 +25,7 @@ import { clearAdminConfirmed } from '../lib/admin-session.js';
 export * from './admin/stats.js';
 
 // `?section=` is the old deep link; `params.tab` wins when a caller passes one.
-const requestedTab = (params) => params?.tab || new URLSearchParams(location.search).get('section') || (location.hash === '#scheduler' ? 'scheduler' : '');
+const requestedTab = (params) => params?.tab || new URLSearchParams(location.search).get('section') || '';
 
 // Tools views in the sidebar shell.
 registerNavItem({ id: 'bank', render: (host, ctx, o) => renderBank(host, ctx, o) });
@@ -35,9 +35,7 @@ registerNavItem({ id: 'live', render: (host, ctx, o) => renderLive(host, ctx, o)
 registerNavItem({ id: 'tags', render: (host, ctx, o) => renderTags(host, ctx, o) });
 registerNavItem({ id: 'import', render: (host, ctx, o) => renderImport(host, ctx, o) });
 // Teacher student view: opened by link (?section=student&email=), not listed in the sidebar.
-// Chem Scheduler section: shown to every admin; the backend decides what each role sees (not on Schedulers -> a notice).
-registerNavItem({ id: 'scheduler', label: 'Tutoring', icon: 'calendar', group: 'scheduler',
-  render: (host, ctx) => { let off = null; import('./scheduler/admin.js').then((m) => { if (host.isConnected) off = m.renderSchedulerAdmin(host, ctx); }); return () => off?.(); } });
+// Chem Scheduler is its own app (view `csadmin`), reached from the teacher launcher or the Apps button in the top bar.
 registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'tools',
   render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
@@ -63,6 +61,8 @@ export function render(root, ctx, params = {}) {
     ctx.navigate('landing');
   };
   const lockBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', 'aria-label': 'Lock', dataset: { testid: 'lock-admin' }, on: { click: lock } }, icon('logout', { size: 16 }), h('span', { class: 'adm-hide-sm' }, 'Lock'));
+  const appsBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', title: 'Switch to Chem Scheduler', dataset: { testid: 'open-scheduler' },
+    on: { click: () => ctx.navigate('csadmin', { fromApps: true }) } }, icon('calendar', { size: 16 }), h('span', { class: 'adm-hide-sm' }, 'Chem Scheduler'));
   const newBtn = h('button', { class: 'btn btn--primary btn--sm', type: 'button', dataset: { testid: 'new-test' }, on: { click: () => startNew() } }, icon('plus', { size: 16 }), h('span', { class: 'ash-newlabel' }, 'New test'));
 
   const remember = (code) => {
@@ -74,7 +74,7 @@ export function render(root, ctx, params = {}) {
   };
 
   const shell = buildAdminShell({
-    items: NAV_ITEMS, current: tab, newBtn, sheetLink, lockBtn,
+    items: NAV_ITEMS, current: tab, newBtn, sheetLink: h('span', { class: 'ash-toplinks' }, appsBtn, sheetLink), lockBtn,
     getTestCode: () => { try { return getBuilderTest().code || ''; } catch { return ''; } },
     onHome: () => select('dashboard'),
     onNavigate: (id) => select(id),
