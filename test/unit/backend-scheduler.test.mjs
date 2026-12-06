@@ -131,10 +131,13 @@ test('iCal feed: token required, rotation breaks old links, bookings and holiday
 test('Discord: booking, cancel and schedule posts; a failed post retries once and never blocks', () => {
   hooks();
   addSlot(tutorA, 20, 16);
+  assert.equal(g.discord.at(-1).url, 'https://discord.test/s');
+  assert.match(g.discord.at(-1).body.embeds[0].title, /Slots updated/);
+  const before = g.discord.length;
   g.discordFail = 2; // both attempts fail
   const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), testId: 'CHEM101' });
   assert.equal(b.result, 'success');
-  assert.equal(g.discord.length, 2);
+  assert.equal(g.discord.length, before + 2);
   assert.ok(g.rows('Errors').some((r) => String(r[1]).includes('discord')));
   S(tutorA, { action: 'csCancelBooking', bookingId: b.booking.id, reason: 'sick' });
   const cancel = g.discord.at(-1).body.embeds[0];

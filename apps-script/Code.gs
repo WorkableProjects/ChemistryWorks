@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '7.0.0';
+var VERSION = '7.1.1';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -4010,7 +4010,7 @@ function csSaveSlots_(body, auth) {
   }
   return withLock_(function () {
     var rows = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
-    var saved = [];
+    var saved = [], changes = [];
     for (var j = 0; j < clean.length; j++) {
       var c = clean[j];
       var cur = c.id ? rows.filter(function (r) { return r.id === c.id; })[0] : null;
@@ -4021,7 +4021,9 @@ function csSaveSlots_(body, auth) {
       o.tutor_email = c.tutor_email; o.start = c.start; o.end = c.end; o.location = c.location; o.updated_at = new Date().toISOString();
       csWrite_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, o);
       saved.push(csPublic_(o));
+      changes.push((cur ? 'Edited' : 'Added') + ': ' + csFmtWhen_(o.start) + (o.location ? ' · ' + o.location : ''));
     }
+    csNotifySlots_(changes, clean[0].tutor_email);
     return { result: 'success', slots: saved };
   });
 }
@@ -4032,6 +4034,7 @@ function csDeleteSlot_(body, auth) {
     if (auth.role !== 'owner' && normEmail_(s.tutor_email) !== auth.email) return csDenied_();
     if (s.status === 'booked') return { result: 'error', error: 'slot_booked' };
     csDelete_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, s._row);
+    csNotifySlots_(['Removed: ' + csFmtWhen_(s.start)], s.tutor_email);
     return { result: 'success' };
   });
 }
@@ -4253,6 +4256,14 @@ function csNotifySchedule_(verb, e) {
   var dates = e.start_date + (e.end_date && e.end_date !== e.start_date ? ' to ' + e.end_date : '');
   csDiscord_('schedule', { embeds: [{ title: 'Schedule change · ' + e.title + ' ' + verb, color: CS_DISCORD_COLORS.schedule,
     fields: [{ name: 'Dates', value: dates, inline: true }, { name: 'Type', value: e.type, inline: true }, { name: 'Applies to', value: e.tutor_email || 'Everyone', inline: true }] }] });
+}
+// Tutoring slots added, edited or removed on the calendar. One message per save.
+function csNotifySlots_(lines, tutorEmail) {
+  if (!lines.length) return;
+  var who = tutorEmail;
+  csPeople_().forEach(function (x) { if (normEmail_(x.email) === normEmail_(tutorEmail)) who = x.name || x.email; });
+  var desc = lines.slice(0, 20).join('\n') + (lines.length > 20 ? '\n…and ' + (lines.length - 20) + ' more' : '');
+  csDiscord_('schedule', { embeds: [{ title: 'Slots updated · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc }] });
 }
 
 // ---------- weekend reminder (hourly trigger, acts at the reminder hour on Saturday and Sunday) ----------
