@@ -78,7 +78,7 @@ Embed colors match the CW brand. A failed post is logged and retried once, and n
 
 ## 8. Design (design system v2)
 
-Every screen is built from `css/cs-design-system.css`, following the rules in `docs/chem-scheduler-design-system.md`, with `docs/design-system/chem-scheduler.html` as the reference. No hard-coded colors, sizes or fonts in the Chem Scheduler views. Load the CSS only on Chem Scheduler screens and the shared pieces listed below.
+Every screen is built from `docs/design-system/cs-design-system.css` (moves to `css/` during the build, with its hex values turned into `base.css` tokens per `brand-names.test.mjs`), following the rules in `docs/chem-scheduler-design-system.md`, with `docs/design-system/chem-scheduler.html` as the reference. No hard-coded colors, sizes or fonts in the Chem Scheduler views. Load the CSS only on Chem Scheduler screens and the shared pieces listed below.
 
 | Screen | Components |
 |---|---|
