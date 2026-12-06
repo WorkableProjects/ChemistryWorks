@@ -4213,17 +4213,22 @@ function csDiscord_(channel, payload) {
   if (!url) return false;
   payload.username = 'Chem Scheduler';
   var opts = { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true };
-  for (var attempt = 0; attempt < 2; attempt++) {
+  var last = '';
+  for (var attempt = 0; attempt < 3; attempt++) {
     try {
-      var code = UrlFetchApp.fetch(url, opts).getResponseCode();
+      var res = UrlFetchApp.fetch(url, opts), code = res.getResponseCode();
       if (code >= 200 && code < 300) return true;
-      if (attempt === 1) throw new Error('HTTP ' + code);
-    } catch (err) {
-      if (attempt === 1) {
-        try { getSheet_(ERRORS_SHEET, ERROR_HEADERS).appendRow([new Date(), 'backend:discord:' + channel, text_(String(err).slice(0, 400)), '', 'apps-script']); } catch (e) { /* never throws */ }
-      }
-    }
+      last = 'HTTP ' + code + ' ' + String(res.getContentText() || '').slice(0, 300);
+      if (code !== 429 && code < 500) break;
+      // Rate limited: wait as long as Discord asks (capped so a booking never hangs).
+      var wait = 1;
+      try { wait = Number(JSON.parse(res.getContentText()).retry_after) || 0; } catch (e) { /* not JSON (Cloudflare page) */ }
+      var hdr = (res.getHeaders() || {})['Retry-After'] || (res.getHeaders() || {})['retry-after'];
+      if (!wait && hdr) wait = Number(hdr) || 1;
+      if (attempt < 2) Utilities.sleep(Math.min(Math.max(wait, 0.5), 5) * 1000);
+    } catch (err) { last = String(err); }
   }
+  try { getSheet_(ERRORS_SHEET, ERROR_HEADERS).appendRow([new Date(), 'backend:discord:' + channel, text_(('Error: ' + last).slice(0, 400)), '', 'apps-script']); } catch (e) { /* never throws */ }
   return false;
 }
 function csFmtWhen_(iso) { return Utilities.formatDate(new Date(iso), scriptTz_(), "EEE, MMM d 'at' h:mm a"); }
