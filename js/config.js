@@ -9,7 +9,7 @@ const DEFAULTS = {
   GOOGLE_CLIENT_ID: '179519385690-u3qo36gnublg8pmfve57uqtv0lm24e9r.apps.googleusercontent.com',
 
   // Google Apps Script Web App URL ending in /exec (DEPLOYMENT.md step 2).
-  GAS_WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbz3cN6kfP-hiUlejDi43xY_C-c6wNwFcFZKOKRD5WiNNzBLsrhKEWNDBLM0wjB9v8XZ/exec',
+  GAS_WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzSSRKjtfZMx65jG70ayq4F2oRJWcLtV2AjwyinpwqMvGHjaoFTXjiBxQ8Z7Y41nF0T/exec',
 
   // Link to the Google Sheet that receives submissions (shown in the admin panel).
   SHEET_URL: 'https://docs.google.com/spreadsheets/d/1yYGaYJAW_dDIUwu73nvUbgE78HbEQAdfVqupW6eKSWQ/edit?gid=0#gid=0',
