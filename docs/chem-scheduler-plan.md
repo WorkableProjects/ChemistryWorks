@@ -76,18 +76,34 @@ Discord webhooks are called from Apps Script with `UrlFetchApp`. The URLs live i
 
 Embed colors match the CW brand. A failed post is logged and retried once, and never blocks a booking.
 
-## 8. Home screen and logo
+## 8. Design (design system v2)
 
-- After sign-in, a chooser with two cards: **ChemistryWorks** (Tests) and **Chem Scheduler** (Tutoring). Both are always visible. The last one used is remembered.
-- The Scheduler logo uses the same shape, type and colors as the CW mark, with "CS" in place of "CW". Files: `assets/brand/cs-*.svg` and PNG icon sizes.
+Every screen is built from `css/cs-design-system.css`, following the rules in `docs/chem-scheduler-design-system.md`, with `docs/design-system/chem-scheduler.html` as the reference. No hard-coded colors, sizes or fonts in the Chem Scheduler views. Load the CSS only on Chem Scheduler screens and the shared pieces listed below.
+
+| Screen | Components |
+|---|---|
+| Home chooser (after sign-in) | `.cs-apps` with two `.cs-app` cards: ChemWorks (`mark.png`) and Chem Scheduler (`cs-mark.svg`). It remembers the last one used. This is the one piece that also appears on the ChemWorks side |
+| Failed result / repeated-failure pop-up (ChemWorks) | `.cs-banner` with an icon tile and a **Book tutoring** button. A `.cs-dialog` for the repeated-failure pop-up |
+| Student booking | `.cs-tabs` (Week, My sessions). `.cs-week` on desktop and `.cs-agenda` under 720 px. Slots are placed with `--start` and `--dur` from the slot data. Holidays use `.cs-week__col--off` |
+| Confirm booking | `.cs-dialog` with the topic `.cs-field`, an optional note, and a primary button worded with the time ("Book 4:00 PM"). The button shows `aria-busy` while the lock is taken |
+| After booking | A `.cs-toast` ("Booked for Tue, Dec 9 at 4:00 PM") and an in-app notification. The session card uses `.cs-time`, location, and the tutor name once the reveal time has passed (§10.3) |
+| Admin: Chem Scheduler | `.cs-tabs` (Bookings, My slots, Calendar, Assignments, People, Policies, Feed link). Lists use `.cs-table` and statuses use `.cs-tag`. Bookings have an **Email student** ghost button. The calendar reuses `.cs-week` with tutor names shown |
+| Admin: ChemWorks, At-risk students | `.cs-table` with recent scores in mono, a `.cs-tag--atrisk` or booked status, and a **Copy link** button |
+| Discord | The embed layout and color bars from the design system doc (§ Discord embeds). Bot avatar: `cs-app-icon` exported to PNG |
+| Empty, loading and error states | `.cs-empty` ("No open times this week. New times are usually posted by Sunday"), `aria-busy` buttons, `.cs-error` under fields |
+
+- **Logo and icons:** the PWA and Discord avatar use `cs-app-icon.svg`, the browser tab uses `cs-favicon.svg`, and headers use `cs-lockup.svg` / `cs-lockup-dark.svg`. Export PNGs at 64, 180 and 512 px next to the SVGs.
+- **Dark theme:** follow the user's ChemWorks appearance setting by setting `data-theme="dark"` on the Chem Scheduler root.
+- **Accessibility:** a keyboard-only booking path (Tab to a slot, Enter, then fill the dialog), visible focus rings, and zero axe violations at 375, 768 and 1280 px.
+- **Later:** the same token file is the starting point for the `/WorkableProjects` UI refresh. Swap the brand colors, keep everything else.
 
 ## 9. Build phases
 
 1. **Backend**: new sheets, `Schedulers` auth, slot, booking and calendar CRUD with locking, routing logic, tests.
-2. **Student UI**: home chooser, scheduler calendar view, booking flow, "My sessions", the Book tutoring button on failed results.
+2. **Student UI** (built on design system v2, §8): home chooser, week and agenda views, booking flow, "My sessions", the Book tutoring button on failed results.
 3. **Admin UI**: split into CW and CS sections, plus slots, bookings, calendar, assignments and people.
-4. **Integrations**: iCal endpoint, Discord webhooks and weekend trigger, and the optional Google Calendar sync.
-5. **Brand**: CS logo, icons, home cards.
+4. **Integrations**: iCal endpoint, Discord webhooks (embed spec from §8) and the weekend trigger.
+5. **Brand and polish**: export the PNG icons, wire up the favicon and manifest for Chem Scheduler, axe and Playwright checks at three widths, dark theme pass.
 6. **Release**: e2e tests (book, double-book race, day-off blocking, permission checks). Major version **7.0.0** (it needs a backend redeploy), a `BACKEND_VERSION` raise, changelog entry, and updated DEPLOYMENT.md (webhook and iCal setup steps).
 
 ## 10. Resolved decisions (round 2)
