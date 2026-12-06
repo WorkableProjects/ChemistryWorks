@@ -7,6 +7,7 @@ import {
   h, mount, icon, richText, renderMath, toast, formatDurationLong, appHeader, userBadge, prefersReducedMotion, formulaSpan,
 } from '../ui.js';
 import { flushOutboxResult, finalMessage } from '../lib/submit.js';
+import { isAtRiskScore } from './admin/stats.js';
 import { canonicalDots } from '../lib/lewis.js';
 import { lewisDiagram } from './lewis-view.js';
 import { structureDiagram } from './structure-view.js';
@@ -201,7 +202,7 @@ function reviewItem(r, i, test, stagger) {
 }
 
 /** Stylesheets this view needs; app.js loads them before the first render (js/lib/css-loader.js). */
-export const styles = ['results', 'feedback', 'export', 'runner', 'qtypes', 'diagrams'];
+export const styles = ['results', 'feedback', 'export', 'runner', 'qtypes', 'diagrams', 'scheduler'];
 
 /** "By topic" for a result: only once the teacher has released it (`params.released`, or a released submission). Null otherwise. */
 export function resultTopics({ test, grade, released = false, submission = null, payload = null, tagIndex = null }) {
@@ -308,7 +309,8 @@ export function render(root, ctx, params = {}) {
         pending ? h('p', { class: 'notice notice--info', dataset: { testid: 'pending-note' } }, icon('info'),
           h('span', {}, `${pending} ${pending === 1 ? 'answer' : 'answers'} (${grade.pendingPoints} pts) will be graded by your teacher. This score is not final.`)) : null,
         !pending && test.passingPercent != null && typeof test.passingPercent === 'number'
-          ? h('p', { class: 'faint results-score__pass-note' }, `Passing score: ${test.passingPercent}%`) : null),
+          ? h('p', { class: 'faint results-score__pass-note' }, `Passing score: ${test.passingPercent}%`) : null,
+        !pending && !preview && isAtRiskScore(pct, test.passingPercent) ? tutoringBanner(ctx, test) : null),
     );
     const confettiAt = typeof test.passingPercent === 'number' ? test.passingPercent : 90;
     if (pct >= confettiAt && !pending && !prefersReducedMotion()) {
@@ -388,4 +390,14 @@ export function render(root, ctx, params = {}) {
   setTimeout(() => titleEl.focus({ preventScroll: true }), 50);
 
   return () => cleanups.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+}
+
+// Chem Scheduler suggestion under an at-risk score (below 70% or below the pass mark).
+function tutoringBanner(ctx, test) {
+  return h('div', { class: 'cs cs-banner cs-results-banner', dataset: { testid: 'book-tutoring-banner' } },
+    h('span', { class: 'cs-banner__icon' }, icon('calendar', { size: 20 })),
+    h('span', { class: 'cs-banner__text' }, h('strong', {}, 'A tutoring session could help'),
+      h('span', { class: 'cs-meta' }, 'Peer tutors can go over this test with you this week.')),
+    h('a', { class: 'cs-btn cs-btn--primary', href: `?view=scheduler&from=test&id=${encodeURIComponent(test.code || '')}`, dataset: { testid: 'book-tutoring' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('scheduler', { testId: test.code || '' }); } } }, 'Book tutoring'));
 }

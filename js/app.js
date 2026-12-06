@@ -43,6 +43,7 @@ const VIEWS = {
   admin: () => import('./views/admin.js'),
   profile: () => import('./views/profile.js'),
   class: () => import('./views/class.js'),
+  scheduler: () => import('./views/scheduler/index.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -88,7 +89,13 @@ function navigate(view, params = {}) {
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
-  else if (view === 'landing') setUrl({ code: params.code || null });
+  else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
+  else if (view === 'landing') {
+    // A signed-out visit to the scheduler keeps its address, so signing in returns there.
+    const sp = new URLSearchParams(location.search);
+    const keep = !getUser() && sp.get('view') === 'scheduler';
+    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : { code: params.code || null });
+  }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
   window.scrollTo({ top: 0 });
   const seq = ++navSeq;
@@ -287,6 +294,11 @@ function googleGateModal({ notice = '' }) {
   renderGoogleButton(buttonHost, CONFIG, { onError: (e) => { msgEl.className = 'field-error'; msgEl.textContent = e; } });
 }
 
+// ?view=scheduler&from=test&id=<testId> (Book tutoring) and #sessions (My sessions).
+function schedulerParams(params) {
+  return { testId: params.get('from') === 'test' ? params.get('id') || '' : '', tab: location.hash === '#sessions' ? 'sessions' : 'week' };
+}
+
 function start() {
   const params = new URLSearchParams(location.search);
   const code = params.get('code');
@@ -295,6 +307,7 @@ function start() {
 
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
+  if (params.get('view') === 'scheduler' && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });
   navigate('landing', { code: code ? normalizeCode(code) : undefined });
 }
@@ -302,9 +315,11 @@ function start() {
 // When a student signs in on the landing screen with a pending ?code=, continue to the test.
 onAuthChange((user) => {
   if (!user || currentView !== 'landing' || adminGateBusy) return;
-  const code = new URLSearchParams(location.search).get('code');
+  const sp = new URLSearchParams(location.search);
+  const code = sp.get('code');
   toast(`Signed in as ${user.name}`, { type: 'success' });
-  if (code) openTest(code);
+  if (sp.get('view') === 'scheduler') navigate('scheduler', schedulerParams(sp));
+  else if (code) openTest(code);
   else navigate('landing');
 });
 
