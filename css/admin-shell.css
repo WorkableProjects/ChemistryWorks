@@ -271,3 +271,4 @@
 .ash .adm-toolbar { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .ash-top .theme-ctl__btn { color: var(--header-fg); background: rgb(255 255 255 / 0.06); border-color: var(--header-line); }
 .ash-toplinks { display: contents; }
+@media (max-width: 1100px) { .ash-hide-md { display: none; } }

@@ -61,8 +61,8 @@ export function render(root, ctx, params = {}) {
     ctx.navigate('landing');
   };
   const lockBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', 'aria-label': 'Lock', dataset: { testid: 'lock-admin' }, on: { click: lock } }, icon('logout', { size: 16 }), h('span', { class: 'adm-hide-sm' }, 'Lock'));
-  const appsBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', title: 'Switch to Chem Scheduler', dataset: { testid: 'open-scheduler' },
-    on: { click: () => ctx.navigate('csadmin', { fromApps: true }) } }, icon('calendar', { size: 16 }), h('span', { class: 'adm-hide-sm' }, 'Chem Scheduler'));
+  const appsBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', title: 'Switch to Chem Scheduler', 'aria-label': 'Chem Scheduler', dataset: { testid: 'open-scheduler' },
+    on: { click: () => ctx.navigate('csadmin', { fromApps: true }) } }, icon('calendar', { size: 16 }), h('span', { class: 'ash-hide-md' }, 'Chem Scheduler'));
   const newBtn = h('button', { class: 'btn btn--primary btn--sm', type: 'button', dataset: { testid: 'new-test' }, on: { click: () => startNew() } }, icon('plus', { size: 16 }), h('span', { class: 'ash-newlabel' }, 'New test'));
 
   const remember = (code) => {
