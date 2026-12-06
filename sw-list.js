@@ -343,6 +343,8 @@ self.CW_SW = {
     "js/views/runner/timer.js",
     "js/views/runner/widgets.js",
     "js/views/scheduler/admin.js",
+    "js/views/scheduler/atrisk-prompt.js",
+    "js/views/scheduler/atrisk.js",
     "js/views/scheduler/index.js",
     "js/views/status-page.js",
     "js/views/structure-view.js",

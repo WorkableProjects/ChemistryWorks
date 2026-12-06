@@ -68,3 +68,25 @@ test('phone width shows the agenda; signed-out deep link returns to the schedule
     assert.match(await s.page.locator('#cs-topic').inputValue(), /CHEM101/);
   } finally { await s.close(); }
 });
+
+test('repeated-failure pop-up shows once per new at-risk result and opens the scheduler', async () => {
+  const s = await newSession(env);
+  try {
+    mockScheduler(s);
+    const base = s.onGas;
+    let latest = 's3';
+    s.onGas = (b) => (b.action === 'csMyAtRisk' ? { result: 'success', atRisk: true, latestId: latest, count: 2 } : base(b));
+    await s.page.goto(s.url + '/');
+    await signIn(s.page);
+    await s.page.locator(tid('atrisk-prompt')).waitFor();
+    await s.page.getByRole('button', { name: 'Not now' }).click();
+    await s.page.reload();
+    await s.page.locator(tid('home')).waitFor();
+    await s.page.waitForTimeout(400);
+    assert.equal(await s.page.locator(tid('atrisk-prompt')).count(), 0);
+    latest = 's4';
+    await s.page.reload();
+    await s.page.locator(tid('atrisk-book')).click();
+    await s.page.locator(tid('cs-page')).waitFor();
+  } finally { await s.close(); }
+});

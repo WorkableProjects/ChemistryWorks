@@ -38,6 +38,8 @@ registerNavItem({ id: 'import', render: (host, ctx, o) => renderImport(host, ctx
 // Chem Scheduler section: shown to every admin; the backend decides what each role sees (not on Schedulers -> a notice).
 registerNavItem({ id: 'scheduler', label: 'Tutoring', icon: 'calendar', group: 'scheduler',
   render: (host, ctx) => { let off = null; import('./scheduler/admin.js').then((m) => { if (host.isConnected) off = m.renderSchedulerAdmin(host, ctx); }); return () => off?.(); } });
+registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'tools',
+  render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
 
 /* ---------------------------------------------------------------------------------------------------------------

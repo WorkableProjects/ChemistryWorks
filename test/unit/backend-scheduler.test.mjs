@@ -106,3 +106,73 @@ test('last owner cannot be demoted; cannot remove self', () => {
   assert.equal(S(owner, { action: 'csSavePerson', person: { email: 'own@x.org', role: 'tutor' } }).error, 'last_owner');
   assert.equal(S(owner, { action: 'csRemovePerson', email: 'own@x.org' }).error, 'cannot_remove_self');
 });
+
+// ---------- phase 4: iCal, Discord, reminders, at-risk ----------
+const hooks = () => { g.props.DISCORD_WEBHOOK_BOOKINGS = 'https://discord.test/b'; g.props.DISCORD_WEBHOOK_SCHEDULE = 'https://discord.test/s'; g.props.DISCORD_WEBHOOK_REMINDERS = 'https://discord.test/r'; };
+
+test('iCal feed: token required, rotation breaks old links, bookings and holidays listed', () => {
+  addSlot(tutorA, 20, 16);
+  S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), note: 'Moles, ratios' });
+  S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25', end_date: '2026-11-27' } });
+  const tok = S(owner, { action: 'csFeed' }).token;
+  assert.equal(S(viewer, { action: 'csFeed' }).error, 'forbidden');
+  const get = (k) => g.ctx.doGet({ parameter: { action: 'ical', k } }).getContent();
+  assert.equal(get('nope'), 'Not found');
+  const ics = get(tok);
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /SUMMARY:Tutoring: Sam with Ana/);
+  assert.match(ics, /Moles\\, ratios/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20261125\r\nDTEND;VALUE=DATE:20261128/);
+  const tok2 = S(owner, { action: 'csRotateFeed' }).token;
+  assert.notEqual(tok2, tok);
+  assert.equal(get(tok), 'Not found');
+});
+
+test('Discord: booking, cancel and schedule posts; a failed post retries once and never blocks', () => {
+  hooks();
+  addSlot(tutorA, 20, 16);
+  g.discordFail = 2; // both attempts fail
+  const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17), testId: 'CHEM101' });
+  assert.equal(b.result, 'success');
+  assert.equal(g.discord.length, 2);
+  assert.ok(g.rows('Errors').some((r) => String(r[1]).includes('discord')));
+  S(tutorA, { action: 'csCancelBooking', bookingId: b.booking.id, reason: 'sick' });
+  const cancel = g.discord.at(-1).body.embeds[0];
+  assert.match(cancel.title, /Cancelled/);
+  assert.equal(cancel.color, 11805475);
+  assert.ok(cancel.fields.some((f) => f.name === 'Reason' && f.value === 'sick'));
+  S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25' } });
+  assert.equal(g.discord.at(-1).url, 'https://discord.test/s');
+});
+
+test('weekend reminder: Saturday always, Sunday only when nothing is posted', () => {
+  hooks();
+  S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '123456789' } });
+  g.setClock(Date.UTC(2026, 10, 21, 12, 5)); // Sat noon UTC
+  assert.equal(g.ctx.csWeekendReminder(), 'sent');
+  assert.match(g.discord.at(-1).body.content, /@everyone Fill in your spots!/);
+  assert.match(g.discord.at(-1).body.embeds[0].description, /<@123456789>: 0 slots/);
+  g.setClock(Date.UTC(2026, 10, 22, 12, 5)); // Sun noon
+  tutorA = g.login('ta@x.org'); // tokens expire with the moved clock
+  addSlot(tutorA, 24, 16);
+  assert.equal(g.ctx.csWeekendReminder(), 'already_filled');
+  g.setClock(Date.UTC(2026, 10, 22, 13, 5));
+  assert.equal(g.ctx.csWeekendReminder(), 'not_now');
+});
+
+test('at-risk: 2 low scores in last 5 flags the student; list for admins; one Discord alert', () => {
+  hooks();
+  const sub = (id, pct, code = 'T1') => g.addSubmission({ Timestamp: new Date(g.clock + id * 1000).toISOString(), 'Submission ID': `s${id}`, 'Student Name': 'Sam', 'Student Email': 's1@x.org', 'Test Code': code, 'Percentage (%)': pct, Status: 'Auto-graded' });
+  sub(1, 95); sub(2, 65);
+  assert.equal(S(stu, { action: 'csMyAtRisk' }).atRisk, false);
+  sub(3, 68);
+  const me = S(stu, { action: 'csMyAtRisk' });
+  assert.deepEqual([me.atRisk, me.latestId, me.count], [true, 's3', 2]);
+  S(owner, { action: 'csSavePolicies', policies: { atRiskDiscord: true } });
+  S(stu, { action: 'csMyAtRisk' }); S(stu, { action: 'csMyAtRisk' });
+  assert.equal(g.discord.filter((d) => /At-risk/.test(d.body.embeds[0].title)).length, 1);
+  const list = g.A({ action: 'csAtRiskList' });
+  assert.equal(list.students[0].email, 's1@x.org');
+  assert.equal(S(viewer, { action: 'csAtRiskList' }).result, 'success');
+  assert.equal(S(stu2, { action: 'csAtRiskList' }).error, 'not_admin');
+});

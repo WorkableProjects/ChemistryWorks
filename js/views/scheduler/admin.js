@@ -56,6 +56,7 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
   function tabsFor() {
     const list = [['bookings', 'Bookings'], ['slots', isOwner() ? 'Slots' : 'My slots'], ['calendar', 'Calendar']];
     if (isOwner()) list.push(['assignments', 'Assignments'], ['people', 'People'], ['policies', 'Policies']);
+    if (canWrite()) list.push(['feed', 'Feed link']);
     return list;
   }
   function paintTabs() {
@@ -66,7 +67,7 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
     if (!data) return;
     paintTabs();
     status.textContent = `Signed in as ${data.me.email} · ${data.me.role}`;
-    const views = { bookings, slots, calendar, assignments, people: peopleView, policies };
+    const views = { bookings, slots, calendar, assignments, people: peopleView, policies, feed };
     mount(body, (views[tab] || bookings)());
   }
   async function load() {
@@ -284,6 +285,28 @@ export function renderSchedulerAdmin(host, ctx, { standalone = false } = {}) {
       field('Weekend reminder hour (0–23)', f.reminderHour),
       check('atRiskDiscord', 'Post at-risk alerts to Discord')),
     h('div', {}, save));
+  }
+
+  // ----- Feed link (iCal) -----
+  function feed() {
+    const box = h('div', { class: 'cs-card csa-form', dataset: { testid: 'csa-feed' } }, h('p', { class: 'cs-meta', 'aria-busy': 'true' }, 'Loading the feed link…'));
+    const draw = (token) => {
+      const url = `${ctx.config.GAS_WEB_APP_URL}?action=ical&k=${token}`;
+      const input = h('input', { class: 'cs-input', readonly: true, value: url, 'aria-label': 'Calendar feed URL', dataset: { testid: 'csa-feed-url' }, on: { focus: (e) => e.target.select() } });
+      mount(box,
+        h('h2', { class: 'cs-dialog__title' }, 'Calendar feed'),
+        h('p', {}, 'Every booking, holiday and day off, with student names. Anyone with this link can read it, so share it only with tutors.'),
+        h('div', { class: 'csa-row' }, input,
+          h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', on: { click: async () => { try { await navigator.clipboard.writeText(url); say('Feed link copied'); } catch { input.select(); say('Press Ctrl+C to copy'); } } } }, icon('copy', { size: 16 }), 'Copy')),
+        h('div', { class: 'csa-row' },
+          h('a', { class: 'cs-btn cs-btn--primary', target: '_blank', rel: 'noopener', href: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace(/^https:/, 'webcal:'))}` }, 'Add to Google Calendar'),
+          isOwner() ? h('button', { type: 'button', class: 'cs-btn cs-btn--danger', on: { click: () => dialog({ title: 'Make a new feed link?', okLabel: 'Make new link', danger: true,
+            content: h('p', {}, 'The old link stops working. Everyone who subscribed must add the new one.'),
+            onOk: async () => { const r = await call('csRotateFeed'); if (!r.ok) { say(errText(r)); return false; } draw(r.data.token); say('New feed link made'); return true; } }) } }, 'Make a new link') : null),
+        h('p', { class: 'cs-hint' }, 'Google Calendar refreshes subscribed feeds on its own schedule, usually every 8 to 24 hours. The feed itself is always current.'));
+    };
+    call('csFeed').then((r) => { if (r.ok) draw(r.data.token); else mount(box, h('p', { class: 'cs-error' }, errText(r))); });
+    return box;
   }
 
   load();

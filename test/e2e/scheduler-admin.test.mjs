@@ -65,3 +65,27 @@ test('viewer sees lists without edit controls or owner tabs', async () => {
     assert.equal(await s.page.locator(tid('csa-slot-form')).count(), 0);
   } finally { await s.close(); }
 });
+
+test('feed link tab and the at-risk students list', async () => {
+  const s = await newSession(env);
+  try {
+    mock(s, 'owner');
+    const base = s.onGas;
+    s.onGas = (b) => {
+      if (b.action === 'csFeed') return { result: 'success', token: 'tok1' };
+      if (b.action === 'csRotateFeed') return { result: 'success', token: 'tok2' };
+      if (b.action === 'csAtRiskList') return { result: 'success', students: [{ email: 'sam@x.org', name: 'Sam Lee', count: 2, latestId: 's3', bookedFor: '', failed: [{ code: 'CHEM101', pct: 62 }, { code: 'CHEM102', pct: 58 }] }] };
+      return base(b);
+    };
+    await unlockAdmin(s.page, s.url, { path: '/?admin=true#scheduler', dashboard: true });
+    await s.page.locator(tid('csa-tab-feed')).click();
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="csa-feed-url"]')?.value.endsWith('k=tok1'));
+    await s.page.getByRole('button', { name: 'Make a new link' }).click();
+    await s.page.getByRole('button', { name: 'Make new link' }).click();
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="csa-feed-url"]')?.value.endsWith('k=tok2'));
+    await s.page.locator(tid('tab-atrisk')).click();
+    await s.page.locator(`table${tid('atrisk-list')}`).waitFor();
+    assert.match(await s.page.locator(tid('atrisk-list')).textContent(), /Sam Lee.*CHEM101.*62%.*Not booked/s);
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});

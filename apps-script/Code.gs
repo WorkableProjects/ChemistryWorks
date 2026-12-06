@@ -74,6 +74,7 @@ function doGet(e) {
     action = String(p.action || '');
     if (p.action === 'ping') return json_({ result: 'success', version: VERSION });
     if (p.action === 'getTest') return json_(getTest_(p.code));
+    if (p.action === 'ical') return csIcal_(p);
     return json_({ result: 'error', error: 'unknown_action' });
   } catch (err) {
     return serverError_(action, err);
@@ -3101,7 +3102,8 @@ function assignmentGate_(email, testCode, acc, now) {
 function triggerList_() {
   return [
     { handler: 'pruneSheets', schedule: { everyDays: 1, atHour: 3 } },
-    { handler: 'publishDueClassroomWork', schedule: { everyHours: 1 } }
+    { handler: 'publishDueClassroomWork', schedule: { everyHours: 1 } },
+    { handler: 'csWeekendReminder', schedule: { everyHours: 1 } }
   ];
 }
 function setupTriggers() {
@@ -3713,7 +3715,7 @@ var CS_MAX_SLOT_MS = 4 * 3600000;
 var CS_MAX_BULK = 60;
 var DATE_RE_ = /^\d{4}-\d{2}-\d{2}$/;
 
-var CS_STUDENT_ACTIONS_ = { csGetWeek: 1, csBook: 1, csCancel: 1, csMySessions: 1 };
+var CS_STUDENT_ACTIONS_ = { csGetWeek: 1, csBook: 1, csCancel: 1, csMySessions: 1, csMyAtRisk: 1 };
 
 function csHandle_(body) {
   var a = String(body.action);
@@ -3723,8 +3725,11 @@ function csHandle_(body) {
     if (a === 'csGetWeek') return csGetWeek_(who);
     if (a === 'csMySessions') return { result: 'success', sessions: csSessionsFor_(who.email) };
     if (a === 'csBook') return csBook_(body, who);
+    if (a === 'csMyAtRisk') return csMyAtRisk_(who);
     return csStudentCancel_(body, who);
   }
+  // The at-risk list is for ChemistryWorks admins (teacher) as well as schedulers.
+  if (a === 'csAtRiskList') { var adm = body.adminKey || !requireScheduler_(body).ok ? requireAdmin_(body) : { ok: true }; return adm.ok ? csAtRiskList_() : { result: 'error', error: adm.error }; }
   var auth = requireScheduler_(body);
   if (!auth.ok) return { result: 'error', error: auth.error };
   var write = auth.role !== 'viewer';
@@ -3742,6 +3747,8 @@ function csHandle_(body) {
     case 'csSavePerson': return owner ? csSavePerson_(body, auth) : csDenied_();
     case 'csRemovePerson': return owner ? csRemovePerson_(body, auth) : csDenied_();
     case 'csSavePolicies': return owner ? csSavePolicies_(body) : csDenied_();
+    case 'csFeed': return write ? { result: 'success', token: csFeedToken_(false) } : csDenied_();
+    case 'csRotateFeed': return owner ? { result: 'success', token: csFeedToken_(true) } : csDenied_();
     default: return { result: 'error', error: 'unknown_action' };
   }
 }
@@ -3949,6 +3956,7 @@ function csBook_(body, who) {
     var b = { id: newId_('bk'), slot_id: pick.id, student_email: who.email, student_name: text_(who.name || ''), class_id: cls ? cls.id : '',
       test_id: testId, note: note, status: 'booked', created_at: new Date().toISOString(), cancelled_by: '', cancel_reason: '' };
     csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b);
+    csNotifyBooking_('booked', b, pick);
     return { result: 'success', booking: { id: b.id, start: pick.start, end: pick.end, location: pick.location } };
   });
 }
@@ -4038,6 +4046,7 @@ function csCancelBooking_(body, by) {
     csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b);
     var s = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).filter(function (x) { return x.id === b.slot_id; })[0];
     if (s && s.status === 'booked') { s.status = 'open'; s.updated_at = new Date().toISOString(); csWrite_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, s); }
+    if (s) csNotifyBooking_('cancelled', b, s);
     return { result: 'success' };
   });
 }
@@ -4055,6 +4064,7 @@ function csMoveBooking_(body, auth) {
     csWrite_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, to);
     b.slot_id = to.id;
     csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b);
+    csNotifyBooking_('moved', b, to, from ? csFmtWhen_(from.start) : '');
     return { result: 'success', booking: csPublic_(b) };
   });
 }
@@ -4079,6 +4089,7 @@ function csSaveEvent_(body, auth) {
     var o = cur || { id: newId_('ev') };
     o.title = title; o.type = type; o.start_date = sd; o.end_date = ed; o.tutor_email = tutor; o.note = text_(String(e.note || '').slice(0, 300));
     csWrite_(CS_EVENTS_SHEET, CS_EVENT_HEADERS, o);
+    csNotifySchedule_(cur ? 'edited' : 'added', o);
     return { result: 'success', event: csPublic_(o) };
   });
 }
@@ -4088,6 +4099,7 @@ function csDeleteEvent_(body, auth) {
     if (!e) return { result: 'error', error: 'not_found' };
     if (auth.role !== 'owner' && normEmail_(e.tutor_email) !== auth.email) return csDenied_();
     csDelete_(CS_EVENTS_SHEET, CS_EVENT_HEADERS, e._row);
+    csNotifySchedule_('removed', e);
     return { result: 'success' };
   });
 }
@@ -4134,4 +4146,195 @@ function csRemovePerson_(body, auth) {
     csDelete_(CS_SCHEDULERS_SHEET, CS_SCHEDULER_HEADERS, cur._row);
     return { result: 'success' };
   });
+}
+
+// ---------- iCal feed ----------
+// doGet?action=ical&k=<token>[&open=1]. The token lives in Script Properties (CS_ICAL_TOKEN); rotating it breaks old links.
+function csFeedToken_(rotate) {
+  var props = PropertiesService.getScriptProperties();
+  var t = props.getProperty('CS_ICAL_TOKEN');
+  if (!t || rotate) {
+    t = '';
+    for (var i = 0; i < 32; i++) t += Math.floor(Math.random() * 36).toString(36);
+    props.setProperty('CS_ICAL_TOKEN', t);
+  }
+  return t;
+}
+function csIcsText_(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function csIcsStamp_(iso) { return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+function csIcsFold_(line) {
+  var out = [];
+  while (line.length > 74) { out.push(line.slice(0, 74)); line = ' ' + line.slice(74); }
+  out.push(line);
+  return out.join('\r\n');
+}
+function csIcal_(p) {
+  var token = PropertiesService.getScriptProperties().getProperty('CS_ICAL_TOKEN');
+  if (!token || !p.k || !safeEqual_(String(p.k), token)) return ContentService.createTextOutput('Not found').setMimeType(ContentService.MimeType.TEXT);
+  var names = {};
+  csPeople_().forEach(function (x) { names[normEmail_(x.email)] = x.name || String(x.email).split('@')[0]; });
+  var slots = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
+  var byId = {};
+  slots.forEach(function (s) { byId[s.id] = s; });
+  var now = csIcsStamp_(new Date().toISOString());
+  var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ChemistryWorks//Chem Scheduler//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Chem Scheduler'];
+  var ev = function (uid, start, end, summary, location, desc, allDay) {
+    lines.push('BEGIN:VEVENT', 'UID:' + uid + '@chem-scheduler', 'DTSTAMP:' + now);
+    if (allDay) { lines.push('DTSTART;VALUE=DATE:' + start.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + csAddDays_(end, 1).replace(/-/g, '')); }
+    else { lines.push('DTSTART:' + csIcsStamp_(start), 'DTEND:' + csIcsStamp_(end)); }
+    lines.push('SUMMARY:' + csIcsText_(summary));
+    if (location) lines.push('LOCATION:' + csIcsText_(location));
+    if (desc) lines.push('DESCRIPTION:' + csIcsText_(desc));
+    lines.push('END:VEVENT');
+  };
+  csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) {
+    var s = byId[b.slot_id];
+    if (!s || b.status !== 'booked') return;
+    ev(b.id, s.start, s.end, 'Tutoring: ' + (b.student_name || b.student_email) + ' with ' + (names[normEmail_(s.tutor_email)] || s.tutor_email), s.location,
+      [b.student_email, b.test_id ? 'After test ' + b.test_id : '', b.note].filter(String).join('\n'));
+  });
+  if (p.open === '1') slots.forEach(function (s) { if (s.status === 'open') ev(s.id, s.start, s.end, 'Open slot: ' + (names[normEmail_(s.tutor_email)] || ''), s.location, ''); });
+  csEvents_().forEach(function (e) {
+    ev(e.id, e.start_date, e.end_date, e.title + (e.tutor_email ? ' (' + (names[normEmail_(e.tutor_email)] || e.tutor_email) + ')' : ''), '', e.note, true);
+  });
+  lines.push('END:VCALENDAR');
+  return ContentService.createTextOutput(lines.map(csIcsFold_).join('\r\n') + '\r\n').setMimeType(ContentService.MimeType.ICAL);
+}
+
+// ---------- Discord ----------
+var CS_DISCORD_COLORS = { booked: 109998, moved: 13208082, cancelled: 11805475, atrisk: 12079114, schedule: 4872300, reminder: 8783 };
+var CS_DISCORD_PROPS = { bookings: 'DISCORD_WEBHOOK_BOOKINGS', schedule: 'DISCORD_WEBHOOK_SCHEDULE', reminders: 'DISCORD_WEBHOOK_REMINDERS' };
+// Posts one message to a channel webhook. Retries once; failures are logged and never thrown (bookings never wait on Discord).
+function csDiscord_(channel, payload) {
+  var url = PropertiesService.getScriptProperties().getProperty(CS_DISCORD_PROPS[channel]);
+  if (!url) return false;
+  payload.username = 'Chem Scheduler';
+  var opts = { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true };
+  for (var attempt = 0; attempt < 2; attempt++) {
+    try {
+      var code = UrlFetchApp.fetch(url, opts).getResponseCode();
+      if (code >= 200 && code < 300) return true;
+      if (attempt === 1) throw new Error('HTTP ' + code);
+    } catch (err) {
+      if (attempt === 1) {
+        try { getSheet_(ERRORS_SHEET, ERROR_HEADERS).appendRow([new Date(), 'backend:discord:' + channel, text_(String(err).slice(0, 400)), '', 'apps-script']); } catch (e) { /* never throws */ }
+      }
+    }
+  }
+  return false;
+}
+function csFmtWhen_(iso) { return Utilities.formatDate(new Date(iso), scriptTz_(), "EEE, MMM d 'at' h:mm a"); }
+function csAdminLink_() {
+  var site = PropertiesService.getScriptProperties().getProperty('SITE_URL') || 'https://workableprojects.github.io/ChemistryWorks/';
+  return site.replace(/\/?$/, '/') + '?admin=true#scheduler';
+}
+// kind: booked | moved | cancelled. b = booking row, s = slot row.
+function csNotifyBooking_(kind, b, s, extra) {
+  var names = {};
+  csPeople_().forEach(function (x) { names[normEmail_(x.email)] = x.name || x.email; });
+  var cls = (classesCached_().filter(function (c) { return c.id === b.class_id; })[0] || {});
+  var label = { booked: '🟢 New booking', moved: '🟡 Moved', cancelled: '🔴 Cancelled' }[kind];
+  var fields = [
+    { name: 'Student', value: String(b.student_name || b.student_email), inline: true },
+    { name: 'Class', value: cls.name ? cls.name + (cls.period ? ' (P' + cls.period + ')' : '') : '—', inline: true },
+    { name: 'Tutor', value: String(names[normEmail_(s.tutor_email)] || s.tutor_email), inline: true },
+    { name: 'Length', value: Math.round((new Date(s.end) - new Date(s.start)) / 60000) + ' min', inline: true },
+    { name: 'Where', value: String(s.location || '—'), inline: true }
+  ];
+  if (b.test_id) fields.push({ name: 'After', value: String(b.test_id), inline: true });
+  if (b.note) fields.push({ name: 'Note', value: String(b.note).slice(0, 1000) });
+  if (kind === 'cancelled' && b.cancel_reason) fields.push({ name: 'Reason', value: String(b.cancel_reason).slice(0, 500) });
+  if (extra) fields.push({ name: 'Was', value: extra });
+  var mail = 'mailto:' + encodeURIComponent(b.student_email) + '?subject=' + encodeURIComponent('Chem Scheduler: tutoring on ' + csFmtWhen_(s.start));
+  fields.push({ name: 'Links', value: '[Email student](' + mail + ') · [Open in admin](' + csAdminLink_() + ')' });
+  csDiscord_('bookings', { embeds: [{ title: label + ' · ' + csFmtWhen_(s.start), color: CS_DISCORD_COLORS[kind], fields: fields }] });
+}
+function csNotifySchedule_(verb, e) {
+  var dates = e.start_date + (e.end_date && e.end_date !== e.start_date ? ' to ' + e.end_date : '');
+  csDiscord_('schedule', { embeds: [{ title: 'Schedule change · ' + e.title + ' ' + verb, color: CS_DISCORD_COLORS.schedule,
+    fields: [{ name: 'Dates', value: dates, inline: true }, { name: 'Type', value: e.type, inline: true }, { name: 'Applies to', value: e.tutor_email || 'Everyone', inline: true }] }] });
+}
+
+// ---------- weekend reminder (hourly trigger, acts at the reminder hour on Saturday and Sunday) ----------
+function csWeekendReminder() {
+  resetRequest_();
+  var p = csPolicies_();
+  var now = new Date();
+  if (Number(Utilities.formatDate(now, scriptTz_(), 'H')) !== Number(p.reminderHour)) return 'not_now';
+  var dow = new Date(csLocalDate_(now.toISOString()) + 'T00:00:00Z').getUTCDay();
+  if (dow !== 6 && dow !== 0) return 'weekday';
+  var win = csWindow_();
+  var counts = {};
+  csPeople_().forEach(function (x) { if (x.role !== 'viewer') counts[normEmail_(x.email)] = { name: x.name || x.email, discord: x.discord_user_id, n: 0 }; });
+  var total = 0;
+  csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).forEach(function (s) {
+    var d = csLocalDate_(s.start);
+    if (s.status === 'cancelled' || d < win.from || d >= win.to) return;
+    total++;
+    if (counts[normEmail_(s.tutor_email)]) counts[normEmail_(s.tutor_email)].n++;
+  });
+  if (dow === 0 && total > 0) return 'already_filled';
+  var list = Object.keys(counts).map(function (k) { var c = counts[k]; return (c.discord ? '<@' + c.discord + '>' : c.name) + ': ' + c.n + ' slot' + (c.n === 1 ? '' : 's'); });
+  csDiscord_('reminders', { content: '@everyone Fill in your spots! Week of ' + win.from + '.', allowed_mentions: { parse: ['everyone', 'users'] },
+    embeds: [{ title: 'Slots posted this week', color: CS_DISCORD_COLORS.reminder, description: list.join('\n') || 'No tutors yet.' }] });
+  return 'sent';
+}
+
+// ---------- at-risk students ----------
+// A student is at risk with >= atRiskCount at-risk scores (below 70% or below the test's pass mark) in their last atRiskWindow submissions.
+function csAtRiskAll_() {
+  var p = csPolicies_();
+  var r = sheetRows_(SUBMISSIONS_SHEET, SUBMISSION_HEADERS);
+  var pass = {};
+  var passOf = function (code) {
+    if (!(code in pass)) { var t = readTest_(code); pass[code] = t && typeof t.passingPercent === 'number' ? t.passingPercent : null; }
+    return pass[code];
+  };
+  var by = {};
+  r.values.forEach(function (v) {
+    var email = normEmail_(v[3]);
+    var status = String(v[COL.STATUS - 1] || '');
+    if (!email || status === STATUS_EXTRA || status === STATUS_CLOSED || status === STATUS_NOT_ROSTER) return;
+    var fin = v[COL.FINAL_PCT - 1];
+    var pct = fin === '' || fin === null ? num_(v[8], NaN) : num_(fin, NaN);
+    if (!isFinite(pct)) return;
+    (by[email] = by[email] || { name: String(v[2] || ''), list: [] }).list.push({ id: String(v[1]), at: iso_(v[0]), code: normalizeCode_(v[4]), title: String(v[5] || ''), pct: pct });
+  });
+  var out = [];
+  Object.keys(by).forEach(function (email) {
+    var recent = by[email].list.sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, p.atRiskWindow);
+    var bad = recent.filter(function (s) { var pm = passOf(s.code); return s.pct < 70 || (pm !== null && s.pct < pm); });
+    if (bad.length >= p.atRiskCount) out.push({ email: email, name: by[email].name, count: bad.length, latestId: bad[0].id, failed: bad.map(function (s) { return { code: s.code, title: s.title, pct: Math.round(s.pct * 10) / 10 }; }) });
+  });
+  return out;
+}
+function csAtRiskList_() {
+  var list = csAtRiskAll_();
+  var win = csWindow_();
+  var slots = {};
+  csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).forEach(function (s) { slots[s.id] = s; });
+  var booked = {};
+  csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) {
+    var s = slots[b.slot_id];
+    if (b.status === 'booked' && s && new Date(s.end) > new Date()) booked[normEmail_(b.student_email)] = s.start;
+  });
+  list.forEach(function (x) { x.bookedFor = booked[x.email] || ''; });
+  return { result: 'success', students: list, window: win };
+}
+// Student side: { atRisk, latestId }. Posts a one-time Discord alert when the policy asks for it.
+function csMyAtRisk_(who) {
+  var me = csAtRiskAll_().filter(function (x) { return x.email === who.email; })[0];
+  if (!me) return { result: 'success', atRisk: false };
+  if (csPolicies_().atRiskDiscord) {
+    var props = PropertiesService.getScriptProperties();
+    var sent = parseJson_(props.getProperty('CS_ATRISK_SENT'), {}) || {};
+    if (sent[who.email] !== me.latestId) {
+      sent[who.email] = me.latestId;
+      props.setProperty('CS_ATRISK_SENT', JSON.stringify(sent));
+      csDiscord_('bookings', { embeds: [{ title: '🟠 At-risk student · ' + (me.name || me.email), color: CS_DISCORD_COLORS.atrisk,
+        fields: [{ name: 'Recent low scores', value: me.failed.map(function (f) { return f.code + ' ' + f.pct + '%'; }).join(', ').slice(0, 1000) },
+          { name: 'Links', value: '[Open in admin](' + csAdminLink_() + ')' }] }] });
+    }
+  }
+  return { result: 'success', atRisk: true, latestId: me.latestId, count: me.count };
 }

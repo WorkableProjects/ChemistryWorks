@@ -110,6 +110,7 @@ export function render(root, ctx, params = {}) {
       h('div', { class: 'home-main' }, upnext, inprog, results),
       h('aside', { class: 'home-side' }, practice)));
   mount(root, main);
+  import('../scheduler/atrisk-prompt.js').then((m) => m.maybePromptTutoring(main, ctx)).catch(() => {});
 
   // ----- painting -----
   function paintHeader(p) {
