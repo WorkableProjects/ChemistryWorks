@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '7.1.1';
+var VERSION = '7.2.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -1566,7 +1566,7 @@ function verifyIdToken_(token, clientId) {
     key = 'tok:' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
     var hit = cache.get(key);
     if (hit) {
-      if (hit.charAt(0) === '{') { var cachedWho = JSON.parse(hit); return { email: cachedWho.email, name: cachedWho.name || '' }; }
+      if (hit.charAt(0) === '{') { var cachedWho = JSON.parse(hit); return { email: cachedWho.email, name: cachedWho.name || '', picture: cachedWho.picture || '' }; }
       return { email: hit, name: '' };
     }
   } catch (cacheErr) {
@@ -1584,6 +1584,7 @@ function verifyIdToken_(token, clientId) {
   var exp = num_(info && info.exp, 0);
   var email = String((info && info.email) || '').trim().toLowerCase();
   var name = String((info && info.name) || '').trim().slice(0, 120);
+  var picture = googlePicture_(info && info.picture);
   if (!info || info.aud !== clientId) return { error: 'unauthorized' };
   if (!(info.email_verified === true || info.email_verified === 'true')) return { error: 'unauthorized' };
   if (!(exp > nowSec)) return { error: 'unauthorized' };
@@ -1592,9 +1593,15 @@ function verifyIdToken_(token, clientId) {
   if (!domainAllowed_(email, info.hd)) return { error: 'unauthorized' };
   if (cache && key) {
     var ttl = Math.min(21600, exp - nowSec);
-    try { if (ttl > 0) cache.put(key, JSON.stringify({ email: email, name: name }), ttl); } catch (putErr) { /* quota: ignore */ }
+    try { if (ttl > 0) cache.put(key, JSON.stringify({ email: email, name: name, picture: picture }), ttl); } catch (putErr) { /* quota: ignore */ }
   }
-  return { email: email, name: name };
+  return { email: email, name: name, picture: picture };
+}
+
+// A Google profile photo URL (https on googleusercontent.com), or ''.
+function googlePicture_(u) {
+  u = String(u || '').trim();
+  return /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\/[^\s"'<>]{1,400}$/i.test(u) ? u : '';
 }
 
 // Published test settings (bundled tests are not in the sheet -> null).
@@ -3702,11 +3709,12 @@ var CS_ASSIGN_SHEET = 'TutorAssignments';
 var CS_SLOTS_SHEET = 'Slots';
 var CS_BOOKINGS_SHEET = 'Bookings';
 var CS_EVENTS_SHEET = 'CalendarEvents';
-var CS_SCHEDULER_HEADERS = ['email', 'name', 'role', 'discord_user_id', 'added_by', 'added_at'];
+var CS_SCHEDULER_HEADERS = ['email', 'name', 'role', 'discord_user_id', 'added_by', 'added_at', 'picture'];
 var CS_ASSIGN_HEADERS = ['class_id', 'tutor_email'];
 var CS_SLOT_HEADERS = ['id', 'tutor_email', 'start', 'end', 'location', 'status', 'created_by', 'updated_at'];
 var CS_BOOKING_HEADERS = ['id', 'slot_id', 'student_email', 'student_name', 'class_id', 'test_id', 'note', 'status', 'created_at', 'cancelled_by', 'cancel_reason'];
-var CS_EVENT_HEADERS = ['id', 'title', 'type', 'start_date', 'end_date', 'tutor_email', 'note'];
+var CS_EVENT_HEADERS = ['id', 'title', 'type', 'start_date', 'end_date', 'tutor_email', 'note', 'color', 'location', 'url'];
+var CS_EVENT_COLORS = ['', 'slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
 var CS_ROLES = ['owner', 'tutor', 'viewer'];
 var CS_EVENT_TYPES = ['holiday', 'dayoff', 'event'];
 var CS_POLICY_DEFAULTS = { studentCancel: true, cancelCutoffHours: 12, revealHours: 24, maxPerWindow: 1, atRiskCount: 2, atRiskWindow: 5,
@@ -3804,7 +3812,11 @@ function requireScheduler_(body) {
   for (var i = 0; i < people.length; i++) {
     if (normEmail_(people[i].email) === email) {
       var role = String(people[i].role).toLowerCase();
-      return { ok: true, email: email, role: CS_ROLES.indexOf(role) >= 0 ? role : 'viewer', name: String(people[i].name || '') };
+      // Keep the tutor's Google profile photo current so everyone sees it on the calendar.
+      if (who.picture && String(people[i].picture || '') !== who.picture) {
+        try { var pr = people[i]; pr.picture = who.picture; csWrite_(CS_SCHEDULERS_SHEET, CS_SCHEDULER_HEADERS, pr); } catch (picErr) { /* best effort */ }
+      }
+      return { ok: true, email: email, role: CS_ROLES.indexOf(role) >= 0 ? role : 'viewer', name: String(people[i].name || ''), picture: who.picture || '' };
     }
   }
   return { ok: false, error: 'not_scheduler' };
@@ -4091,6 +4103,10 @@ function csSaveEvent_(body, auth) {
     if (cur && auth.role !== 'owner' && normEmail_(cur.tutor_email) !== auth.email) return csDenied_();
     var o = cur || { id: newId_('ev') };
     o.title = title; o.type = type; o.start_date = sd; o.end_date = ed; o.tutor_email = tutor; o.note = text_(String(e.note || '').slice(0, 300));
+    o.color = CS_EVENT_COLORS.indexOf(String(e.color || '')) >= 0 ? String(e.color || '') : '';
+    o.location = text_(String(e.location || '').trim().slice(0, 120));
+    var url = String(e.url || '').trim();
+    o.url = /^https:\/\/[^\s"'<>]{1,500}$/i.test(url) ? url : '';
     csWrite_(CS_EVENTS_SHEET, CS_EVENT_HEADERS, o);
     csNotifySchedule_(cur ? 'edited' : 'added', o);
     return { result: 'success', event: csPublic_(o) };

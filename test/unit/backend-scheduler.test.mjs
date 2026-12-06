@@ -211,3 +211,11 @@ test('release checks: double-book race, day-off blocks booking, permission bound
   assert.equal(S(viewer, { action: 'csMoveBooking', bookingId: 'x', slotId: 'y' }).error, 'forbidden');
   assert.equal(g.post({ action: 'csListAll' }).error, 'unauthorized');
 });
+
+test('events keep a known color, a location and only https links', () => {
+  const r = S(owner, { action: 'csSaveEvent', event: { title: 'Fair', type: 'event', start_date: '2026-12-10', color: 'teal', location: 'Gym', url: 'https://example.org/fair' } });
+  assert.equal(r.result, 'success');
+  assert.equal(r.event.color, 'teal'); assert.equal(r.event.location, 'Gym'); assert.equal(r.event.url, 'https://example.org/fair');
+  const bad = S(owner, { action: 'csSaveEvent', event: { title: 'X', type: 'event', start_date: '2026-12-11', color: 'url(evil)', url: 'javascript:alert(1)' } });
+  assert.equal(bad.event.color, ''); assert.equal(bad.event.url, '');
+});

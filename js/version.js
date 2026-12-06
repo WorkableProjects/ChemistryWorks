@@ -5,4 +5,4 @@ export const SITE_VERSION = '7.2.0';
 
 // Lowest Apps Script (apps-script/Code.gs VERSION) this site works with. The admin banner shows when the backend is
 // older. Raise it only when a release needs a Code.gs change, so site-only releases don't nag teachers to redeploy.
-export const BACKEND_VERSION = '7.1.1';
+export const BACKEND_VERSION = '7.2.0';

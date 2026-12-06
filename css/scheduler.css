@@ -412,3 +412,22 @@
 .cs-app__go { color: var(--cs-text-3); }
 .cs-app:hover .cs-app__go { color: var(--cs-accent-ink); }
 .csa [hidden] { display: none !important; }
+
+/* ---------- Custom event colors (EVENT_COLORS in js/views/scheduler/admin.js; white text passes AA on each) ---------- */
+.csa-ec--slate { --ec: var(--cs-ev-slate); } .csa-ec--red { --ec: var(--cs-ev-red); } .csa-ec--orange { --ec: var(--cs-ev-orange); } .csa-ec--amber { --ec: var(--cs-ev-amber); }
+.csa-ec--green { --ec: var(--cs-ev-green); } .csa-ec--teal { --ec: var(--cs-ev-teal); } .csa-ec--blue { --ec: var(--cs-ev-blue); } .csa-ec--indigo { --ec: var(--cs-ev-indigo); }
+.csa-ec--purple { --ec: var(--cs-ev-purple); } .csa-ec--pink { --ec: var(--cs-ev-pink); }
+.csa-bar[class*="csa-ec--"] { background: var(--ec); color: var(--cs-on-fill); }
+.csa-sw[class*="csa-ec--"] { --c: var(--ec); }
+.csa-colors { display: flex; flex-wrap: wrap; gap: var(--cs-s-2); }
+.csa-color { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--cs-surface); background: var(--ec); box-shadow: 0 0 0 1px var(--cs-border-strong); cursor: pointer; transition: transform var(--cs-fast) var(--cs-ease), box-shadow var(--cs-fast) var(--cs-ease); }
+.csa-color--default { background: linear-gradient(135deg, var(--cs-holiday) 50%, var(--cs-text-2) 50%); }
+.csa-color:hover { transform: scale(1.08); }
+.csa-color[aria-checked="true"] { box-shadow: 0 0 0 2px var(--cs-text); }
+.csa-color:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+
+/* ---------- Google profile photos on avatars ---------- */
+.csa-avatar { position: relative; overflow: hidden; flex: none; }
+.csa-avatar__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.csa-avatar.has-pic { color: transparent; }
+@media (prefers-reduced-motion: reduce) { .csa-color:hover { transform: none; } }
