@@ -53,6 +53,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   let alive = true;
   let page = 'calendar';
   let view = window.matchMedia?.('(max-width: 720px)').matches ? 'agenda' : 'month';
+  let lastPaintKey = '';
   let cursor = new Date(); cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
   let miniMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   let query = '';
@@ -206,7 +207,17 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     closePop();
     paintTitle();
     const pages = { calendar: calendarPage, bookings, assignments, people: peopleView, policies, feed };
-    mount(body, (pages[page] || calendarPage)());
+    const prevKey = lastPaintKey;
+    lastPaintKey = `${page}|${view}|${cursor.getTime()}`;
+    const fwd = prevKey && prevKey.split('|')[0] === page && Number(prevKey.split('|')[2]) < cursor.getTime();
+    const next = (pages[page] || calendarPage)();
+    // Animate only real navigation (page, view or date change), never a background refresh.
+    if (prevKey !== lastPaintKey && next instanceof Element) {
+      const dir = !prevKey || prevKey.split('|').slice(0, 2).join() !== `${page},${view}` ? 'csa-enter' : fwd ? 'csa-enter--next' : 'csa-enter--prev';
+      next.classList.add('csa-enter', dir);
+      next.addEventListener('animationend', () => next.classList.remove('csa-enter', 'csa-enter--next', 'csa-enter--prev'), { once: true });
+    }
+    mount(body, next);
   }
   function setView(id) { view = id; page = 'calendar'; paintViews(); paintSide(); paintBody(); }
   function setPage(id) { page = id; if (sideOpen) menuBtn.click(); paintViews(); paintSide(); paintBody(); }
@@ -290,7 +301,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   const barFor = (e, day) => h('button', { type: 'button', class: ['csa-bar', `csa-bar--${e.type}`, colorClass(e), day > e.start_date ? 'is-cont' : '', day < (e.end_date || e.start_date) ? 'is-more' : ''],
     dataset: { testid: 'csa-ev' }, 'aria-label': `${typeName[e.type] || 'Event'}: ${e.title}${e.tutor_email ? `, ${nameOf(e.tutor_email)}` : ''}`,
     on: { click: (ev) => { ev.stopPropagation(); openPop(eventCard(e), ev.currentTarget); } } },
-  e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${nameOf(e.tutor_email)}`) : null);
+  e.start_time ? h('b', { class: 'csa-bar__time' }, `${e.start_time} `) : null, e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${nameOf(e.tutor_email)}`) : null);
 
   function monthView() {
     const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
@@ -531,9 +542,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       && (!e.tutor_email || e.type === 'holiday' || lc(b.tutor_email) === lc(e.tutor_email)) && e.type !== 'event');
     return h('div', { class: 'csa-pop__body' },
       h('div', { class: 'csa-pop__head' }, h('span', { class: ['csa-sw', `csa-sw--${e.type === 'event' ? 'event' : 'off'}`, colorClass(e)] }),
-        h('div', {}, h('h2', { class: 'csa-pop__title' }, e.title), h('p', { class: 'cs-meta' }, `${typeName[e.type] || e.type} · ${range}`))),
+        h('div', {}, h('h2', { class: 'csa-pop__title' }, e.title), h('p', { class: 'cs-meta' }, `${typeName[e.type] || e.type} · ${range}${e.start_time ? ` · ${e.start_time}${e.end_time ? `–${e.end_time}` : ''}` : ''}`))),
       popRow('user', e.tutor_email ? nameOf(e.tutor_email) : 'Everyone'),
       e.location ? popRow('flag', e.location) : null,
+      e.type === 'event' && String(e.students) === 'true' ? popRow('eye', 'Shown to students') : null,
       safeUrl(e.url) ? popRow('external', h('a', { class: 'csa-link', href: safeUrl(e.url), target: '_blank', rel: 'noopener noreferrer' }, 'Open link')) : null,
       e.note ? popRow('info', e.note) : null,
       hit.length ? popRow('alert', `${hit.length} booking${hit.length === 1 ? '' : 's'} on ${hit.length === 1 ? 'this day' : 'these days'} need${hit.length === 1 ? 's' : ''} a move or cancel.`,
@@ -670,6 +682,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const note = h('input', { class: 'cs-input', maxlength: 300, value: event?.note || '', placeholder: 'Optional' });
     const place = h('input', { class: 'cs-input', maxlength: 120, value: event?.location || '', placeholder: 'Optional, e.g. Room 214' });
     const link = h('input', { class: 'cs-input', type: 'url', maxlength: 500, value: event?.url || '', placeholder: 'https://… (optional)' });
+    const startT = h('input', { class: 'cs-input', type: 'time', step: 300, value: event?.start_time || '' });
+    const endT = h('input', { class: 'cs-input', type: 'time', step: 300, value: event?.end_time || '' });
+    const students = h('input', { type: 'checkbox', checked: String(event?.students) === 'true' });
+    const studentsRow = h('label', { class: 'csa-check' }, students, h('span', {}, 'Show this event to students on the booking page'));
     let color = event?.color || '';
     const swatches = h('div', { class: 'csa-colors', role: 'radiogroup', 'aria-label': 'Color' },
       ...EVENT_COLORS.map(([k, label]) => h('button', { type: 'button', role: 'radio', class: ['csa-color', k ? `csa-ec--${k}` : `csa-color--default`],
@@ -687,6 +703,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       effect.textContent = type.value === 'event' ? 'Shows on the calendar only. Slots stay open.'
         : `Slots ${type.value === 'holiday' || !whoEmail ? 'for everyone' : `for ${nameOf(whoEmail)}`} on these days are hidden from students.${hitting.length ? ` ${hitting.length} booking${hitting.length === 1 ? '' : 's'} already on these days will be flagged.` : ''}`;
     }
+    const syncKind = () => { studentsRow.hidden = type.value !== 'event'; };
+    type.addEventListener('change', syncKind); syncKind();
     [type, from, to, who].forEach((el) => el?.addEventListener('change', update));
     update();
     return {
@@ -694,17 +712,19 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('div', { class: 'csa-grid' }, field('Name', title), field('Type', type), who ? field('Applies to', who) : null),
         h('div', { class: 'csa-grid' }, field('From', from), field('To', to, 'Leave empty for one day.')),
         h('div', { class: 'csa-row csa-presets' }, h('span', { class: 'cs-hint' }, 'Quick:'), preset('One day', 0), preset('3 days', 2), preset('1 week', 6), preset('2 weeks', 13)),
+        h('div', { class: 'csa-grid' }, field('Starts', startT, 'Leave empty for all day.'), field('Ends', endT)),
         field('Color', swatches),
         h('div', { class: 'csa-grid' }, field('Location', place), field('Link', link)),
-        field('Note', note), effect, err),
+        field('Note', note), studentsRow, effect, err),
       label: () => (event ? 'Save' : 'Add to calendar'),
       submit: async (btn) => {
         if (!title.value.trim()) { err.textContent = 'Give it a name.'; title.focus(); return false; }
         if (!from.value) { err.textContent = 'Pick a start date.'; from.focus(); return false; }
         if (to.value && to.value < from.value) { err.textContent = '“To” is before “From”.'; to.focus(); return false; }
+        if (endT.value && (!startT.value || endT.value <= startT.value)) { err.textContent = '“Ends” must be after “Starts”.'; endT.focus(); return false; }
         if (link.value.trim() && !safeUrl(link.value.trim())) { err.textContent = 'Links must start with https://'; link.focus(); return false; }
         const r = await act(btn, 'csSaveEvent', { event: { id: event?.id || '', title: title.value.trim(), type: type.value, start_date: from.value, end_date: to.value || from.value,
-          tutor_email: isOwner() ? who.value : data.me.email, note: note.value, color, location: place.value.trim(), url: link.value.trim() } }, event ? 'Saved' : 'Added to the calendar');
+          tutor_email: isOwner() ? who.value : data.me.email, note: note.value, color, location: place.value.trim(), url: link.value.trim(), start_time: startT.value, end_time: endT.value, students: type.value === 'event' && students.checked } }, event ? 'Saved' : 'Added to the calendar');
         return !!r;
       },
     };

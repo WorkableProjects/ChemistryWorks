@@ -73,6 +73,12 @@ export function render(root, ctx, params = {}) {
     const days = windowDays(data.window.from);
     const mine = data.sessions.filter((s) => s.status === 'booked' && s.start);
     const today = localDate(new Date());
+    const COLORS = ['slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
+    // Events the teacher chose to show students (calendar only, slots stay open).
+    const noticesOn = (d) => (data.events || []).filter((e) => e.type === 'event' && d >= e.start_date && d <= (e.end_date || e.start_date));
+    const notice = (e) => h('span', { class: ['cs-notice', COLORS.includes(e.color) ? `csa-ec--${e.color}` : ''],
+      title: [e.title, e.start_time ? `${e.start_time}${e.end_time ? `–${e.end_time}` : ''}` : '', e.location].filter(Boolean).join(' · ') },
+    e.start_time ? h('b', {}, e.start_time) : null, e.title);
     const byDay = {};
     for (const t of data.times) (byDay[localDate(t.start)] ||= []).push(t);
     if (!data.times.length && !mine.length) {
@@ -96,7 +102,7 @@ export function render(root, ctx, params = {}) {
     const week = h('div', { class: 'cs-week', style: `--cs-hours: ${hours}`, dataset: { testid: 'cs-week' } },
       h('div', { class: 'cs-week__head', 'aria-hidden': 'true' }),
       ...days.map((d) => h('div', { class: 'cs-week__head', 'aria-current': d === today ? 'date' : null },
-        fmtDay(d).split(',')[0], h('b', {}, String(Number(d.slice(8)))))),
+        fmtDay(d).split(',')[0], h('b', {}, String(Number(d.slice(8)))), ...noticesOn(d).map(notice))),
       h('div', { class: 'cs-week__hours', 'aria-hidden': 'true' },
         ...Array.from({ length: hours }, (_, i) => h('div', { class: 'cs-week__hour' }, fmtTime(new Date(2000, 0, 1, first + i)).replace(':00', '')))),
       ...days.map((d) => {
@@ -111,9 +117,11 @@ export function render(root, ctx, params = {}) {
       ...days.map((d) => {
         const off = offOn(d, data.events);
         const list = byDay[d] || [];
-        if (!off && !list.length) return null;
+        const notes = noticesOn(d);
+        if (!off && !list.length && !notes.length) return null;
         return h('section', { class: 'cs-agenda__day' },
           h('h2', { class: 'cs-agenda__date' }, fmtDay(d).split(',')[0], h('span', {}, fmtDay(d).split(', ')[1])),
+          notes.length ? h('div', { class: 'cs-notices' }, ...notes.map(notice)) : null,
           off ? h('div', { class: 'cs-agenda__off' }, off.title)
             : h('div', { class: 'cs-agenda__times' }, ...list.map((t) => h('button', { type: 'button', class: 'cs-chip', 'aria-pressed': 'false',
               'aria-label': `Open: ${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } }, fmtTime(t.start)))));

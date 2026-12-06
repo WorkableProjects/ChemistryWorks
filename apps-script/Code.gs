@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '7.2.0';
+var VERSION = '7.3.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -3713,7 +3713,8 @@ var CS_SCHEDULER_HEADERS = ['email', 'name', 'role', 'discord_user_id', 'added_b
 var CS_ASSIGN_HEADERS = ['class_id', 'tutor_email'];
 var CS_SLOT_HEADERS = ['id', 'tutor_email', 'start', 'end', 'location', 'status', 'created_by', 'updated_at'];
 var CS_BOOKING_HEADERS = ['id', 'slot_id', 'student_email', 'student_name', 'class_id', 'test_id', 'note', 'status', 'created_at', 'cancelled_by', 'cancel_reason'];
-var CS_EVENT_HEADERS = ['id', 'title', 'type', 'start_date', 'end_date', 'tutor_email', 'note', 'color', 'location', 'url'];
+var CS_EVENT_HEADERS = ['id', 'title', 'type', 'start_date', 'end_date', 'tutor_email', 'note', 'color', 'location', 'url', 'start_time', 'end_time', 'students', 'created_by', 'updated_at'];
+var TIME_RE_ = /^([01]\d|2[0-3]):[0-5]\d$/;
 var CS_EVENT_COLORS = ['', 'slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
 var CS_ROLES = ['owner', 'tutor', 'viewer'];
 var CS_EVENT_TYPES = ['holiday', 'dayoff', 'event'];
@@ -3909,8 +3910,9 @@ function csGetWeek_(who) {
     if (merged[k].locations.indexOf(s.location) < 0) merged[k].locations.push(s.location);
   });
   var times = Object.keys(merged).map(function (k) { return merged[k]; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-  var offs = events.filter(function (e) { return e.end_date >= win.from && e.start_date < win.to && (!e.tutor_email || e.type === 'holiday'); })
-    .map(function (e) { return { title: String(e.title), type: e.type, start_date: e.start_date, end_date: e.end_date }; });
+  var offs = events.filter(function (e) { return e.end_date >= win.from && e.start_date < win.to && (e.type === 'event' ? String(e.students) === 'true' : (!e.tutor_email || e.type === 'holiday')); })
+    .map(function (e) { return { title: String(e.title), type: e.type, start_date: e.start_date, end_date: e.end_date, color: String(e.color || ''),
+      start_time: String(e.start_time || ''), end_time: String(e.end_time || ''), location: e.type === 'event' ? String(e.location || '') : '' }; });
   var cls = csClassOf_(who.email);
   return { result: 'success', window: win, times: times, events: offs, sessions: csSessionsFor_(who.email), policies: csStudentPolicies_(),
     classId: cls ? cls.id : '' };
@@ -4033,9 +4035,16 @@ function csSaveSlots_(body, auth) {
       o.tutor_email = c.tutor_email; o.start = c.start; o.end = c.end; o.location = c.location; o.updated_at = new Date().toISOString();
       csWrite_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, o);
       saved.push(csPublic_(o));
-      changes.push((cur ? 'Edited' : 'Added') + ': ' + csFmtWhen_(o.start) + (o.location ? ' · ' + o.location : ''));
+      if (!cur) changes.push('**Added** ' + csFmtWhen_(o.start) + (o.location ? ' · ' + o.location : ''));
+      else {
+        var d = [];
+        if (cur.start !== o.start || cur.end !== o.end) d.push('time ~~' + csFmtWhen_(cur.start) + '~~ → ' + csFmtWhen_(o.start));
+        if (String(cur.location || '') !== o.location) d.push('room ~~' + (cur.location || '—') + '~~ → ' + (o.location || '—'));
+        if (normEmail_(cur.tutor_email) !== o.tutor_email) d.push('tutor ' + csNameOf_(cur.tutor_email) + ' → ' + csNameOf_(o.tutor_email));
+        if (d.length) changes.push('**Edited** ' + csFmtWhen_(o.start) + ': ' + d.join(', '));
+      }
     }
-    csNotifySlots_(changes, clean[0].tutor_email);
+    csNotifySlots_(changes, clean[0].tutor_email, auth.email);
     return { result: 'success', slots: saved };
   });
 }
@@ -4046,7 +4055,7 @@ function csDeleteSlot_(body, auth) {
     if (auth.role !== 'owner' && normEmail_(s.tutor_email) !== auth.email) return csDenied_();
     if (s.status === 'booked') return { result: 'error', error: 'slot_booked' };
     csDelete_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, s._row);
-    csNotifySlots_(['Removed: ' + csFmtWhen_(s.start)], s.tutor_email);
+    csNotifySlots_(['**Removed** ' + csFmtWhen_(s.start) + (s.location ? ' · ' + s.location : '')], s.tutor_email, auth.email);
     return { result: 'success' };
   });
 }
@@ -4101,14 +4110,21 @@ function csSaveEvent_(body, auth) {
     var cur = e.id ? rows.filter(function (r) { return r.id === String(e.id); })[0] : null;
     if (e.id && !cur) return { result: 'error', error: 'not_found' };
     if (cur && auth.role !== 'owner' && normEmail_(cur.tutor_email) !== auth.email) return csDenied_();
-    var o = cur || { id: newId_('ev') };
+    var prev = cur ? csPublic_(cur) : null;
+    var o = cur || { id: newId_('ev'), created_by: auth.email };
     o.title = title; o.type = type; o.start_date = sd; o.end_date = ed; o.tutor_email = tutor; o.note = text_(String(e.note || '').slice(0, 300));
     o.color = CS_EVENT_COLORS.indexOf(String(e.color || '')) >= 0 ? String(e.color || '') : '';
     o.location = text_(String(e.location || '').trim().slice(0, 120));
     var url = String(e.url || '').trim();
     o.url = /^https:\/\/[^\s"'<>]{1,500}$/i.test(url) ? url : '';
+    var st = String(e.start_time || ''), et = String(e.end_time || '');
+    o.start_time = TIME_RE_.test(st) ? st : '';
+    o.end_time = o.start_time && TIME_RE_.test(et) && et > o.start_time ? et : '';
+    o.students = e.students === true || e.students === 'true' ? 'true' : '';
+    o.updated_at = new Date().toISOString();
     csWrite_(CS_EVENTS_SHEET, CS_EVENT_HEADERS, o);
-    csNotifySchedule_(cur ? 'edited' : 'added', o);
+    var changed = prev ? csEventDiff_(prev, o) : null;
+    if (!prev || changed.length) csNotifySchedule_(cur ? 'edited' : 'added', o, changed, auth.email);
     return { result: 'success', event: csPublic_(o) };
   });
 }
@@ -4118,7 +4134,7 @@ function csDeleteEvent_(body, auth) {
     if (!e) return { result: 'error', error: 'not_found' };
     if (auth.role !== 'owner' && normEmail_(e.tutor_email) !== auth.email) return csDenied_();
     csDelete_(CS_EVENTS_SHEET, CS_EVENT_HEADERS, e._row);
-    csNotifySchedule_('removed', e);
+    csNotifySchedule_('removed', e, null, auth.email);
     return { result: 'success' };
   });
 }
@@ -4273,18 +4289,69 @@ function csNotifyBooking_(kind, b, s, extra) {
   fields.push({ name: 'Links', value: '[Email student](' + mail + ') · [Open in admin](' + csAdminLink_() + ')' });
   csDiscord_('bookings', { embeds: [{ title: label + ' · ' + csFmtWhen_(s.start), color: CS_DISCORD_COLORS[kind], fields: fields }] });
 }
-function csNotifySchedule_(verb, e) {
-  var dates = e.start_date + (e.end_date && e.end_date !== e.start_date ? ' to ' + e.end_date : '');
-  csDiscord_('schedule', { embeds: [{ title: 'Schedule change · ' + e.title + ' ' + verb, color: CS_DISCORD_COLORS.schedule,
-    fields: [{ name: 'Dates', value: dates, inline: true }, { name: 'Type', value: e.type, inline: true }, { name: 'Applies to', value: e.tutor_email || 'Everyone', inline: true }] }] });
+// Event colors for Discord embeds (same palette as the calendar).
+var CS_EVENT_HEX = { slate: 0x475569, red: 0xC2332B, orange: 0xC2410C, amber: 0xA16207, green: 0x15803D, teal: 0x0F766E, blue: 0x1D4ED8,
+  indigo: 0x4338CA, purple: 0x7E22CE, pink: 0xBE185D };
+var CS_EVENT_LABELS = { title: 'Name', type: 'Type', start_date: 'From', end_date: 'To', start_time: 'Starts', end_time: 'Ends', tutor_email: 'Applies to',
+  location: 'Location', url: 'Link', color: 'Color', students: 'Shown to students', note: 'Note' };
+var CS_TYPE_LABELS = { holiday: 'Holiday', dayoff: 'Day off', event: 'Event' };
+function csNameOf_(email) {
+  if (!email) return 'Everyone';
+  var n = '';
+  csPeople_().forEach(function (x) { if (normEmail_(x.email) === normEmail_(email)) n = x.name || ''; });
+  return n || String(email).split('@')[0];
+}
+function csEventValue_(k, v) {
+  v = v == null ? '' : String(v);
+  if (k === 'type') return CS_TYPE_LABELS[v] || v;
+  if (k === 'tutor_email') return csNameOf_(v);
+  if (k === 'students') return v === 'true' ? 'Yes' : 'No';
+  if (k === 'color') return v ? v.charAt(0).toUpperCase() + v.slice(1) : 'Default';
+  if (k === 'start_date' || k === 'end_date') return v ? csFmtDate_(v) : '—';
+  return v ? v.slice(0, 200) : '—';
+}
+// -> ['**Name:** Old → New', ...] for each field that changed.
+function csEventDiff_(a, b) {
+  var out = [];
+  for (var k in CS_EVENT_LABELS) {
+    if (String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k])) continue;
+    out.push('**' + CS_EVENT_LABELS[k] + ':** ~~' + csEventValue_(k, a[k]) + '~~ → ' + csEventValue_(k, b[k]));
+  }
+  return out;
+}
+function csFmtDate_(ymd) {
+  try { return Utilities.formatDate(new Date(ymd + 'T12:00:00Z'), 'UTC', 'EEE, MMM d'); } catch (e) { return ymd; }
+}
+function csEventWhen_(e) {
+  var d = csFmtDate_(e.start_date) + (e.end_date && e.end_date !== e.start_date ? ' – ' + csFmtDate_(e.end_date) : '');
+  return d + (e.start_time ? ' · ' + e.start_time + (e.end_time ? '–' + e.end_time : '') : ' · All day');
+}
+// Calendar event added, edited (with exactly what changed) or removed, and who did it.
+function csNotifySchedule_(verb, e, changed, actor) {
+  var labels = { added: 'New', edited: 'Updated', removed: 'Removed' };
+  var effect = e.type === 'event' ? 'Calendar only: slots stay open.' : (e.type === 'holiday' || !e.tutor_email
+    ? 'Slots for everyone on these days are hidden from students.' : 'Slots for ' + csNameOf_(e.tutor_email) + ' on these days are hidden from students.');
+  var fields = [{ name: 'When', value: csEventWhen_(e), inline: true }, { name: 'Type', value: CS_TYPE_LABELS[e.type] || e.type, inline: true },
+    { name: 'Applies to', value: csNameOf_(e.tutor_email), inline: true }];
+  if (e.location) fields.push({ name: 'Location', value: String(e.location).slice(0, 200), inline: true });
+  if (e.url) fields.push({ name: 'Link', value: String(e.url).slice(0, 500), inline: true });
+  if (e.note && verb !== 'edited') fields.push({ name: 'Note', value: String(e.note).slice(0, 300) });
+  var embed = { title: labels[verb] + ' ' + (CS_TYPE_LABELS[e.type] || 'event').toLowerCase() + ': ' + e.title,
+    color: verb === 'removed' ? CS_DISCORD_COLORS.cancelled : (CS_EVENT_HEX[e.color] || CS_DISCORD_COLORS.schedule),
+    description: verb === 'edited' && changed && changed.length ? 'What changed:\n' + changed.join('\n') : (verb === 'removed' ? 'This was taken off the calendar.' : effect),
+    fields: fields, footer: { text: (verb === 'removed' ? 'Removed' : verb === 'edited' ? 'Edited' : 'Added') + ' by ' + csNameOf_(actor || '') },
+    timestamp: new Date().toISOString() };
+  if (e.url) embed.url = String(e.url);
+  csDiscord_('schedule', { embeds: [embed] });
 }
 // Tutoring slots added, edited or removed on the calendar. One message per save.
-function csNotifySlots_(lines, tutorEmail) {
+function csNotifySlots_(lines, tutorEmail, actor) {
   if (!lines.length) return;
   var who = tutorEmail;
   csPeople_().forEach(function (x) { if (normEmail_(x.email) === normEmail_(tutorEmail)) who = x.name || x.email; });
   var desc = lines.slice(0, 20).join('\n') + (lines.length > 20 ? '\n…and ' + (lines.length - 20) + ' more' : '');
-  csDiscord_('schedule', { embeds: [{ title: 'Slots updated · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc }] });
+  csDiscord_('schedule', { embeds: [{ title: 'Tutoring slots · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc,
+    footer: { text: 'Changed by ' + csNameOf_(actor || tutorEmail) + ' · ' + lines.length + ' change' + (lines.length === 1 ? '' : 's') }, timestamp: new Date().toISOString() }] });
 }
 
 // ---------- weekend reminder (hourly trigger, acts at the reminder hour on Saturday and Sunday) ----------
