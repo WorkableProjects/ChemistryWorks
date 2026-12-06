@@ -63,7 +63,6 @@ A day off blocks booking: slots that fall on it are hidden from students. Any sl
 - The endpoint is `doGet?action=ical&k=<secret>` and returns `text/calendar` with every booking, open slot (optional), holiday and day off.
 - The secret token is stored in Script Properties, and the owner can rotate it, which breaks old links.
 - **Limitation:** Google Calendar decides how often to re-fetch a subscribed iCal URL, usually every **8 to 24 hours**. Nothing can make it refresh sooner, so "updates instantly in Google Calendar" can't be done with an iCal link.
-  - **If you need it instantly:** Apps Script can also write each event straight into a real Google Calendar (via `CalendarApp`) that you own and share. That updates within seconds. I recommend doing both: the iCal link for anyone, plus the shared Google Calendar for staff who need to see changes right away. **Decision needed.**
 
 ## 7. Discord
 
@@ -71,9 +70,9 @@ Discord webhooks are called from Apps Script with `UrlFetchApp`. The URLs live i
 
 | Channel webhook | Posts |
 |---|---|
-| `#tutoring-bookings` | 🟢 New booking, 🔴 Cancelled, 🟡 Moved. Each is an embed with student, class or period, test failed (if any), note, time, length, location and tutor, plus a link to the admin view. |
-| `#tutoring-schedule` | Holiday or day off added, edited or removed. |
-| `#tutor-reminders` | Saturday at 12 pm, @everyone: "Fill in your spots!" with each tutor's slot count. Sunday at 12 pm, repeated only if no slots are posted yet (see §10.7). |
+| `#cs-bookings` | 🟢 New booking, 🔴 Cancelled, 🟡 Moved. Each is an embed with student, class or period, test failed (if any), note, time, length, location and tutor, plus a link to the admin view. |
+| `#cs-schedule-changes` | Holiday or day off added, edited or removed. |
+| `#reminders` | Saturday at 12 pm, @everyone: "Fill in your spots!" with each tutor's slot count. Sunday at 12 pm, repeated only if no slots are posted yet (see §10.7). |
 
 Embed colors match the CW brand. A failed post is logged and retried once, and never blocks a booking.
 
@@ -93,15 +92,32 @@ Embed colors match the CW brand. A failed post is logged and retried once, and n
 
 ## 10. Resolved decisions (round 2)
 
-1. **Calendar sync, fastest possible:** every create, edit or cancel writes immediately to a shared Google Calendar via `CalendarApp`, running server-side under the script owner's account, so it updates within seconds. The iCal link stays as the fallback for anyone who can't use that calendar (for example, the district blocks Google sign-in for students). The iCal feed is regenerated on every change, but Google still re-fetches it on its own schedule (hours). **To check:** the script owner's account must be allowed to use Calendar. If the district also blocks that, only the iCal feed is possible.
+1. **Calendar: iCal link only.** No direct Google Calendar sync. The feed is rebuilt on every create, edit or cancel, so it's always current when Google next fetches it. Google decides how often that is (often hours), and that can't be changed.
 2. **Student cancellation:** a setting (on or off, plus a cutoff in hours) on one **Tutoring policies** page that applies to every session. The rest of the settings below live on the same page.
 3. **Tutor name:** students see time and location only. The tutor's name appears **N hours before the session** (setting, default 24). If only one tutor has slots that week, the name shows from the start.
 4. **Booking window:** a fixed week from **Saturday to the next Saturday**. Students can't book outside the current window. For example, on Friday they can't book the following Sunday. A setting limits how many sessions a student can have booked per window (default 1).
 5. **Notifications:** the student gets an in-app confirmation. Because the district blocks Google integration, the app sends no email. Instead, the Discord embed and the admin booking view show a **"Email student"** button (`mailto:` with the details filled in) to remind the tutor to reach out. The iCal link is the student-facing calendar option.
 6. **Tutoring suggestion:** shown when the score is below the test's pass mark **or** in the F to D+ range (below 70%, using the scale in `js/views/admin/stats.js`). D grades count as at-risk. The scale is shared from one place so the two never drift apart.
-7. **Weekend reminder:** Saturday 12:00 pm in `#tutor-reminders` with **@everyone**. Sunday 12:00 pm again, with @everyone, **only if no slots have been posted** for the next window. The time and channel are settings.
+7. **Weekend reminder:** Saturday 12:00 pm in `#reminders` with **@everyone**. Sunday 12:00 pm again, with @everyone, **only if no slots have been posted** for the next window. The time and channel are settings.
 
-## 11. Remaining checks before building
+## 11. Repeated-failure alert (new)
 
-- Which Google account owns the Apps Script, and can it create a shared Calendar? This decides whether item 1 is instant or iCal-only.
-- The Discord server and channel names for the three webhooks.
+Applies when a student has **2 or more at-risk scores (F to D+, or below pass mark) within their last 5 assignments**. Both numbers are settings on the Tutoring policies page.
+
+- **Student (ChemistryWorks):** a pop-up at sign-in or after a result: "You've struggled on a few assignments. A tutoring session could help." It has a **Book tutoring** button that opens Chem Scheduler. It shows once per new at-risk result (not every visit) and can be dismissed.
+- **Teacher and tutors (admin):** an "At-risk students" list in the ChemistryWorks admin section, showing the recent failed tests and whether the student has booked. Each row has a **Copy tutoring link** button so they can send it to the student.
+- **Discord (optional, setting):** a post to `#cs-bookings` when a student first crosses the threshold.
+
+## 12. Discord setup (done at the end of the build)
+
+| Channel | Used for | Script Property |
+|---|---|---|
+| `#cs-bookings` | New bookings, cancellations, moves, at-risk alerts | `DISCORD_WEBHOOK_BOOKINGS` |
+| `#cs-schedule-changes` | Holidays, days off, slot changes | `DISCORD_WEBHOOK_SCHEDULE` |
+| `#reminders` | Saturday and Sunday 12 pm @everyone reminders | `DISCORD_WEBHOOK_REMINDERS` |
+
+When the build is done, the agent must tell the owner to:
+1. In each channel: **Edit Channel → Integrations → Webhooks → New Webhook → Copy URL**.
+2. Paste each URL into Apps Script → Project Settings → Script Properties under the names above. These URLs are never committed to the repo.
+3. Run `setup` once to install the weekend triggers.
+4. Copy the iCal link from Admin → Chem Scheduler → Feed link into Google Calendar (**Other calendars → From URL**).
