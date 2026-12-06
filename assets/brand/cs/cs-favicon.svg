@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t d"><title id="t">Chem Scheduler</title><desc id="d">The ChemWorks flask with its molecule bent into clock hands.</desc>
+  <rect width="512" height="512" rx="112" fill="#00224F"/>
+  <g transform="translate(120 82) scale(2.75)"><path fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" d="M29 24 H51 M35 24 V54 M45 24 V50"/>
+  <path fill="#FFFFFF" d="M31 50 H48 L91 113 Q99 128 82 128 H40 C16 128 2 114 2 95 C2 76 14 61 31 52 Z"/>
+  <path fill="#3CC8CC" stroke="#00224F" stroke-width="6" d="M22 86 H67 L80 105 Q86 116 74 116 H42 C29 116 20 108 20 97 C20 92 20 89 22 86 Z"/>
+  <path fill="none" stroke="#3CC8CC" stroke-width="8" stroke-linecap="round" d="M64 18 L88.4 47.1 M64 18 L76.8 0.1"/>
+  <circle fill="#3CC8CC" cx="64" cy="18" r="9"/><circle fill="#3CC8CC" cx="88.4" cy="47.1" r="9"/><circle fill="#3CC8CC" cx="76.8" cy="0.1" r="8"/></g>
+</svg>

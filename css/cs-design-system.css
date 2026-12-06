@@ -1,0 +1,251 @@
+/* Chem Scheduler design system (v2). Tokens + components, prefixed cs- so they never collide with ChemWorks CSS.
+   Direction: calm, exact, a little warm. World: a lab bench and its timer. Signature: times set in mono with a
+   teal graduation tick, like a burette mark. Rules and rationale: docs/chem-scheduler-design-system.md.
+   Two families: Plus Jakarta Sans (interface) + IBM Plex Mono (times). Both already loaded by ChemWorks. */
+
+:root {
+  /* Brand (shared with ChemWorks) */
+  --cs-navy: #00224F;
+  --cs-teal: #01A9AE;        /* fills, ticks, icons only: 2.9:1 on white, never body text */
+  --cs-teal-ink: #00797D;    /* teal as text on light: 5.3:1 */
+  --cs-teal-soft: #E1F4F4;
+
+  /* Neutral ramp, ink-tinted toward the navy */
+  --cs-n-0: #FFFFFF;
+  --cs-n-25: #F7F9FB;
+  --cs-n-50: #EFF3F7;
+  --cs-n-100: #E2E8EF;
+  --cs-n-200: #CDD6E0;
+  --cs-n-400: #7A889B;
+  --cs-n-600: #4A586C;
+  --cs-n-800: #1E2D42;
+  --cs-n-900: #0B1F3A;
+
+  /* Roles */
+  --cs-bg: var(--cs-n-25);
+  --cs-surface: var(--cs-n-0);
+  --cs-surface-2: var(--cs-n-50);
+  --cs-border: rgb(11 31 58 / 0.10);
+  --cs-border-strong: rgb(11 31 58 / 0.20);
+  --cs-control-border: #7A889B; /* 3.5:1, WCAG 1.4.11 */
+  --cs-text: var(--cs-n-900);       /* 16.5:1 */
+  --cs-text-2: var(--cs-n-600);     /* 7.1:1 */
+  --cs-text-3: #5F6D80;             /* 5.2:1, muted meta */
+  --cs-primary: var(--cs-navy);
+  --cs-primary-hover: #0A3A7A;
+  --cs-on-primary: #FFFFFF;
+  --cs-accent: var(--cs-teal);
+  --cs-accent-ink: var(--cs-teal-ink);
+  --cs-focus: 0 0 0 2px var(--cs-surface), 0 0 0 4px var(--cs-teal-ink);
+
+  /* Semantic: booking + calendar states (toned, meaning only) */
+  --cs-open: var(--cs-teal-ink);    --cs-open-soft: var(--cs-teal-soft);
+  --cs-booked: var(--cs-navy);      --cs-booked-soft: #E3ECF7;
+  --cs-holiday: #8A5A00;            --cs-holiday-soft: #FBF1D9;   /* holidays, days off */
+  --cs-danger: #B42323;             --cs-danger-soft: #FBE7E5;    /* cancelled, errors */
+  --cs-success: #08704F;            --cs-success-soft: #DDF3EA;
+  --cs-atrisk: #B8500A;             --cs-atrisk-soft: #FDE9D8;    /* F to D+ grades */
+
+  /* Type */
+  --cs-font-display: var(--cs-font-body);
+  --cs-font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --cs-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --cs-text-xs: 12px; --cs-text-sm: 14px; --cs-text-md: 16px; --cs-text-lg: 18px;
+  --cs-text-xl: 20px; --cs-text-2xl: 24px; --cs-text-3xl: 30px; --cs-text-4xl: 36px;
+  --cs-w-regular: 400; --cs-w-medium: 500; --cs-w-strong: 600;
+
+  /* Space (4px grid) */
+  --cs-s-1: 4px; --cs-s-2: 8px; --cs-s-3: 12px; --cs-s-4: 16px; --cs-s-5: 24px;
+  --cs-s-6: 32px; --cs-s-7: 48px; --cs-s-8: 64px;
+
+  /* Shape + depth */
+  --cs-r-sm: 6px; --cs-r-control: 8px; --cs-r-card: 12px; --cs-r-panel: 16px;
+  --cs-shadow-1: 0 1px 2px rgb(11 31 58 / 0.06);
+  --cs-shadow-2: 0 4px 12px rgb(11 31 58 / 0.08);
+  --cs-shadow-3: 0 12px 32px rgb(11 31 58 / 0.14);
+
+  /* Calendar scale: 1 hour = 96px, so 15 min = 24px (4px grid) */
+  --cs-hour: 96px;
+
+  /* Discord embed colors (decimal for the API in comments) */
+  --cs-discord-booked: #01A9AE;    /* 109998 */
+  --cs-discord-changed: #C98A12;   /* 13208082 */
+  --cs-discord-cancelled: #B42323; /* 11805475 */
+  --cs-discord-schedule: #4A586C;  /* 4872300 */
+  --cs-discord-reminder: #00224F;  /* 8783 */
+
+  /* Motion: one curve, three durations */
+  --cs-ease: cubic-bezier(0.2, 0, 0, 1);
+  --cs-fast: 150ms; --cs-base: 200ms; --cs-slow: 300ms;
+}
+
+[data-theme="dark"], .cs-dark {
+  --cs-bg: #0B1524;
+  --cs-surface: #111E31;
+  --cs-surface-2: #17263C;
+  --cs-border: rgb(230 237 245 / 0.08);
+  --cs-border-strong: rgb(230 237 245 / 0.16);
+  --cs-control-border: #6B7B91;
+  --cs-text: #E6EDF5;
+  --cs-text-2: #A9B6C6;
+  --cs-text-3: #8796A9;
+  --cs-primary: #E6EDF5;            /* off-white button, navy text */
+  --cs-primary-hover: #FFFFFF;
+  --cs-on-primary: #00224F;
+  --cs-accent: #3CC8CC;
+  --cs-accent-ink: #5FD4D7;
+  --cs-teal-soft: rgb(60 200 204 / 0.12);
+  --cs-open: #5FD4D7;   --cs-open-soft: rgb(60 200 204 / 0.12);
+  --cs-booked: #A9C4EA; --cs-booked-soft: rgb(169 196 234 / 0.12);
+  --cs-holiday: #E8C06A; --cs-holiday-soft: rgb(232 192 106 / 0.12);
+  --cs-danger: #F19A92; --cs-danger-soft: rgb(241 154 146 / 0.12);
+  --cs-success: #6FD3AE; --cs-success-soft: rgb(111 211 174 / 0.12);
+  --cs-atrisk: #F2A86B; --cs-atrisk-soft: rgb(242 168 107 / 0.12);
+  --cs-shadow-1: none; --cs-shadow-2: none;
+  --cs-shadow-3: 0 12px 32px rgb(0 0 0 / 0.4);
+}
+
+/* ---------- Base ---------- */
+.cs { font-family: var(--cs-font-body); font-size: var(--cs-text-md); line-height: 1.5; color: var(--cs-text); background: var(--cs-bg); }
+.cs h1, .cs h2, .cs h3 { font-family: var(--cs-font-display); font-weight: var(--cs-w-strong); line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+.cs h1 { font-size: var(--cs-text-3xl); }
+.cs h2 { font-size: var(--cs-text-2xl); }
+.cs h3 { font-size: var(--cs-text-lg); }
+.cs-meta { font-size: var(--cs-text-sm); color: var(--cs-text-3); }
+.cs-num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Signature: time tick ---------- */
+.cs-time { display: inline-flex; align-items: center; gap: var(--cs-s-2); font-family: var(--cs-font-mono); font-size: var(--cs-text-sm); font-weight: var(--cs-w-medium); font-variant-numeric: tabular-nums; color: var(--cs-text); }
+.cs-time::before { content: ""; width: 12px; height: 2px; border-radius: 1px; background: var(--cs-accent); }
+
+/* ---------- Buttons ---------- */
+.cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--cs-s-2); height: 40px; padding: 0 var(--cs-s-4); border: 1px solid transparent; border-radius: var(--cs-r-control); font: var(--cs-w-medium) var(--cs-text-sm)/1 var(--cs-font-body); cursor: pointer; transition: background-color var(--cs-fast) var(--cs-ease), border-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
+.cs-btn:active:not(:disabled) { transform: scale(0.98); }
+.cs-btn:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+.cs-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cs-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.cs-btn--primary { background: var(--cs-primary); color: var(--cs-on-primary); }
+.cs-btn--primary:hover:not(:disabled) { background: var(--cs-primary-hover); }
+.cs-btn--secondary { background: var(--cs-surface); color: var(--cs-text); border-color: var(--cs-border-strong); }
+.cs-btn--secondary:hover:not(:disabled) { background: var(--cs-surface-2); }
+.cs-btn--ghost { background: transparent; color: var(--cs-text-2); }
+.cs-btn--ghost:hover:not(:disabled) { background: var(--cs-surface-2); color: var(--cs-text); }
+.cs-btn--danger { background: var(--cs-surface); color: var(--cs-danger); border-color: var(--cs-border-strong); }
+.cs-btn--danger:hover:not(:disabled) { background: var(--cs-danger-soft); }
+.cs-btn--sm { height: 32px; padding: 0 var(--cs-s-3); }
+.cs-btn[aria-busy="true"] { color: transparent; position: relative; pointer-events: none; }
+.cs-btn[aria-busy="true"]::after { content: ""; position: absolute; width: 16px; height: 16px; border: 2px solid var(--cs-on-primary); border-right-color: transparent; border-radius: 50%; animation: cs-spin 700ms linear infinite; }
+.cs-btn--secondary[aria-busy="true"]::after { border-color: var(--cs-text); border-right-color: transparent; }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Fields ---------- */
+.cs-field { display: grid; gap: var(--cs-s-2); }
+.cs-label { font-size: var(--cs-text-sm); font-weight: var(--cs-w-medium); color: var(--cs-text); }
+.cs-hint { font-size: var(--cs-text-xs); color: var(--cs-text-3); }
+.cs-input, .cs-select, .cs-textarea { width: 100%; box-sizing: border-box; height: 40px; padding: 0 var(--cs-s-3); background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-control-border); border-radius: var(--cs-r-control); font: var(--cs-text-md) var(--cs-font-body); transition: border-color var(--cs-fast) var(--cs-ease), box-shadow var(--cs-fast) var(--cs-ease); }
+.cs-textarea { height: auto; min-height: 88px; padding: var(--cs-s-3); resize: vertical; }
+.cs-input:focus-visible, .cs-select:focus-visible, .cs-textarea:focus-visible { outline: none; border-color: var(--cs-accent-ink); box-shadow: 0 0 0 3px var(--cs-teal-soft); }
+.cs-field[data-invalid] .cs-input, .cs-field[data-invalid] .cs-textarea { border-color: var(--cs-danger); }
+.cs-error { font-size: var(--cs-text-xs); color: var(--cs-danger); }
+
+/* ---------- Cards, panels ---------- */
+.cs-card { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); padding: var(--cs-s-5); box-shadow: var(--cs-shadow-1); }
+.cs-panel { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-r-panel); }
+
+/* ---------- Status tag: neutral chip, color lives in the dot only ---------- */
+.cs-tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 var(--cs-s-2); border-radius: var(--cs-r-sm); border: 1px solid var(--cs-border); font-size: var(--cs-text-xs); font-weight: var(--cs-w-medium); color: var(--cs-text-2); background: var(--cs-surface); --dot: var(--cs-text-3); }
+.cs-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
+.cs-tag--open { --dot: var(--cs-accent); }
+.cs-tag--booked { --dot: var(--cs-booked); }
+.cs-tag--holiday { --dot: var(--cs-holiday); }
+.cs-tag--cancelled { --dot: var(--cs-danger); }
+.cs-tag--atrisk { --dot: var(--cs-atrisk); }
+
+/* ---------- Week calendar (the moment) ----------
+   Slots are placed from data: style="--start: 75; --dur: 30" (minutes after the first hour row). */
+.cs-week { display: grid; grid-template-columns: 56px repeat(var(--cs-days, 7), minmax(0, 1fr)); border: 1px solid var(--cs-border); border-radius: var(--cs-r-panel); background: var(--cs-surface); overflow: hidden; }
+.cs-week__head { padding: var(--cs-s-3) var(--cs-s-2); border-bottom: 1px solid var(--cs-border); text-align: center; font-size: var(--cs-text-xs); color: var(--cs-text-3); }
+.cs-week__head b { display: block; font-size: var(--cs-text-lg); font-weight: var(--cs-w-strong); line-height: 1.3; color: var(--cs-text); font-variant-numeric: tabular-nums; }
+.cs-week__head[aria-current="date"] b { color: var(--cs-accent-ink); }
+.cs-week__hours { border-right: 1px solid var(--cs-border); }
+.cs-week__hour { height: var(--cs-hour); box-sizing: border-box; padding: 4px var(--cs-s-2) 0; font: var(--cs-text-xs)/1 var(--cs-font-mono); color: var(--cs-text-3); text-align: right; border-top: 1px solid var(--cs-border); }
+.cs-week__hour:first-child { border-top: 0; }
+.cs-week__col { position: relative; min-height: calc(var(--cs-hour) * var(--cs-hours, 3)); border-right: 1px solid var(--cs-border); background-image: linear-gradient(var(--cs-border) 1px, transparent 1px); background-size: 100% var(--cs-hour); }
+.cs-week__col:last-child { border-right: 0; }
+.cs-week__col--off { background-color: var(--cs-holiday-soft); }
+.cs-week__offlabel { position: absolute; inset: var(--cs-s-2); font-size: var(--cs-text-xs); font-weight: var(--cs-w-medium); color: var(--cs-holiday); }
+
+.cs-slot { position: absolute; left: 4px; right: 4px; top: calc(var(--start, 0) / 60 * var(--cs-hour) + 2px); height: calc(var(--dur, 30) / 60 * var(--cs-hour) - 4px); box-sizing: border-box; display: grid; align-content: start; gap: 2px; padding: 4px var(--cs-s-2); overflow: hidden; border-radius: var(--cs-r-sm); border: 1px solid transparent; font: var(--cs-text-xs)/1.3 var(--cs-font-body); text-align: left; cursor: pointer; transition: background-color var(--cs-fast) var(--cs-ease), border-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease); }
+.cs-slot strong { font: var(--cs-w-medium) var(--cs-text-xs)/1.3 var(--cs-font-mono); font-variant-numeric: tabular-nums; }
+.cs-slot--open { background: var(--cs-open-soft); border-color: color-mix(in srgb, var(--cs-accent) 45%, transparent); color: var(--cs-open); }
+.cs-slot--open:hover { border-color: var(--cs-accent); }
+.cs-slot--booked { background: var(--cs-surface-2); color: var(--cs-text-3); cursor: default; } /* students: unavailable, no detail */
+.cs-slot--mine { background: var(--cs-booked-soft); color: var(--cs-booked); border-color: color-mix(in srgb, var(--cs-booked) 30%, transparent); cursor: default; }
+.cs-slot[aria-pressed="true"] { background: var(--cs-primary); color: var(--cs-on-primary); border-color: var(--cs-primary); }
+.cs-slot:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+
+/* ---------- Agenda (phones, and the default student view under 720px) ---------- */
+.cs-agenda { display: grid; gap: var(--cs-s-5); }
+.cs-agenda__day { display: grid; gap: var(--cs-s-2); }
+.cs-agenda__date { display: flex; align-items: baseline; gap: var(--cs-s-2); font-size: var(--cs-text-sm); font-weight: var(--cs-w-strong); }
+.cs-agenda__date span { font-weight: var(--cs-w-regular); color: var(--cs-text-3); }
+.cs-agenda__times { display: flex; flex-wrap: wrap; gap: var(--cs-s-2); }
+.cs-chip { height: 40px; padding: 0 var(--cs-s-4); border-radius: var(--cs-r-control); border: 1px solid color-mix(in srgb, var(--cs-accent) 45%, transparent); background: var(--cs-open-soft); color: var(--cs-open); font: var(--cs-w-medium) var(--cs-text-sm)/1 var(--cs-font-mono); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color var(--cs-fast) var(--cs-ease), border-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease); }
+.cs-chip:hover { border-color: var(--cs-accent); }
+.cs-chip[aria-pressed="true"] { background: var(--cs-primary); border-color: var(--cs-primary); color: var(--cs-on-primary); }
+.cs-chip:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+.cs-agenda__off { padding: var(--cs-s-3) var(--cs-s-4); border-radius: var(--cs-r-control); background: var(--cs-holiday-soft); color: var(--cs-holiday); font-size: var(--cs-text-sm); font-weight: var(--cs-w-medium); }
+
+/* ---------- Table (admin: bookings, at-risk students) ---------- */
+.cs-table { width: 100%; border-collapse: collapse; font-size: var(--cs-text-sm); }
+.cs-table th { height: 40px; padding: 0 var(--cs-s-4); text-align: left; font-weight: var(--cs-w-medium); color: var(--cs-text-3); border-bottom: 1px solid var(--cs-border-strong); }
+.cs-table td { height: 52px; padding: 0 var(--cs-s-4); border-bottom: 1px solid var(--cs-border); }
+.cs-table tr:last-child td { border-bottom: 0; }
+.cs-table tbody tr:hover { background: var(--cs-surface-2); }
+.cs-table .cs-num, .cs-table td.num { text-align: right; font-family: var(--cs-font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- Dialog ---------- */
+.cs-dialog { border: 0; padding: 0; border-radius: var(--cs-r-panel); background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-shadow-3); width: min(440px, calc(100vw - 32px)); }
+.cs-dialog::backdrop { background: rgb(0 18 43 / 0.5); }
+.cs-dialog__body { padding: var(--cs-s-5); display: grid; gap: var(--cs-s-4); }
+.cs-dialog__foot { display: flex; justify-content: flex-end; gap: var(--cs-s-2); padding: var(--cs-s-4) var(--cs-s-5); border-top: 1px solid var(--cs-border); }
+.cs-dialog[open] { animation: cs-rise var(--cs-base) var(--cs-ease); }
+
+/* ---------- Toast ---------- */
+.cs-toast { display: flex; align-items: center; gap: var(--cs-s-3); padding: var(--cs-s-3) var(--cs-s-4); border-radius: var(--cs-r-card); background: var(--cs-n-900); color: #fff; font-size: var(--cs-text-sm); box-shadow: var(--cs-shadow-3); animation: cs-rise var(--cs-base) var(--cs-ease); }
+.cs-dark .cs-toast, [data-theme="dark"] .cs-toast { background: var(--cs-surface-2); color: var(--cs-text); }
+
+/* ---------- Banner (at-risk suggestion) ---------- */
+.cs-banner { display: flex; gap: var(--cs-s-4); align-items: center; padding: var(--cs-s-4) var(--cs-s-5); border-radius: var(--cs-r-card); background: var(--cs-surface); border: 1px solid var(--cs-border); box-shadow: var(--cs-shadow-2); }
+.cs-banner__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--cs-r-control); background: var(--cs-surface-2); color: var(--cs-text-2); }
+.cs-banner__icon svg { width: 20px; height: 20px; stroke-width: 1.75; }
+.cs-banner__text { flex: 1; display: grid; gap: 2px; }
+
+/* ---------- Nav (app switcher + tabs) ---------- */
+.cs-tabs { display: flex; gap: var(--cs-s-1); padding: var(--cs-s-1); background: var(--cs-surface-2); border-radius: var(--cs-r-control); width: max-content; }
+.cs-tab { height: 32px; padding: 0 var(--cs-s-3); border: 0; border-radius: var(--cs-r-sm); background: transparent; color: var(--cs-text-2); font: var(--cs-w-medium) var(--cs-text-sm) var(--cs-font-body); cursor: pointer; transition: background-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease); }
+.cs-tab[aria-selected="true"] { background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-shadow-1), 0 0 0 1px var(--cs-border); }
+.cs-tab:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+
+/* App chooser card (home screen: ChemWorks / Chem Scheduler) */
+.cs-app { display: flex; gap: var(--cs-s-4); align-items: center; padding: var(--cs-s-5); background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-r-panel); color: inherit; text-decoration: none; transition: border-color var(--cs-fast) var(--cs-ease), background-color var(--cs-fast) var(--cs-ease); }
+.cs-app:hover { border-color: var(--cs-border-strong); background: var(--cs-surface-2); }
+.cs-app:focus-visible { outline: none; box-shadow: var(--cs-focus); }
+.cs-app img { width: 40px; height: 56px; }
+.cs-apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--cs-s-3); }
+
+/* ---------- Empty state ---------- */
+.cs-empty { display: grid; justify-items: center; gap: var(--cs-s-2); padding: var(--cs-s-7) var(--cs-s-5); text-align: center; color: var(--cs-text-2); }
+
+@media (max-width: 720px) {
+  .cs-week { display: none; }          /* phones get .cs-agenda instead */
+  .cs-banner { flex-wrap: wrap; }
+  .cs-table thead { display: none; }
+  .cs-table tr { display: grid; padding: var(--cs-s-3) 0; border-bottom: 1px solid var(--cs-border); }
+  .cs-table td { height: auto; padding: 2px var(--cs-s-4); border: 0; }
+}
+
+@keyframes cs-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cs *, .cs *::before, .cs *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
