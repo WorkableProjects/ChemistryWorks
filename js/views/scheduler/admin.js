@@ -616,7 +616,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       on: { click: () => { if (wdSet.has(i)) wdSet.delete(i); else wdSet.add(i); drawWd(); update(); } } }, d[0])));
     const until = h('input', { class: 'cs-input', type: 'date', value: ymd(addDays(dateOf(dateIn.value), 28)) });
     const repeatBox = h('div', { class: 'csa-grid', hidden: true }, field('Repeat on', wdRow), field('Until', until, 'Last date to add, e.g. the day before finals.'));
-    const count = h('select', { class: 'cs-select' }, ...[1, 2, 3, 4, 5, 6].map((n) => h('option', { value: n }, n === 1 ? 'One slot' : `${n} back to back`)));
+    const count = h('input', { class: 'cs-input', type: 'number', min: 1, step: 1, value: 1, inputmode: 'numeric', 'aria-label': 'How many back to back' });
     const gap = h('select', { class: 'cs-select' }, ...[0, 5, 10, 15].map((n) => h('option', { value: n }, n ? `${n} minutes` : 'No break')));
     const summary = h('p', { class: 'cs-hint csa-summary', 'aria-live': 'polite' });
     const warnEl = h('ul', { class: 'csa-warn', hidden: true });
@@ -628,7 +628,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       if (!slot && repeat.value === 'weekly' && until.value) {
         for (let d = dateOf(dateIn.value); ymd(d) <= until.value && dates.length <= 400; d = addDays(d, 1)) if (wdSet.has(d.getDay())) dates.push(ymd(d));
       } else if (dateIn.value) dates.push(dateIn.value);
-      const n = slot ? 1 : Number(count.value), L = Number(lenSel.value), G = Number(gap.value), t0 = Number(time.value);
+      const n = slot ? 1 : Math.max(1, Math.floor(Number(count.value)) || 1), L = Number(lenSel.value), G = Number(gap.value), t0 = Number(time.value);
       const out = [];
       for (const d of dates) for (let i = 0; i < n; i++) {
         const start = isoAt(d, t0 + i * (L + G));
@@ -644,24 +644,37 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       api.onLabel?.();
     }
     [dateIn, time, lenSel, loc, repeat, until, count, gap, tutorSel].forEach((el) => el?.addEventListener('change', update));
+    count.addEventListener('input', update);
     dateIn.addEventListener('change', () => { if (repeat.value === 'none') { wdSet.clear(); wdSet.add(dateOf(dateIn.value).getDay()); drawWd(); } });
     drawWd();
 
     const api = {
       el: h('div', { class: 'csa-form', dataset: { testid: 'csa-slot-form' } },
         h('div', { class: 'csa-grid' }, field('Date', dateIn), field('Start', time), field('Length', lenSel), field('Location', loc), tutorSel ? field('Tutor', tutorSel) : null),
-        slot ? null : h('div', { class: 'csa-grid' }, field('Repeat', repeat), field('How many', count), field('Break between', gap, 'Time to reset between back-to-back students.')),
+        slot ? null : h('div', { class: 'csa-grid' }, field('Repeat', repeat), field('How many', count, 'Back-to-back slots in a row.'), field('Break between', gap, 'Time to reset between back-to-back students.')),
         repeatBox, summary, warnEl, err),
       label: () => { const n = build().length; return slot ? 'Save' : confirmed ? 'Save anyway' : n > 1 ? `Add ${n} slots` : 'Add slot'; },
       submit: async (btn) => {
         const list = build();
         if (!list.length) { err.textContent = 'Pick a date.'; return false; }
-        if (list.length > MAX_BULK) { err.textContent = `That makes ${list.length} slots. Add up to ${MAX_BULK} at a time: shorten the range.`; return false; }
         if (!slot && new Date(list[0].start) < Date.now() - 60000) { err.textContent = 'That time has passed.'; return false; }
         const warn = conflicts(list);
         if (warn.length && !confirmed) {
           mount(warnEl, ...warn.slice(0, 6).map((w) => h('li', {}, w)), warn.length > 6 ? h('li', {}, `and ${warn.length - 6} more`) : null);
           warnEl.hidden = false; confirmed = true; api.onLabel?.(); return false;
+        }
+        if (list.length > MAX_BULK) {
+          // The backend takes MAX_BULK per request, so send larger sets in batches.
+          btn?.setAttribute('aria-busy', 'true'); if (btn) btn.disabled = true;
+          let done = 0, bad = null;
+          for (let i = 0; i < list.length && !bad; i += MAX_BULK) {
+            const r = await call('csSaveSlots', { slots: list.slice(i, i + MAX_BULK) });
+            if (r.ok) done += Math.min(MAX_BULK, list.length - i); else bad = r;
+          }
+          if (btn && btn.isConnected) { btn.removeAttribute('aria-busy'); btn.disabled = false; }
+          say(bad ? `${done} of ${list.length} slots added. ${errText(bad)}` : `${list.length} slots added`);
+          await load({ quiet: true });
+          return !bad;
         }
         const r = await act(btn, 'csSaveSlots', { slots: list }, slot ? 'Slot saved' : `${list.length} slot${list.length === 1 ? '' : 's'} added`,
           slot ? { undo: () => act(null, 'csSaveSlots', { slots: [{ id: slot.id, start: slot.start, end: slot.end, location: slot.location, tutor_email: slot.tutor_email }] }, 'Change undone') } : undefined);
