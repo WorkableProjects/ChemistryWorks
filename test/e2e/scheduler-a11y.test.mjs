@@ -58,6 +58,7 @@ for (const theme of ['light', 'dark']) {
         found.push(...await axe(s.page, `${theme} ${width} dialog`));
         await s.page.keyboard.press('Escape');
         await s.page.locator(tid('cs-tab-sessions')).click();
+        await s.page.waitForTimeout(350); // let the enter animation finish so axe sees final colors
         found.push(...await axe(s.page, `${theme} ${width} sessions`));
         await s.page.goto(s.url + '/?admin=true&app=cs');
         await s.page.locator(width < 721 ? tid('csa-agenda') : tid('csa-month')).waitFor();
@@ -66,6 +67,7 @@ for (const theme of ['light', 'dark']) {
         if (width >= 721) {
           await s.page.locator(tid('csa-view-week')).click();
           await s.page.locator(tid('csa-timegrid')).waitFor();
+          await s.page.waitForTimeout(400); // csa-enter uses --cs-slow
           found.push(...await axe(s.page, `${theme} ${width} admin week`));
           const ev = s.page.locator(`${tid('csa-timegrid')} ${tid('csa-ev')}`);
           if (await ev.count()) {
