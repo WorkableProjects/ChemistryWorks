@@ -16,6 +16,16 @@ async function controlled(page) {
   await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
 }
 
+/** Wait until the worker has cached the whole shell (it fills it in the background after taking over). */
+async function shellCached(page) {
+  await poll(() => page.evaluate(async () => {
+    const list = await (await fetch('sw-list.js', { cache: 'no-store' })).text();
+    const n = JSON.parse(list.slice(list.indexOf('{'), list.lastIndexOf('}') + 1)).files.length;
+    const name = (await caches.keys()).find((k) => k.startsWith('cw-shell-'));
+    return !!name && (await (await caches.open(name)).keys()).length >= n;
+  }), { timeout: 60000, interval: 500, message: 'shell cached' });
+}
+
 async function openDemoTest(page) {
   await signIn(page);
   await page.locator(tid('home-code-input')).fill('DEMOV4A');
@@ -30,6 +40,7 @@ test('offline: landing and an opened test load, an answer saves, the submission 
     s.serveTest('DEMOV4A', JSON.parse(readFileSync(new URL('../../data/tests/DEMOV4A.json', import.meta.url), 'utf8'))); // the harness serves fixtures, not data/tests
     await page.goto(`${s.url}/`);
     await controlled(page);
+    await shellCached(page);
     await openDemoTest(page);
     assert.ok(await page.evaluate(async () => (await caches.keys()).some((k) => k.startsWith('cw-shell-'))), 'shell cache exists');
 
@@ -62,6 +73,17 @@ test('offline: landing and an opened test load, an answer saves, the submission 
   }
 });
 
+/** Ask the browser to check for the new version until it starts installing it (or the page already reloaded).
+ *  An update() made while the page's own load-time check is still running joins that check, which saw no change. */
+async function deployCheck(page) {
+  await poll(() => page.evaluate(async () => {
+    if (window.__stillHere === undefined) return true;
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg.update().catch(() => {});
+    return !!(reg.installing || reg.waiting) || (await caches.keys()).some((k) => k.endsWith('99.0.0'));
+  }).catch(() => true), { timeout: 20000, interval: 500, message: 'new worker found' });
+}
+
 async function updateServer() {
   // A wrapper server that can report a newer SITE_VERSION in sw-list.js, as a deploy would.
   const base = createServer();
@@ -88,7 +110,7 @@ test('a new version applies by itself (reload) when no test is open', { timeout:
     await controlled(page);
     await page.evaluate(() => { window.__stillHere = true; });
     state.newer = true;
-    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await deployCheck(page);
     await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
     assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is in use');
     await page.locator(tid('demo-signin')).waitFor();
@@ -103,7 +125,7 @@ test('during a test, a new version still takes over and the page reloads by itse
     await controlled(page);
     await page.evaluate(() => { window.__stillHere = true; document.body.dataset.view = 'runner'; });
     state.newer = true;
-    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await deployCheck(page);
     await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
     assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is in use');
     await page.locator(tid('demo-signin')).waitFor();
