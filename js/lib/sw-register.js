@@ -71,6 +71,7 @@ async function registerServiceWorker() {
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (hadController) reloadOnce(`controller-${Date.now()}`); // a new version took over; a first install is not
       });
+      navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ type: 'CW_WARM' })).catch(() => {});
       const check = () => { reg.update().catch(() => {}); };
       check();
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });

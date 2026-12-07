@@ -16,6 +16,16 @@ async function controlled(page) {
   await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
 }
 
+/** Wait until the worker has cached the whole shell (it fills it in the background after taking over). */
+async function shellCached(page) {
+  await poll(() => page.evaluate(async () => {
+    const list = await (await fetch('sw-list.js', { cache: 'no-store' })).text();
+    const n = JSON.parse(list.slice(list.indexOf('{'), list.lastIndexOf('}') + 1)).files.length;
+    const name = (await caches.keys()).find((k) => k.startsWith('cw-shell-'));
+    return !!name && (await (await caches.open(name)).keys()).length >= n;
+  }), { timeout: 60000, interval: 500, message: 'shell cached' });
+}
+
 async function openDemoTest(page) {
   await signIn(page);
   await page.locator(tid('home-code-input')).fill('DEMOV4A');
@@ -30,6 +40,7 @@ test('offline: landing and an opened test load, an answer saves, the submission 
     s.serveTest('DEMOV4A', JSON.parse(readFileSync(new URL('../../data/tests/DEMOV4A.json', import.meta.url), 'utf8'))); // the harness serves fixtures, not data/tests
     await page.goto(`${s.url}/`);
     await controlled(page);
+    await shellCached(page);
     await openDemoTest(page);
     assert.ok(await page.evaluate(async () => (await caches.keys()).some((k) => k.startsWith('cw-shell-'))), 'shell cache exists');
 

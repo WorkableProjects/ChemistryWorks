@@ -71,7 +71,8 @@ test('install fetches only index.html (fast takeover in every browser); the rest
   assert.ok(!/cache\.addAll\(/.test(sw), 'no all-or-nothing addAll');
   const install = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf('async function warmShell'));
   assert.ok(!install.includes('shellUrls'), 'install does not download the whole shell');
-  assert.match(sw, /await warmShell\(\)/);
+  assert.match(sw, /warmShell\(\); \/\/ not awaited/);
+  assert.match(sw, /if \(superseded\(\)\) return;/, 'background fill yields to a newer version');
   assert.match(sw.slice(sw.indexOf('async function shellFile')), /cache: 'no-cache'/, 'on-demand shell files skip the stale HTTP cache');
 });
 

@@ -37,10 +37,15 @@ self.addEventListener('install', (event) => {
   })());
 });
 
-/** Fill the shell cache in the background, so the app works offline once this has finished. */
+/** True when a newer worker is installing or waiting: stop background work so it can take over at once. */
+const superseded = () => !!(self.registration.installing || self.registration.waiting);
+
+/** Fill the shell cache in the background, so the app works offline once this has finished. It stops as soon as a
+ *  newer version appears (browsers hold a new worker until the old one's tasks end). Each page load resumes it. */
 async function warmShell() {
   const cache = await caches.open(SHELL_CACHE);
   for (let i = 0; i < shellUrls.length; i += 20) {
+    if (superseded()) return;
     await Promise.all(shellUrls.slice(i, i + 20).map(async (u) => {
       try {
         if (await cache.match(u)) return;
@@ -67,13 +72,18 @@ self.addEventListener('activate', (event) => {
         if (client.navigate) client.navigate(client.url).catch(() => {});
       }
     }
-    await warmShell();
+    warmShell(); // not awaited: activation must never wait on ~380 downloads (a newer worker queues behind it)
   })());
 });
 
-// Kept for pages from older releases that still post it.
+// SKIP_WAITING: kept for pages from older releases that still post it.
+// CW_WARM: every page load asks for missing shell files, so offline use completes even if a background fill was cut off.
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  const type = event.data && event.data.type;
+  if (type === 'SKIP_WAITING') self.skipWaiting();
+  if (type === 'CW_WARM') {
+    event.waitUntil(warmShell().then(() => event.source && event.source.postMessage({ type: 'CW_WARMED', version })));
+  }
 });
 
 async function networkFirst(request) {
