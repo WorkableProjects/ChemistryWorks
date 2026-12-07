@@ -58,9 +58,18 @@ test('index.html links the manifest, registers from a module and allows the work
   assert.match(csp, /manifest-src 'self'/);
 });
 
-test('the Pages workflow publishes the worker, its list and the manifest', () => {
+test('the Pages workflow publishes the worker, its list, the manifest and every precached file', async () => {
   const y = read('.github/workflows/pages.yml');
-  for (const f of ['sw.js', 'sw-list.js', 'manifest.webmanifest']) assert.ok(y.includes(f), f);
+  const cp = /cp -r ([^\n]+) _site\//.exec(y)[1].split(/\s+/);
+  for (const f of ['sw.js', 'sw-list.js', 'manifest.webmanifest']) assert.ok(cp.includes(f), f);
+  const { precacheFiles } = await import('../../scripts/build-sw-list.mjs');
+  for (const f of await precacheFiles()) assert.ok(cp.includes(f.split('/')[0]), `${f} is published by pages.yml`);
+});
+
+test('a missing precached file cannot fail the worker install; only index.html is required', () => {
+  const sw = read('sw.js');
+  assert.ok(!/cache\.addAll\(/.test(sw), 'no all-or-nothing addAll');
+  assert.match(sw, /if \(u === indexUrl\) throw err;/);
 });
 
 test('canRegister needs https or localhost and service worker support', () => {
