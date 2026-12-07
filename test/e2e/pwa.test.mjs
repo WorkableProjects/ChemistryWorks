@@ -1,5 +1,5 @@
 // Offline and install: the first load caches the app; with the network off the landing and an opened test still work,
-// answers save, and a submission waits in the outbox until the network is back. A new version shows the update toast.
+// answers save, and a submission waits in the outbox until the network is back. A new version takes over and reloads the page.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -95,25 +95,17 @@ test('a new version applies by itself (reload) when no test is open', { timeout:
   } finally { await close(); }
 });
 
-test('during a test, a new version shows a Reload toast and reloads only when the student presses Reload', { timeout: 60000 }, async () => {
+test('during a test, a new version still takes over and the page reloads by itself', { timeout: 60000 }, async () => {
   const { s, state, close } = await updateServer();
   const { page } = s;
   try {
     await page.goto(`${s.url}/`);
     await controlled(page);
-    const toast = page.locator(tid('toast')).filter({ hasText: 'A new version is ready' });
-    assert.equal(await toast.count(), 0, 'no toast on first install');
     await page.evaluate(() => { window.__stillHere = true; document.body.dataset.view = 'runner'; });
-
     state.newer = true;
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
-    await toast.waitFor({ timeout: 15000 });
-    await new Promise((r) => setTimeout(r, 500));
-    assert.equal(await page.evaluate(() => window.__stillHere), true, 'page was not reloaded by itself');
-    assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is ready');
-
-    await toast.locator(tid('toast-action')).click();
     await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
+    assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is in use');
     await page.locator(tid('demo-signin')).waitFor();
   } finally { await close(); }
 });

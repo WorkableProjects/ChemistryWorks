@@ -2,12 +2,18 @@
 // The shell is index.html, every stylesheet, every script and the brand icons. Tests, the catalog and the changelog
 // are fetched network-first at run time. Run it after bumping js/version.js (npm run stamp:version does both).
 //   node scripts/build-sw-list.mjs
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { SITE_VERSION } from '../js/version.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = `${ROOT}sw-list.js`;
+const SW = `${ROOT}sw.js`;
+
+/** sw.js with its SW_VERSION line set to the version. */
+export function stampSw(src, version = SITE_VERSION) {
+  return src.replace(/const SW_VERSION = '[^']*';/, `const SW_VERSION = '${version}';`);
+}
 
 async function walk(dir, ext, out = []) {
   for (const e of await readdir(`${ROOT}${dir}`, { withFileTypes: true })) {
@@ -32,5 +38,6 @@ export async function buildSwList(version = SITE_VERSION) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await writeFile(OUT, await buildSwList());
+  await writeFile(SW, stampSw(await readFile(SW, 'utf8')));
   console.log(`wrote sw-list.js for ${SITE_VERSION}`);
 }
