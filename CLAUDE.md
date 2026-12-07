@@ -34,3 +34,11 @@ When you bump the version, do all of these in the same change:
 
 - `npm start` — local server on http://localhost:3000 (`?admin=true`, code `chemadmin`)
 - `npm test` — unit tests; `npm run test:e2e` — Playwright browser tests
+
+## Pull requests
+
+New PRs are posted to Discord (title plus the start of the body), so make them descriptive:
+
+- Title: version and a plain summary of what changed, e.g. `Chem Scheduler 7.6.0: group sessions, Me too, custom colors, Discord pings`.
+- Body: start with a `## What changed` heading, a one-line summary, then bullets that say what teachers, tutors and students will notice, with key terms in **bold**. Put the most important changes first, since Discord cuts the body off.
+- Mention if a backend redeploy (`apps-script/Code.gs`) is required.
