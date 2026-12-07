@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '7.6.0';
+var VERSION = '7.6.1';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -4409,7 +4409,7 @@ function csNotifyBooking_(kind, b, s, extra) {
   var mail = 'mailto:' + encodeURIComponent(b.student_email) + '?subject=' + encodeURIComponent('Chem Scheduler: tutoring on ' + csFmtWhen_(s.start));
   fields.push({ name: 'Links', value: '[Email student](' + mail + ') · [Open in admin](' + csAdminLink_() + ')' });
   if (s.title) fields.unshift({ name: 'Session', value: String(s.title).slice(0, 200), inline: true });
-  csDiscord_('bookings', csWithPings_({ embeds: [{ title: label + ' · ' + csFmtWhen_(s.start), color: CS_DISCORD_COLORS[kind], fields: fields }] }, csMentions_(csTutorsOf_(s))));
+  csDiscord_('bookings', csWithPings_({ embeds: [{ title: label + ' · ' + csFmtWhen_(s.start), color: CS_DISCORD_COLORS[kind], fields: fields }] }, kind === 'booked' ? csMentions_(csTutorsOf_(s)) : []));
 }
 // Event colors for Discord embeds (same palette as the calendar).
 var CS_EVENT_HEX = { slate: 0x475569, red: 0xC2332B, orange: 0xC2410C, amber: 0xA16207, green: 0x15803D, teal: 0x0F766E, blue: 0x1D4ED8,
@@ -4464,7 +4464,7 @@ function csNotifySchedule_(verb, e, changed, actor) {
     fields: fields, footer: { text: (verb === 'removed' ? 'Removed' : verb === 'edited' ? 'Edited' : 'Added') + ' by ' + csNameOf_(actor || '') },
     timestamp: new Date().toISOString() };
   if (e.url) embed.url = String(e.url);
-  csDiscord_('schedule', csWithPings_({ embeds: [embed] }, csMentions_(null)));
+  csDiscord_('schedule', { embeds: [embed] });
 }
 // Tutoring slots added, edited or removed on the calendar. One message per save.
 function csNotifySlots_(lines, tutorEmail, actor) {
@@ -4472,9 +4472,8 @@ function csNotifySlots_(lines, tutorEmail, actor) {
   var who = tutorEmail;
   csPeople_().forEach(function (x) { if (normEmail_(x.email) === normEmail_(tutorEmail)) who = x.name || x.email; });
   var desc = lines.slice(0, 20).join('\n') + (lines.length > 20 ? '\n…and ' + (lines.length - 20) + ' more' : '');
-  // Session changes ping every owner and tutor with a Discord ID, like calendar changes.
-  csDiscord_('schedule', csWithPings_({ embeds: [{ title: 'Tutoring slots · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc,
-    footer: { text: 'Changed by ' + csNameOf_(actor || tutorEmail) + ' · ' + lines.length + ' change' + (lines.length === 1 ? '' : 's') }, timestamp: new Date().toISOString() }] }, csMentions_(null)));
+  csDiscord_('schedule', { embeds: [{ title: 'Tutoring slots · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc,
+    footer: { text: 'Changed by ' + csNameOf_(actor || tutorEmail) + ' · ' + lines.length + ' change' + (lines.length === 1 ? '' : 's') }, timestamp: new Date().toISOString() }] });
 }
 
 // ---------- weekend reminder (hourly trigger, acts at the reminder hour on Saturday and Sunday) ----------
@@ -4496,8 +4495,8 @@ function csWeekendReminder() {
     csTutorsOf_(s).forEach(function (t) { if (counts[t]) counts[t].n++; });
   });
   if (dow === 0 && total > 0) return 'already_filled';
-  var list = Object.keys(counts).map(function (k) { var c = counts[k]; return (c.discord ? '<@' + c.discord + '>' : c.name) + ': ' + c.n + ' slot' + (c.n === 1 ? '' : 's'); });
-  csDiscord_('reminders', { content: '@everyone Fill in your spots! Week of ' + win.from + '.', allowed_mentions: { parse: ['everyone', 'users'] },
+  var list = Object.keys(counts).map(function (k) { var c = counts[k]; return c.name + ': ' + c.n + ' slot' + (c.n === 1 ? '' : 's'); });
+  csDiscord_('reminders', { content: 'Fill in your spots! Week of ' + win.from + '.', allowed_mentions: { parse: [] },
     embeds: [{ title: 'Slots posted this week', color: CS_DISCORD_COLORS.reminder, description: list.join('\n') || 'No tutors yet.' }] });
   return 'sent';
 }
