@@ -33,6 +33,13 @@ ChemistryWorks lets teachers create and manage chemistry assessments, review stu
 - Install ChemistryWorks like an app and keep working offline; answers send when you're back online.
 - Answer new question types: ion formulas, atom and ion builder, average atomic mass, Bohr model, oxidation numbers, solubility rules, heating curves, gas laws and molecule builder.
 
+### Chem Scheduler (tutoring)
+
+- Students book peer-tutoring slots from the home screen, from **Book tutoring** on a failed result, or at the direct link `/ChemistryWorks/Scheduler/`.
+- Tutors and the owner manage slots, bookings, a shared calendar with events, class assignments, people and policies in admin → **Chem Scheduler** (`?admin=true&app=cs`; tutors who are not admins use `?view=csadmin`).
+- Discord posts for new, changed and cancelled bookings, weekend reminders, and a calendar feed for Google Calendar.
+- Setup: [DEPLOYMENT.md → Upgrading to v7](DEPLOYMENT.md#upgrading-to-v7-chem-scheduler). Design: [plan](docs/chem-scheduler-plan.md) and [design system](docs/chem-scheduler-design-system.md).
+
 The platform also supports light, dark, and system themes, plus an appearance panel for accent colour and text size. See the [teacher guide](docs/guide.md) for detailed instructions and the [architecture notes](docs/ARCHITECTURE.md) for the test schema and module contracts.
 
 ## Run locally
@@ -59,12 +66,24 @@ The application and unit tests use Node's built-in runner and do not require add
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for setup instructions for Google sign-in, Google Sheets, the Apps Script backend and GitHub Pages. Add the required project settings to `js/config.js` before deployment.
 
-For existing installations, consult the upgrade instructions in [DEPLOYMENT.md](DEPLOYMENT.md#upgrading-to-v6).
+For existing installations, consult the upgrade instructions in [DEPLOYMENT.md](DEPLOYMENT.md#upgrading-to-v7-chem-scheduler).
+
+## Releasing changes (PR and merge)
+
+1. Work on a branch, never on `main`.
+2. For user-facing changes, bump the version (see [CLAUDE.md](CLAUDE.md)): `js/version.js`, `package.json`, `changelog/<version>.md` and `changelog/index.json`, then run `npm run stamp:version` (stamps `index.html`, `Scheduler/index.html`, `sw.js` and `sw-list.js`).
+3. Run `npm test` and `npm run test:e2e`.
+4. Open a pull request into `main`. CI runs both test suites.
+5. Merge when CI is green. The **Deploy to GitHub Pages** workflow publishes `main` only after CI passes on it; if CI fails on `main`, nothing deploys and the site stays on the previous version.
+6. Within seconds of the deploy, every open copy of the site updates itself and reloads, in any browser, on any device, including browsers that last saw an old version. If `Code.gs` changed, redeploy the Apps Script too (DEPLOYMENT.md, step 5).
 
 ## Repository structure
 
 ```text
 index.html            Application shell
+Scheduler/index.html  Chem Scheduler direct link (generated; do not edit)
+sw.js, sw-list.js     Service worker: offline shell and automatic updates
+changelog/            Release notes shown in Settings → What's new
 js/                   JavaScript application modules
 css/                  Stylesheets
 data/tests/           Bundled test catalog and test data
