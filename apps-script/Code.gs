@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '7.6.1';
+var VERSION = '7.6.2';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -4486,18 +4486,30 @@ function csWeekendReminder() {
   if (dow !== 6 && dow !== 0) return 'weekday';
   var win = csWindow_();
   var counts = {};
-  csPeople_().forEach(function (x) { if (x.role !== 'viewer') counts[normEmail_(x.email)] = { name: x.name || x.email, discord: x.discord_user_id, n: 0 }; });
-  var total = 0;
+  csPeople_().forEach(function (x) { if (x.role !== 'viewer') counts[normEmail_(x.email)] = { name: x.name || x.email, n: 0, booked: 0 }; });
+  var booked = {};
+  csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) { if (b.status === 'booked') booked[b.slot_id] = true; });
+  var total = 0, totalBooked = 0;
   csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).forEach(function (s) {
     var d = csLocalDate_(s.start);
     if (s.status === 'cancelled' || d < win.from || d >= win.to) return;
     total++;
-    csTutorsOf_(s).forEach(function (t) { if (counts[t]) counts[t].n++; });
+    if (booked[s.id]) totalBooked++;
+    csTutorsOf_(s).forEach(function (t) { if (counts[t]) { counts[t].n++; if (booked[s.id]) counts[t].booked++; } });
   });
   if (dow === 0 && total > 0) return 'already_filled';
-  var list = Object.keys(counts).map(function (k) { var c = counts[k]; return c.name + ': ' + c.n + ' slot' + (c.n === 1 ? '' : 's'); });
-  csDiscord_('reminders', { content: 'Fill in your spots! Week of ' + win.from + '.', allowed_mentions: { parse: [] },
-    embeds: [{ title: 'Slots posted this week', color: CS_DISCORD_COLORS.reminder, description: list.join('\n') || 'No tutors yet.' }] });
+  var keys = Object.keys(counts);
+  var list = keys.map(function (k) { var c = counts[k];
+    return '**' + c.name + '**: ' + c.n + ' session' + (c.n === 1 ? '' : 's') + (c.n ? ' (' + c.booked + ' booked)' : ' (please add one if you can)'); });
+  var zero = keys.filter(function (k) { return counts[k].n === 0; });
+  var embeds = [{ title: 'Sessions for the week of ' + win.from, color: CS_DISCORD_COLORS.reminder,
+    description: (list.join('\n') || 'No tutors yet.') + '\n\nTotal: ' + total + ' session' + (total === 1 ? '' : 's') + ', ' + totalBooked + ' booked.' }];
+  var payload = csWithPings_({ embeds: embeds }, csMentions_(null));
+  var zeroIds = csMentions_(zero);
+  payload.content = (payload.content ? payload.content + '\n' : '') + 'Weekly tutoring summary for the week of ' + win.from + '.'
+    + (zero.length ? '\n' + (zeroIds.length ? zeroIds.map(function (id) { return '<@' + id + '>'; }).join(' ') + ' ' : '')
+      + 'You have no sessions yet this week: please add one if possible.' : '');
+  csDiscord_('reminders', payload);
   return 'sent';
 }
 

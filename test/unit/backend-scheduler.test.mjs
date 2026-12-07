@@ -170,9 +170,11 @@ test('weekend reminder: Saturday always, Sunday only when nothing is posted', ()
   S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '123456789' } });
   g.setClock(Date.UTC(2026, 10, 21, 12, 5)); // Sat noon UTC
   assert.equal(g.ctx.csWeekendReminder(), 'sent');
-  assert.match(g.discord.at(-1).body.content, /^Fill in your spots!/);
-  assert.deepEqual(g.discord.at(-1).body.allowed_mentions, { parse: [] });
-  assert.match(g.discord.at(-1).body.embeds[0].description, /Ana: 0 slots/);
+  const r = g.discord.at(-1).body;
+  assert.match(r.content, /<@123456789>/);
+  assert.match(r.content, /please add one if possible/);
+  assert.deepEqual(r.allowed_mentions.users, ['123456789']);
+  assert.match(r.embeds[0].description, /\*\*Ana\*\*: 0 sessions \(please add one if you can\)/);
   g.setClock(Date.UTC(2026, 10, 22, 12, 5)); // Sun noon
   tutorA = g.login('ta@x.org'); // tokens expire with the moved clock
   addSlot(tutorA, 24, 16);
@@ -316,7 +318,7 @@ test('session customization: preset or hex color, name, max students; time off t
   assert.equal(ev.color, '#ff0080');
 });
 
-test('Discord pings: bookings ping the session\'s tutors; nothing else pings', () => {
+test('Discord pings: bookings ping the session\'s tutors; other changes do not ping', () => {
   hooks();
   S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '111111' } });
   S(owner, { action: 'csSavePerson', person: { email: 'tb@x.org', name: 'Ben', role: 'tutor', discord_user_id: '222222' } });
