@@ -62,7 +62,7 @@ test('offline: landing and an opened test load, an answer saves, the submission 
   }
 });
 
-test('a new version shows the update toast and reloads only when the student presses Reload', { timeout: 60000 }, async () => {
+async function updateServer() {
   // A wrapper server that can report a newer SITE_VERSION in sw-list.js, as a deploy would.
   const base = createServer();
   const state = { newer: false };
@@ -76,16 +76,37 @@ test('a new version shows the update toast and reloads only when the student pre
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const s = await newSession({ browser: env.browser, url: `http://127.0.0.1:${server.address().port}` }, { serviceWorkers: 'allow' });
+  const close = async () => { await s.close(); await new Promise((r) => server.close(r)); server.closeAllConnections?.(); };
+  return { s, state, close };
+}
+
+test('a new version applies by itself (reload) when no test is open', { timeout: 60000 }, async () => {
+  const { s, state, close } = await updateServer();
   const { page } = s;
   try {
     await page.goto(`${s.url}/`);
     await controlled(page);
-    assert.equal(await page.locator(tid('toast')).filter({ hasText: 'Update available' }).count(), 0, 'no toast on first install');
     await page.evaluate(() => { window.__stillHere = true; });
+    state.newer = true;
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
+    assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is in use');
+    await page.locator(tid('demo-signin')).waitFor();
+  } finally { await close(); }
+});
+
+test('during a test, a new version shows a Reload toast and reloads only when the student presses Reload', { timeout: 60000 }, async () => {
+  const { s, state, close } = await updateServer();
+  const { page } = s;
+  try {
+    await page.goto(`${s.url}/`);
+    await controlled(page);
+    const toast = page.locator(tid('toast')).filter({ hasText: 'A new version is ready' });
+    assert.equal(await toast.count(), 0, 'no toast on first install');
+    await page.evaluate(() => { window.__stillHere = true; document.body.dataset.view = 'runner'; });
 
     state.newer = true;
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
-    const toast = page.locator(tid('toast')).filter({ hasText: 'Update available' });
     await toast.waitFor({ timeout: 15000 });
     await new Promise((r) => setTimeout(r, 500));
     assert.equal(await page.evaluate(() => window.__stillHere), true, 'page was not reloaded by itself');
@@ -94,9 +115,5 @@ test('a new version shows the update toast and reloads only when the student pre
     await toast.locator(tid('toast-action')).click();
     await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
     await page.locator(tid('demo-signin')).waitFor();
-  } finally {
-    await s.close();
-    await new Promise((r) => server.close(r));
-    server.closeAllConnections?.();
-  }
+  } finally { await close(); }
 });
