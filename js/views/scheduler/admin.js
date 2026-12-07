@@ -936,7 +936,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('dt', {}, 'Tutor'), h('dd', {}, 'Adds and edits their own slots and days off, moves and cancels bookings, sees student names and topics.'),
         h('dt', {}, 'Viewer'), h('dd', {}, 'Sees the calendar and bookings. Cannot change anything.')),
       h('details', { class: 'csa-details' }, h('summary', {}, 'Notifications (Discord, optional)'),
-        field('Discord user ID', discord, 'Lets reminders @mention this person. In Discord: Settings, Advanced, Developer Mode, then right-click the name and Copy User ID.')),
+        field('Discord user ID', discord, 'Lets new-booking alerts @mention this person. In Discord: Settings, Advanced, Developer Mode, then right-click the name and Copy User ID.')),
       h('div', {}, add)),
       people().length ? h('div', { class: 'cs-panel csa-tablewrap' }, h('table', { class: 'cs-table', dataset: { testid: 'csa-people' } },
         h('thead', {}, h('tr', {}, ...['Name', 'Email', 'Role', 'This week', 'Discord', ''].map((x) => h('th', { scope: 'col' }, x || h('span', { class: 'sr-only' }, 'Actions'))))),
