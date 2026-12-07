@@ -32,3 +32,10 @@ export function placement(item, firstHour) {
 }
 /** Is a local date inside a holiday / day off? Returns the event or null. */
 export const offOn = (ymd, events) => events.find((e) => e.type !== 'event' && ymd >= e.start_date && ymd <= (e.end_date || e.start_date)) || null;
+
+/** Text color for a custom #rrggbb fill: dark on light colors, white on dark ones (WCAG relative luminance). */
+export function inkFor(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#111827' : '#ffffff';
+}

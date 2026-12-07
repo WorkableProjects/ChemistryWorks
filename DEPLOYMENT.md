@@ -188,7 +188,7 @@ The 7.6 site needs Code.gs **7.6.0**: sessions take any number of students and u
 2. **Deploy > Manage deployments > Edit > Version: New version > Deploy** (same deployment, same URL).
 3. Check `YOUR_EXEC_URL?action=ping` reports `7.6.0`.
 
-No setup run is needed. The **Slots** tab gets a `co_tutors` column by itself the first time it's used. Old slots marked `booked` are treated as open sessions, so more students can join them.
+No setup run is needed. The **Slots** tab gets `co_tutors`, `color`, `title` and `capacity` columns by itself the first time it's used. For Discord @mentions, give each owner and tutor their **Discord user ID** under **People** (viewers are never pinged). Old slots marked `booked` are treated as open sessions, so more students can join them.
 
 **Rollback:** redeploy the previous Code.gs and revert the site commit. Sessions with more than one student keep all their bookings, but older code shows the slot as open.
 

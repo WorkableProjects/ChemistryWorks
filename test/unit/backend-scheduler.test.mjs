@@ -278,3 +278,58 @@ test('one session: up to 10 tutors and any number of students', () => {
   const ics = g.ctx.doGet({ parameter: { action: 'ical', k: S(owner, { action: 'csFeed' }).token } }).getContent();
   assert.match(ics, /SUMMARY:Tutoring: 26 students with Ana\\, Ben/);
 });
+
+test('"me too": a tutor joins another tutor\'s session; students see "Ana and Ben"; leave works; lead cannot leave', () => {
+  const slot = addSlot(tutorA, 20, 16).slots[0];
+  assert.equal(S(viewer, { action: 'csJoinSlot', id: slot.id }).error, 'forbidden');
+  const j = S(tutorB, { action: 'csJoinSlot', id: slot.id });
+  assert.deepEqual(j.slot.tutors, ['ta@x.org', 'tb@x.org']);
+  assert.deepEqual(S(tutorB, { action: 'csJoinSlot', id: slot.id }).slot.tutors, ['ta@x.org', 'tb@x.org'], 'joining twice is a no-op');
+  S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) });
+  S(owner, { action: 'csSavePolicies', policies: { revealHours: 336 } });
+  assert.equal(S(stu, { action: 'csMySessions' }).sessions[0].tutor, 'Ana and Ben');
+  assert.equal(S(tutorA, { action: 'csJoinSlot', id: slot.id, leave: true }).error, 'lead_cannot_leave');
+  assert.deepEqual(S(tutorB, { action: 'csJoinSlot', id: slot.id, leave: true }).slot.tutors, ['ta@x.org']);
+});
+
+test('session customization: preset or hex color, name, max students; time off takes hex colors', () => {
+  assert.equal(addSlot(tutorA, 20, 16, { color: '#12AB9f', title: 'Unit 3 review', capacity: 2 }).slots[0].color, '#12ab9f');
+  assert.equal(addSlot(tutorA, 20, 18, { color: 'url(x)' }).slots[0].color, '');
+  assert.equal(addSlot(tutorA, 21, 16, { color: 'teal' }).slots[0].color, 'teal');
+  assert.equal(addSlot(tutorA, 21, 18, { capacity: 0 }).error, 'invalid_capacity');
+  const w = S(stu, { action: 'csGetWeek' });
+  assert.deepEqual(w.times.find((t) => t.start === iso(20, 16)).titles, ['Unit 3 review']);
+  // the cap fills, then the time disappears for others and booking it fails
+  assert.equal(S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
+  assert.equal(S(stu, { action: 'csMySessions' }).sessions[0].title, 'Unit 3 review');
+  assert.equal(S(stu2, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
+  const s3 = g.login('s3@x.org');
+  assert.equal(S(s3, { action: 'csGetWeek' }).times.some((t) => t.start === iso(20, 16)), false);
+  assert.equal(S(s3, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).error, 'slot_taken');
+  // the cap can't go below who is already booked; a save that leaves the fields out keeps them
+  const id = S(owner, { action: 'csListAll' }).slots.find((x) => x.start === iso(20, 16)).id;
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ id, start: iso(20, 16), end: iso(20, 17), capacity: 1 }] }).error, 'capacity_below_booked');
+  const kept = S(tutorA, { action: 'csSaveSlots', slots: [{ id, start: iso(20, 16), end: iso(20, 17), location: 'Rm 9' }] }).slots[0];
+  assert.deepEqual([kept.color, kept.title, String(kept.capacity)], ['#12ab9f', 'Unit 3 review', '2']);
+  const ev = S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-12-21', color: '#FF0080' } }).event;
+  assert.equal(ev.color, '#ff0080');
+});
+
+test('Discord pings: bookings ping the session\'s tutors; session and calendar changes ping every owner and tutor with an ID', () => {
+  hooks();
+  S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '111111' } });
+  S(owner, { action: 'csSavePerson', person: { email: 'tb@x.org', name: 'Ben', role: 'tutor', discord_user_id: '222222' } });
+  S(owner, { action: 'csSavePerson', person: { email: 'own@x.org', name: 'Olive', role: 'owner', discord_user_id: '333333' } });
+  S(owner, { action: 'csSavePerson', person: { email: 'teach@x.org', name: 'Teach', role: 'viewer', discord_user_id: '444444' } });
+  addSlot(tutorA, 20, 16);
+  let post = g.discord.at(-1).body;
+  assert.equal(post.content, '<@333333> <@111111> <@222222>'); // People-list order
+  assert.deepEqual(post.allowed_mentions, { parse: [], users: ['333333', '111111', '222222'] });
+  S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) });
+  post = g.discord.at(-1).body;
+  assert.equal(g.discord.at(-1).url, 'https://discord.test/b');
+  assert.equal(post.content, '<@111111>');
+  S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25' } });
+  assert.equal(g.discord.at(-1).body.content, '<@333333> <@111111> <@222222>');
+  assert.doesNotMatch(g.discord.at(-1).body.content, /444444/);
+});

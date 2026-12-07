@@ -3712,7 +3712,8 @@ var CS_EVENTS_SHEET = 'CalendarEvents';
 var CS_SCHEDULER_HEADERS = ['email', 'name', 'role', 'discord_user_id', 'added_by', 'added_at', 'picture'];
 var CS_ASSIGN_HEADERS = ['class_id', 'tutor_email'];
 // A slot is one tutoring session: tutor_email leads it, co_tutors (comma-separated) join it, any number of students can book it.
-var CS_SLOT_HEADERS = ['id', 'tutor_email', 'start', 'end', 'location', 'status', 'created_by', 'updated_at', 'co_tutors'];
+// color: a preset name or #rrggbb. title: optional session name students see. capacity: max students (blank = unlimited).
+var CS_SLOT_HEADERS = ['id', 'tutor_email', 'start', 'end', 'location', 'status', 'created_by', 'updated_at', 'co_tutors', 'color', 'title', 'capacity'];
 var CS_BOOKING_HEADERS = ['id', 'slot_id', 'student_email', 'student_name', 'class_id', 'test_id', 'note', 'status', 'created_at', 'cancelled_by', 'cancel_reason'];
 var CS_EVENT_HEADERS = ['id', 'title', 'type', 'start_date', 'end_date', 'tutor_email', 'note', 'color', 'location', 'url', 'start_time', 'end_time', 'students', 'created_by', 'updated_at'];
 var TIME_RE_ = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -3724,6 +3725,33 @@ var CS_POLICY_DEFAULTS = { studentCancel: true, cancelCutoffHours: 12, revealHou
 var CS_MAX_SLOT_MS = 4 * 3600000;
 var CS_MAX_BULK = 60;
 var CS_MAX_TUTORS = 10; // lead + up to 9 co-tutors per session
+var CS_MAX_CAPACITY = 500;
+// A preset color name or a #rrggbb hex; anything else is ''.
+function csColor_(v) {
+  v = String(v == null ? '' : v).trim();
+  if (CS_EVENT_COLORS.indexOf(v) >= 0) return v;
+  return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '';
+}
+// 'A', 'A and B', 'A, B and C'.
+function csJoinNames_(list) {
+  return list.length < 3 ? list.join(' and ') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+}
+// Discord pings for tutors (owner or tutor role) with a Discord ID: those on `emails`, or all of them when emails is null.
+function csMentions_(emails) {
+  var want = emails ? emails.map(normEmail_) : null;
+  var ids = [];
+  csPeople_().forEach(function (p) {
+    var role = String(p.role).toLowerCase(), id = String(p.discord_user_id || '').trim();
+    if (!id || (role !== 'owner' && role !== 'tutor')) return;
+    if (want && want.indexOf(normEmail_(p.email)) < 0) return;
+    if (ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids.slice(0, 100);
+}
+function csWithPings_(payload, ids) {
+  if (ids.length) { payload.content = ids.map(function (id) { return '<@' + id + '>'; }).join(' '); payload.allowed_mentions = { parse: [], users: ids }; }
+  return payload;
+}
 var DATE_RE_ = /^\d{4}-\d{2}-\d{2}$/;
 
 var CS_STUDENT_ACTIONS_ = { csGetWeek: 1, csBook: 1, csCancel: 1, csMySessions: 1, csMyAtRisk: 1 };
@@ -3750,6 +3778,7 @@ function csHandle_(body) {
     case 'csListAll': return csListAll_(auth);
     case 'csSaveSlots': return write ? csSaveSlots_(body, auth) : csDenied_();
     case 'csDeleteSlot': return write ? csDeleteSlot_(body, auth) : csDenied_();
+    case 'csJoinSlot': return write ? csJoinSlot_(body, auth) : csDenied_();
     case 'csCancelBooking': return write ? csCancelBooking_(body, auth.email) : csDenied_();
     case 'csMoveBooking': return write ? csMoveBooking_(body, auth) : csDenied_();
     case 'csSaveEvent': return write ? csSaveEvent_(body, auth) : csDenied_();
@@ -3915,10 +3944,12 @@ function csTutorFor_(classId) {
   return '';
 }
 // Open, bookable slots in the current window: future, not blocked.
-function csBookable_(slots, events, win) {
+function csBookable_(slots, events, win, counts) {
   var now = new Date().getTime();
   return slots.filter(function (s) {
     if (!csLive_(s)) return false;
+    var cap = Number(s.capacity) || 0;
+    if (cap > 0 && counts && (counts[s.id] || 0) >= cap) return false;
     if (new Date(s.start).getTime() <= now) return false;
     var d = csLocalDate_(s.start);
     if (d < win.from || d >= win.to) return false;
@@ -3932,16 +3963,18 @@ function csGetWeek_(who) {
   var byId = {};
   slots.forEach(function (s) { byId[s.id] = s; });
   var mineAt = {};
-  csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) {
+  var bookings = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+  bookings.forEach(function (b) {
     var s = byId[b.slot_id];
     if (s && b.status === 'booked' && normEmail_(b.student_email) === who.email) mineAt[s.start + '|' + s.end] = 1;
   });
   var merged = {};
-  csBookable_(slots, events, win).forEach(function (s) {
+  csBookable_(slots, events, win, csCounts_(bookings)).forEach(function (s) {
     var k = s.start + '|' + s.end;
     if (mineAt[k]) return;
-    if (!merged[k]) merged[k] = { start: s.start, end: s.end, locations: [] };
+    if (!merged[k]) merged[k] = { start: s.start, end: s.end, locations: [], titles: [] };
     if (merged[k].locations.indexOf(s.location) < 0) merged[k].locations.push(s.location);
+    if (s.title && merged[k].titles.indexOf(String(s.title)) < 0) merged[k].titles.push(String(s.title));
   });
   var times = Object.keys(merged).map(function (k) { return merged[k]; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
   var offs = events.filter(function (e) { return e.end_date >= win.from && e.start_date < win.to && (e.type === 'event' ? String(e.students) === 'true' : (!e.tutor_email || e.type === 'holiday')); })
@@ -3971,7 +4004,8 @@ function csSessionsFor_(email) {
     var start = new Date(s.start).getTime();
     var reveal = soleTutor || now >= start - p.revealHours * 3600000;
     return { id: b.id, status: b.status, start: s.start || '', end: s.end || '', location: s.location || '', note: b.note, test_id: b.test_id,
-      tutor: reveal && b.status === 'booked' ? csTutorsOf_(s).map(function (t) { return people[t] || t.split('@')[0]; }).join(', ') : '',
+      title: String(s.title || ''),
+      tutor: reveal && b.status === 'booked' ? csJoinNames_(csTutorsOf_(s).map(function (t) { return people[t] || t.split('@')[0]; })) : '',
       canCancel: b.status === 'booked' && p.studentCancel && now <= start - p.cancelCutoffHours * 3600000 };
   }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
 }
@@ -3984,12 +4018,13 @@ function csBook_(body, who) {
     var win = csWindow_();
     var events = csEvents_();
     var slots = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
-    var candidates = csBookable_(slots, events, win).filter(function (s) { return s.start === start && s.end === end; });
+    var all = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+    var counts = csCounts_(all);
+    var candidates = csBookable_(slots, events, win, counts).filter(function (s) { return s.start === start && s.end === end; });
     if (!candidates.length) return { result: 'error', error: 'slot_taken' };
     var p = csPolicies_();
     var byId = {};
     slots.forEach(function (s) { byId[s.id] = s; });
-    var all = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
     var mine = all.filter(function (b) {
       if (normEmail_(b.student_email) !== who.email || b.status !== 'booked' || !byId[b.slot_id]) return false;
       var d = csLocalDate_(byId[b.slot_id].start);
@@ -4000,7 +4035,6 @@ function csBook_(body, who) {
     var cls = csClassOf_(who.email);
     var own = csTutorFor_(cls ? cls.id : '');
     // Same time from several sessions: the one with the student's own tutor, else the one with the fewest students.
-    var counts = csCounts_(all);
     var pick = candidates.filter(function (s) { return own && csTutorsOf_(s).indexOf(own) >= 0; })[0]
       || candidates.slice().sort(function (x, y) { return (counts[x.id] || 0) - (counts[y.id] || 0); })[0];
     var b = { id: newId_('bk'), slot_id: pick.id, student_email: who.email, student_name: text_(who.name || ''), class_id: cls ? cls.id : '',
@@ -4059,8 +4093,12 @@ function csSaveSlots_(body, auth) {
     if (co.length > CS_MAX_TUTORS - 1) return { result: 'error', error: 'too_many_tutors', index: i, max: CS_MAX_TUTORS };
     for (var k = 0; k < co.length; k++) if (!people[co[k]] || people[co[k]] === 'viewer') return { result: 'error', error: 'invalid_tutor', index: i };
     // co_tutors left out (e.g. dragging a slot) keeps the session's current co-tutors.
+    // color / title / capacity left out likewise keep their current values.
+    var cap = s.capacity === undefined ? null : (s.capacity === '' || s.capacity === null ? '' : Math.floor(num_(s.capacity, 0)));
+    if (cap !== null && cap !== '' && (cap < 1 || cap > CS_MAX_CAPACITY)) return { result: 'error', error: 'invalid_capacity', index: i };
     clean.push({ id: s.id ? String(s.id) : '', tutor_email: tutor, co_tutors: s.co_tutors === undefined ? null : co.join(','), start: st.toISOString(), end: en.toISOString(),
-      location: text_(String(s.location || '').trim().slice(0, 120)) });
+      location: text_(String(s.location || '').trim().slice(0, 120)), color: s.color === undefined ? null : csColor_(s.color),
+      title: s.title === undefined ? null : text_(String(s.title || '').trim().slice(0, 80)), capacity: cap });
   }
   return withLock_(function () {
     var rows = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
@@ -4076,16 +4114,23 @@ function csSaveSlots_(body, auth) {
       var o = cur || { id: newId_('sl'), status: 'open', created_by: auth.email };
       if (o.status === 'booked') o.status = 'open';
       if (c.co_tutors === null) c.co_tutors = cur ? csTutorsOf_(cur).slice(1).filter(function (t) { return t !== c.tutor_email; }).join(',') : '';
+      ['color', 'title', 'capacity'].forEach(function (k) { if (c[k] === null) c[k] = cur ? String(cur[k] == null ? '' : cur[k]) : ''; });
+      if (c.capacity !== '' && counts[o.id] && Number(c.capacity) < counts[o.id]) return { result: 'error', error: 'capacity_below_booked', index: j, booked: counts[o.id] };
+      var prevExtra = cur ? { title: String(cur.title || ''), capacity: String(cur.capacity == null ? '' : cur.capacity), color: String(cur.color || '') } : null;
       o.tutor_email = c.tutor_email; o.co_tutors = c.co_tutors; o.start = c.start; o.end = c.end; o.location = c.location; o.updated_at = new Date().toISOString();
+      o.color = c.color; o.title = c.title; o.capacity = c.capacity;
       csWrite_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, o);
       saved.push(csSlotOut_(o));
       var withWho = o.co_tutors ? ' · with ' + csTutorsOf_(o).slice(1).map(csNameOf_).join(', ') : '';
-      if (!cur) changes.push('**Added** ' + csFmtWhen_(o.start) + (o.location ? ' · ' + o.location : '') + withWho);
+      if (!cur) changes.push('**Added** ' + csFmtWhen_(o.start) + (o.title ? ' · ' + o.title : '') + (o.location ? ' · ' + o.location : '') + withWho);
       else {
         var d = [];
         if (cur.start !== o.start || cur.end !== o.end) d.push('time ~~' + csFmtWhen_(cur.start) + '~~ → ' + csFmtWhen_(o.start));
         if (String(cur.location || '') !== o.location) d.push('room ~~' + (cur.location || '—') + '~~ → ' + (o.location || '—'));
         if (normEmail_(cur.tutor_email) !== o.tutor_email) d.push('tutor ' + csNameOf_(cur.tutor_email) + ' → ' + csNameOf_(o.tutor_email));
+        if (prevExtra.title !== String(o.title)) d.push('name ~~' + (prevExtra.title || '—') + '~~ → ' + (o.title || '—'));
+        if (prevExtra.capacity !== String(o.capacity)) d.push('max students ' + (prevExtra.capacity || 'any') + ' → ' + (o.capacity === '' ? 'any' : o.capacity));
+        if (prevExtra.color !== String(o.color)) d.push('color ' + (prevExtra.color || 'default') + ' → ' + (o.color || 'default'));
         if (prevCo !== o.co_tutors) d.push('co-tutors ' + (prevCo ? prevCo.split(',').map(csNameOf_).join(', ') : 'none') + ' → ' + (o.co_tutors ? o.co_tutors.split(',').map(csNameOf_).join(', ') : 'none'));
         if (d.length) changes.push('**Edited** ' + csFmtWhen_(o.start) + ': ' + d.join(', '));
       }
@@ -4103,6 +4148,32 @@ function csDeleteSlot_(body, auth) {
     csDelete_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, s._row);
     csNotifySlots_(['**Removed** ' + csFmtWhen_(s.start) + (s.location ? ' · ' + s.location : '')], s.tutor_email, auth.email);
     return { result: 'success' };
+  });
+}
+
+// "Me too": a tutor adds themselves to someone else's session as a co-tutor (leave: true takes them off again).
+function csJoinSlot_(body, auth) {
+  return withLock_(function () {
+    var s = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).filter(function (r) { return r.id === String(body.id || ''); })[0];
+    if (!s || !csLive_(s)) return { result: 'error', error: 'not_found' };
+    var list = csTutorsOf_(s);
+    var leave = body.leave === true;
+    if (leave) {
+      if (list[0] === auth.email) return { result: 'error', error: 'lead_cannot_leave' };
+      if (list.indexOf(auth.email) < 0) return { result: 'success', slot: csSlotOut_(s) };
+      list = list.filter(function (t) { return t !== auth.email; });
+    } else {
+      if (new Date(s.end).getTime() <= new Date().getTime()) return { result: 'error', error: 'slot_past' };
+      if (list.indexOf(auth.email) >= 0) return { result: 'success', slot: csSlotOut_(s) };
+      if (list.length >= CS_MAX_TUTORS) return { result: 'error', error: 'too_many_tutors', max: CS_MAX_TUTORS };
+      list.push(auth.email);
+    }
+    s.co_tutors = list.slice(1).join(','); s.updated_at = new Date().toISOString();
+    if (s.status === 'booked') s.status = 'open';
+    csWrite_(CS_SLOTS_SHEET, CS_SLOT_HEADERS, s);
+    csNotifySlots_(['**' + csNameOf_(auth.email) + (leave ? '** left ' : '** joined (me too) ') + csFmtWhen_(s.start) + (s.location ? ' · ' + s.location : '')
+      + ' · now ' + csJoinNames_(list.map(csNameOf_))], s.tutor_email, auth.email);
+    return { result: 'success', slot: csSlotOut_(s) };
   });
 }
 
@@ -4156,7 +4227,7 @@ function csSaveEvent_(body, auth) {
     var prev = cur ? csPublic_(cur) : null;
     var o = cur || { id: newId_('ev'), created_by: auth.email };
     o.title = title; o.type = type; o.start_date = sd; o.end_date = ed; o.tutor_email = tutor; o.note = text_(String(e.note || '').slice(0, 300));
-    o.color = CS_EVENT_COLORS.indexOf(String(e.color || '')) >= 0 ? String(e.color || '') : '';
+    o.color = csColor_(e.color);
     o.location = text_(String(e.location || '').trim().slice(0, 120));
     var url = String(e.url || '').trim();
     o.url = /^https:\/\/[^\s"'<>]{1,500}$/i.test(url) ? url : '';
@@ -4327,7 +4398,7 @@ function csNotifyBooking_(kind, b, s, extra) {
   var fields = [
     { name: 'Student', value: String(b.student_name || b.student_email), inline: true },
     { name: 'Class', value: cls.name ? cls.name + (cls.period ? ' (P' + cls.period + ')' : '') : '—', inline: true },
-    { name: csTutorsOf_(s).length > 1 ? 'Tutors' : 'Tutor', value: csTutorsOf_(s).map(function (t) { return names[t] || t; }).join(', '), inline: true },
+    { name: csTutorsOf_(s).length > 1 ? 'Tutors' : 'Tutor', value: csJoinNames_(csTutorsOf_(s).map(function (t) { return names[t] || t; })), inline: true },
     { name: 'Length', value: Math.round((new Date(s.end) - new Date(s.start)) / 60000) + ' min', inline: true },
     { name: 'Where', value: String(s.location || '—'), inline: true }
   ];
@@ -4337,7 +4408,8 @@ function csNotifyBooking_(kind, b, s, extra) {
   if (extra) fields.push({ name: 'Was', value: extra });
   var mail = 'mailto:' + encodeURIComponent(b.student_email) + '?subject=' + encodeURIComponent('Chem Scheduler: tutoring on ' + csFmtWhen_(s.start));
   fields.push({ name: 'Links', value: '[Email student](' + mail + ') · [Open in admin](' + csAdminLink_() + ')' });
-  csDiscord_('bookings', { embeds: [{ title: label + ' · ' + csFmtWhen_(s.start), color: CS_DISCORD_COLORS[kind], fields: fields }] });
+  if (s.title) fields.unshift({ name: 'Session', value: String(s.title).slice(0, 200), inline: true });
+  csDiscord_('bookings', csWithPings_({ embeds: [{ title: label + ' · ' + csFmtWhen_(s.start), color: CS_DISCORD_COLORS[kind], fields: fields }] }, csMentions_(csTutorsOf_(s))));
 }
 // Event colors for Discord embeds (same palette as the calendar).
 var CS_EVENT_HEX = { slate: 0x475569, red: 0xC2332B, orange: 0xC2410C, amber: 0xA16207, green: 0x15803D, teal: 0x0F766E, blue: 0x1D4ED8,
@@ -4392,7 +4464,7 @@ function csNotifySchedule_(verb, e, changed, actor) {
     fields: fields, footer: { text: (verb === 'removed' ? 'Removed' : verb === 'edited' ? 'Edited' : 'Added') + ' by ' + csNameOf_(actor || '') },
     timestamp: new Date().toISOString() };
   if (e.url) embed.url = String(e.url);
-  csDiscord_('schedule', { embeds: [embed] });
+  csDiscord_('schedule', csWithPings_({ embeds: [embed] }, csMentions_(null)));
 }
 // Tutoring slots added, edited or removed on the calendar. One message per save.
 function csNotifySlots_(lines, tutorEmail, actor) {
@@ -4400,8 +4472,9 @@ function csNotifySlots_(lines, tutorEmail, actor) {
   var who = tutorEmail;
   csPeople_().forEach(function (x) { if (normEmail_(x.email) === normEmail_(tutorEmail)) who = x.name || x.email; });
   var desc = lines.slice(0, 20).join('\n') + (lines.length > 20 ? '\n…and ' + (lines.length - 20) + ' more' : '');
-  csDiscord_('schedule', { embeds: [{ title: 'Tutoring slots · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc,
-    footer: { text: 'Changed by ' + csNameOf_(actor || tutorEmail) + ' · ' + lines.length + ' change' + (lines.length === 1 ? '' : 's') }, timestamp: new Date().toISOString() }] });
+  // Session changes ping every owner and tutor with a Discord ID, like calendar changes.
+  csDiscord_('schedule', csWithPings_({ embeds: [{ title: 'Tutoring slots · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc,
+    footer: { text: 'Changed by ' + csNameOf_(actor || tutorEmail) + ' · ' + lines.length + ' change' + (lines.length === 1 ? '' : 's') }, timestamp: new Date().toISOString() }] }, csMentions_(null)));
 }
 
 // ---------- weekend reminder (hourly trigger, acts at the reminder hour on Saturday and Sunday) ----------

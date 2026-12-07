@@ -234,7 +234,7 @@ test('one session with several tutors and students: card lists everyone; the for
     const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
     if (!(await s.page.locator(tid(`csa-day-${ymd(tomorrow)}`)).count())) await s.page.locator(tid('csa-next')).click();
     const cell = s.page.locator(tid(`csa-day-${ymd(tomorrow)}`));
-    await cell.getByRole('button', { name: /Booked: 2 students.*Ana, Ben/ }).click();
+    await cell.getByRole('button', { name: /Booked: 2 students.*Ana and Ben/ }).click();
     const pop = s.page.locator(tid('csa-pop'));
     await pop.waitFor();
     assert.equal(await pop.locator(tid('csa-student')).count(), 2);
@@ -254,6 +254,56 @@ test('one session with several tutors and students: card lists everyone; the for
     const save = st.calls.filter((c) => c.action === 'csSaveSlots').at(-1);
     assert.equal(save.slots[0].id, 'sl1');
     assert.deepEqual(save.slots[0].co_tutors.sort(), ['ben@x.org', 'cy@x.org']);
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});
+
+test('"Me too" on another tutor\'s session; new slot with a name, max students and a custom hex color; time off with a hex color', async () => {
+  const s = await newSession(env, { viewport: { width: 1280, height: 900 } });
+  try {
+    const st = mock(s, 'owner');
+    const base = s.onGas;
+    s.onGas = (b) => {
+      const r = base(b);
+      if (b.action === 'csListAll') r.slots = r.slots.map((x) => (x.id === 'sl2' ? { ...x, color: '#ff00aa', title: 'Unit 3 review', capacity: 4 } : x));
+      return r;
+    };
+    await openApp(s);
+    await s.page.keyboard.press('a'); // schedule view lists every session
+    const item = s.page.locator(tid('csa-agenda')).getByRole('button', { name: /Unit 3 review/ });
+    await item.click();
+    const pop = s.page.locator(tid('csa-pop'));
+    await pop.waitFor();
+    assert.match(await pop.textContent(), /Unit 3 review.*Up to 4 students/s);
+    assert.match(await pop.locator('.csa-sw').getAttribute('style'), /--c: #ff00aa/);
+    await pop.locator(tid('csa-metoo')).click();
+    await s.page.waitForFunction(() => document.querySelector('.cs-toast'));
+    assert.deepEqual(st.calls.filter((c) => c.action === 'csJoinSlot').map((c) => [c.id, c.leave]), [['sl2', undefined]]);
+
+    await s.page.locator(tid('csa-create')).click();
+    const dlg = s.page.locator(tid('csa-create-dialog'));
+    const form = dlg.locator(tid('csa-slot-form'));
+    await form.locator('input[type="date"]').first().fill('2030-01-07');
+    await form.locator('input[type="date"]').first().dispatchEvent('change');
+    await form.locator(tid('csa-slot-title')).fill('Lab practical prep');
+    await form.locator(tid('csa-slot-cap')).fill('12');
+    await form.locator(tid('csa-color-hex')).fill('#12ab9f');
+    assert.equal(await form.locator(tid('csa-color-custom')).inputValue(), '#12ab9f');
+    await dlg.getByRole('button', { name: 'Add slot' }).click();
+    await s.page.waitForFunction(() => document.querySelectorAll('.cs-toast').length > 1);
+    const save = st.calls.filter((c) => c.action === 'csSaveSlots').at(-1).slots[0];
+    assert.deepEqual([save.title, save.capacity, save.color], ['Lab practical prep', 12, '#12ab9f']);
+
+    await s.page.locator(tid('csa-create')).click();
+    await dlg.locator(tid('csa-create-off')).click();
+    const ev = dlg.locator(tid('csa-event-form'));
+    await ev.getByLabel('Name').fill('Science fair');
+    await ev.getByRole('radio', { name: 'Teal' }).click();
+    await ev.locator(tid('csa-color-hex')).fill('7e22ce');
+    assert.equal(await ev.getByRole('radio', { name: 'Teal' }).getAttribute('aria-checked'), 'false');
+    await dlg.getByRole('button', { name: 'Add to calendar' }).click();
+    await s.page.waitForFunction(() => document.querySelectorAll('.cs-toast').length > 2);
+    assert.equal(st.calls.filter((c) => c.action === 'csSaveEvent').at(-1).event.color, '#7e22ce');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });
