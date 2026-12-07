@@ -66,10 +66,13 @@ test('the Pages workflow publishes the worker, its list, the manifest and every 
   for (const f of await precacheFiles()) assert.ok(cp.includes(f.split('/')[0]), `${f} is published by pages.yml`);
 });
 
-test('a missing precached file cannot fail the worker install; only index.html is required', () => {
+test('install fetches only index.html (fast takeover in every browser); the rest is cached in the background', () => {
   const sw = read('sw.js');
   assert.ok(!/cache\.addAll\(/.test(sw), 'no all-or-nothing addAll');
-  assert.match(sw, /if \(u === indexUrl\) throw err;/);
+  const install = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf('async function warmShell'));
+  assert.ok(!install.includes('shellUrls'), 'install does not download the whole shell');
+  assert.match(sw, /await warmShell\(\)/);
+  assert.match(sw.slice(sw.indexOf('async function shellFile')), /cache: 'no-cache'/, 'on-demand shell files skip the stale HTTP cache');
 });
 
 test('canRegister needs https or localhost and service worker support', () => {
@@ -101,4 +104,12 @@ test('updates bypass the HTTP cache, take over at once and reload old tabs', asy
   const { parseVersion } = await import('../../js/lib/sw-register.js');
   assert.equal(parseVersion(read('js/version.js')), SITE_VERSION);
   assert.equal(parseVersion('nothing'), null);
+});
+
+test('updates delete only old app-code caches, never cached tests or saved answers', () => {
+  const reg = read('js/lib/sw-register.js');
+  assert.match(reg, /if \(k\.startsWith\('cw-shell-'\)\) await caches\.delete\(k\)/);
+  assert.ok(!/localStorage\.(clear|removeItem)/.test(reg));
+  assert.ok(!/unregister\(/.test(reg), 'never unregisters (WebKit can drop caches with it)');
+  assert.ok(!/caches\.delete\(DATA_CACHE\)/.test(read('sw.js')));
 });

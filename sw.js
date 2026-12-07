@@ -1,5 +1,5 @@
 // ChemistryWorks service worker: the app shell works offline, tests and the changelog stay fresh when online.
-//  - Shell (sw-list.js): precached in a cache named for SITE_VERSION and served cache-first, so one version's files
+//  - Shell (sw-list.js): cached in the background, in a cache named for SITE_VERSION, and served cache-first, so one version's files
 //    never mix with another's. A new version takes over at once (skipWaiting) and reloads every open tab, so no
 //    browser can stay on an old release, whatever page code that old release left behind.
 //  - Page loads (index.html, Scheduler/) are network-first: online visitors always get the deployed HTML.
@@ -9,7 +9,7 @@
 // Every URL is relative to the worker's scope, because Pages serves the site under /ChemistryWorks/.
 // Stamped by scripts/build-sw-list.mjs. sw.js changes on every release, so every browser sees the update, and the
 // versioned import URL can never come from a stale HTTP cache (older registrations allowed that for imports).
-const SW_VERSION = '7.4.1';
+const SW_VERSION = '7.4.2';
 importScripts(`sw-list.js?v=${SW_VERSION}`);
 
 const { version, files } = self.CW_SW;
@@ -24,39 +24,50 @@ const shellSet = new Set(shellUrls);
 const indexUrl = new URL('index.html', scope).href;
 const schedulerUrl = new URL('Scheduler/index.html', scope).href;
 
+// Install is one or two requests, so a new version takes over within a second in every browser. (Precaching ~380
+// files first took 15+ seconds on Pages; a refresh or a closed tab in that window left the old version in control.)
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    // Each file on its own, past the HTTP cache: one missing file must never block an update (a 404 on
-    // Scheduler/index.html kept every browser on 6.3.0). Only the main page is required.
-    await Promise.all(shellUrls.map(async (u) => {
-      try {
-        const res = await fetch(new Request(u, { cache: 'no-cache' }));
-        if (res.ok) await cache.put(u, res);
-        else if (u === indexUrl) throw new Error(`index.html ${res.status}`);
-      } catch (err) {
-        if (u === indexUrl) throw err;
-      }
-    }));
+    const res = await fetch(new Request(indexUrl, { cache: 'no-store' }));
+    if (!res.ok) throw new Error(`index.html ${res.status}`);
+    await cache.put(indexUrl, res);
     // Take over without waiting: older page code (6.x) only released a waiting worker after a click.
     await self.skipWaiting();
   })());
 });
 
+/** Fill the shell cache in the background, so the app works offline once this has finished. */
+async function warmShell() {
+  const cache = await caches.open(SHELL_CACHE);
+  for (let i = 0; i < shellUrls.length; i += 20) {
+    await Promise.all(shellUrls.slice(i, i + 20).map(async (u) => {
+      try {
+        if (await cache.match(u)) return;
+        const res = await fetch(new Request(u, { cache: 'no-cache' }));
+        if (res.ok) await cache.put(u, res);
+      } catch { /* offline or missing: fetched on demand later */ }
+    }));
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    // Remove older app-code caches. Cached tests (cw-data) and saved answers (localStorage) are kept.
     let replacedOlder = false;
     for (const name of await caches.keys()) {
       if (name.startsWith('cw-shell-') && name !== SHELL_CACHE) { await caches.delete(name); replacedOlder = true; }
     }
     await self.clients.claim();
-    // An update: reload every open tab onto this version (answers in progress are autosaved and restored).
-    // A first install needs no reload: the page already came from the network.
+    // An update: reload every open tab, on every page of the site, onto this version. Answers in progress are
+    // autosaved and restored. navigate() reloads pages from any release; newer pages also listen for CW_RELOAD.
     if (replacedOlder) {
       for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
-        client.navigate(client.url).catch(() => {});
+        client.postMessage({ type: 'CW_RELOAD', version });
+        if (client.navigate) client.navigate(client.url).catch(() => {});
       }
     }
+    await warmShell();
   })());
 });
 
@@ -84,6 +95,18 @@ async function cacheFirstExternal(request) {
   if (hit) return hit;
   const res = await fetch(request);
   if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+  return res;
+}
+
+// Shell files: this version's cache, else the network (and keep a copy).
+async function shellFile(bare, request) {
+  const cache = await caches.open(SHELL_CACHE);
+  const hit = await cache.match(bare);
+  if (hit) return hit;
+  // no-cache: revalidate with the server, so a file of an older release in the browser's HTTP cache (Pages sends
+  // max-age=600) can never be mixed into this version.
+  const res = await fetch(bare, { cache: 'no-cache', credentials: 'same-origin' });
+  if (res && res.ok) cache.put(bare, res.clone());
   return res;
 }
 
@@ -129,7 +152,7 @@ self.addEventListener('fetch', (event) => {
   if (url.searchParams.has('check')) return;
   if (shellSet.has(bare) && (!stamp || stamp === version)) {
     // A stamped URL (?v=...) finds the same file: the cache is already per version.
-    event.respondWith((async () => (await caches.open(SHELL_CACHE).then((c) => c.match(bare))) || fetch(request))());
+    event.respondWith(shellFile(bare, request));
     return;
   }
 
