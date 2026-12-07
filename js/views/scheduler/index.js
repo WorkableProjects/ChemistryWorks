@@ -4,12 +4,13 @@
 
 import { h, mount, icon } from '../../ui.js';
 import { csStudentCall } from '../../lib/api.js';
-import { windowDays, hourRange, placement, offOn, fmtTime, fmtDay, fmtWhen, localDate, minutesBetween } from '../../lib/cs-time.js';
+import { windowDays, hourRange, placement, offOn, fmtTime, fmtDay, fmtWhen, localDate, minutesBetween, inkFor } from '../../lib/cs-time.js';
 
 export const styles = ['scheduler'];
 
 const ERRORS = {
-  slot_taken: 'Someone just booked that time. Pick another one.',
+  slot_taken: 'That time is no longer available. Pick another one.',
+  already_booked: 'You are already booked for that time. See My sessions.',
   invalid_time: 'That time is no longer available.',
   cancel_closed: 'This session can no longer be cancelled here. Talk to your tutor.',
   no_backend_url: 'The scheduler is not connected yet.',
@@ -76,7 +77,8 @@ export function render(root, ctx, params = {}) {
     const COLORS = ['slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
     // Events the teacher chose to show students (calendar only, slots stay open).
     const noticesOn = (d) => (data.events || []).filter((e) => e.type === 'event' && d >= e.start_date && d <= (e.end_date || e.start_date));
-    const notice = (e) => h('span', { class: ['cs-notice', COLORS.includes(e.color) ? `csa-ec--${e.color}` : ''],
+    const hex = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ''));
+    const notice = (e) => h('span', { class: ['cs-notice', COLORS.includes(e.color) ? `csa-ec--${e.color}` : hex(e.color) ? 'csa-ec--custom' : ''], style: hex(e.color) ? `--ec: ${e.color}; --cs-on-fill: ${inkFor(e.color)}` : null,
       title: [e.title, e.start_time ? `${e.start_time}${e.end_time ? `–${e.end_time}` : ''}` : '', e.location].filter(Boolean).join(' · ') },
     e.start_time ? h('b', {}, e.start_time) : null, e.title);
     const byDay = {};
@@ -91,8 +93,8 @@ export function render(root, ctx, params = {}) {
     const slotBtn = (t) => {
       const p = placement(t, first);
       return h('button', { type: 'button', class: 'cs-slot cs-slot--open', style: `--start: ${p.start}; --dur: ${p.dur}`, 'aria-pressed': 'false',
-        'aria-label': `Open: ${fmtWhen(t.start)}, ${p.dur} minutes`, dataset: { testid: 'cs-slot' }, on: { click: (e) => openBooking(t, e.currentTarget) } },
-      h('strong', {}, fmtTime(t.start)), h('span', {}, t.locations.join(', ')));
+        'aria-label': `Open: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}, ${p.dur} minutes`, dataset: { testid: 'cs-slot' }, on: { click: (e) => openBooking(t, e.currentTarget) } },
+      h('strong', {}, fmtTime(t.start)), (t.titles || []).length ? h('span', { class: 'cs-slot__title' }, t.titles.join(' / ')) : null, h('span', {}, t.locations.join(', ')));
     };
     const mineBlock = (s) => {
       const p = placement(s, first);
@@ -124,7 +126,8 @@ export function render(root, ctx, params = {}) {
           notes.length ? h('div', { class: 'cs-notices' }, ...notes.map(notice)) : null,
           off ? h('div', { class: 'cs-agenda__off' }, off.title)
             : h('div', { class: 'cs-agenda__times' }, ...list.map((t) => h('button', { type: 'button', class: 'cs-chip', 'aria-pressed': 'false',
-              'aria-label': `Open: ${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } }, fmtTime(t.start)))));
+              'aria-label': `Open: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } },
+              fmtTime(t.start), (t.titles || []).length ? ` · ${t.titles.join(' / ')}` : ''))));
       }));
     return h('div', {}, week, agenda);
   }
@@ -143,6 +146,7 @@ export function render(root, ctx, params = {}) {
       h('form', { method: 'dialog', on: { submit: submit } },
         h('div', { class: 'cs-dialog__body' },
           h('h2', { class: 'cs-dialog__title', id: 'cs-dlg-title' }, fmtWhen(t.start)),
+          (t.titles || []).length ? h('p', { class: 'cs-dialog__sub' }, t.titles.join(' / ')) : null,
           h('p', { class: 'cs-meta' }, `${minutesBetween(t.start, t.end)} minutes · ${t.locations.join(' or ')}`),
           topicField,
           h('div', { class: 'cs-field' }, h('label', { class: 'cs-label', for: 'cs-note' }, 'Note (optional)'), note,
@@ -183,8 +187,9 @@ export function render(root, ctx, params = {}) {
       return h('article', { class: 'cs-card cs-session' },
         h('div', { class: 'cs-session__main' },
           h('span', { class: 'cs-time' }, fmtWhen(s.start)),
+          s.title ? h('strong', { class: 'cs-session__title' }, s.title) : null,
           h('span', {}, `${minutesBetween(s.start, s.end)} minutes · ${s.location || 'Location to be confirmed'}`),
-          h('span', { class: 'cs-meta' }, s.tutor ? `Tutor: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : '')),
+          h('span', { class: 'cs-meta' }, s.tutor ? `Tutor${s.tutor.includes(' and ') ? 's' : ''}: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : '')),
         h('div', { class: 'cs-session__actions' },
           h('span', { class: ['cs-tag', tag[0] ? `cs-tag--${tag[0]}` : ''] }, tag[1]),
           s.canCancel ? h('button', { type: 'button', class: 'cs-btn cs-btn--danger cs-btn--sm', on: { click: (e) => cancel(s, e.currentTarget) } }, 'Cancel session') : null));

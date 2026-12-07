@@ -4,6 +4,7 @@
 - Other casings of `/Scheduler` are handled by `404.html` only. A separate lowercase `scheduler/` folder would collide with `Scheduler/` on Mac and Windows clones.
 - The scheduler admin is its own app. Teachers open `?admin=true` and pick **Chem Scheduler** (or go straight to `?admin=true&app=cs`). Tutors who are not ChemistryWorks admins get it at `?view=csadmin`. Old `?admin=true#scheduler` links (Discord embeds) open it too.
 - Students' topic and note are stored together in the booking's `note` column.
+- Since 7.6.0 a slot is a group session: any number of students can book it, and it can have up to 10 tutors (`tutor_email` leads, `co_tutors` holds the rest, comma-separated). Slot status is only `open` or `cancelled`; the old `booked` status is read as `open`. Slots also have `color` (preset or `#rrggbb`), `title` and `capacity` (blank = unlimited). Tutors join a session with **Me too** (`csJoinSlot`). Booking posts ping the session's tutors; schedule posts ping every owner and tutor with a Discord ID.
 
 A tutoring scheduler built into ChemistryWorks (CW), replacing Setmore. It runs on the existing Apps Script + Google Sheets backend.
 
