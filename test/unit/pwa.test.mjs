@@ -13,6 +13,14 @@ test('sw-list.js is up to date (run npm run build:sw-list)', async () => {
   assert.equal(read('sw-list.js'), await buildSwList());
 });
 
+test('sw.js carries the site version and imports the versioned list (run npm run build:sw-list)', async () => {
+  const { stampSw } = await import('../../scripts/build-sw-list.mjs');
+  const sw = read('sw.js');
+  assert.equal(sw, stampSw(sw));
+  assert.ok(sw.includes(`const SW_VERSION = '${SITE_VERSION}';`));
+  assert.match(sw, /importScripts\(`sw-list\.js\?v=\$\{SW_VERSION\}`\)/);
+});
+
 test('the precache list carries the site version and only existing, relative files', async () => {
   const list = read('sw-list.js');
   assert.ok(list.includes(`"version": "${SITE_VERSION}"`));
@@ -74,11 +82,14 @@ test('Chem Scheduler direct link: Scheduler/index.html is generated from index.h
   assert.match(read('404.html'), /scheduler\\\/\?\$\/i/);
 });
 
-test('updates bypass the HTTP cache and only wait while a test is open', async () => {
+test('updates bypass the HTTP cache, take over at once and reload old tabs', async () => {
   const src = read('js/lib/sw-register.js');
   assert.match(src, /updateViaCache: 'none'/);
-  const { isBusy } = await import('../../js/lib/sw-register.js');
-  assert.equal(isBusy({ body: { dataset: { view: 'runner' } } }), true);
-  assert.equal(isBusy({ body: { dataset: { view: 'game' } } }), true);
-  assert.equal(isBusy({ body: { dataset: { view: 'home' } } }), false);
+  const sw = read('sw.js');
+  assert.match(sw, /skipWaiting\(\)/);
+  assert.match(sw, /client\.navigate\(client\.url\)/);
+  assert.match(sw, /cache: 'no-store'/, 'page loads are network-first');
+  const { parseVersion } = await import('../../js/lib/sw-register.js');
+  assert.equal(parseVersion(read('js/version.js')), SITE_VERSION);
+  assert.equal(parseVersion('nothing'), null);
 });

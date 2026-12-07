@@ -210,7 +210,7 @@ Commit and push. For quick experiments you can also define `window.CHEMISTRYWORK
 
 ## 5. GitHub Pages and optional automatic backend deploys
 
-The site deploys to GitHub Pages from `main` after CI passes (`.github/workflows/pages.yml`). Add your Pages domain to the OAuth client's Authorized JavaScript origins (step 2).
+The site deploys to GitHub Pages from `main` after CI passes (`.github/workflows/pages.yml`). Changes reach `main` only through a pull request: open the PR, wait for CI to pass, then merge. A merge whose CI fails on `main` does not deploy, so check the **Actions** tab after merging. Once deployed, every visitor's browser picks up the new version and reloads by itself (`sw.js`); no hard refresh is needed. Add your Pages domain to the OAuth client's Authorized JavaScript origins (step 2).
 
 Site settings can come from repository variables, which are written to `js/config.local.js` at deploy time, so they don't need to be committed.
 
@@ -275,6 +275,8 @@ Test JSON reference (short): a test has `code`, `title`, optional settings (`tim
 **`admin_key_not_configured` / `unauthorized` in the admin panel.** Set the `ADMIN_KEY` script property (step 3.5), and enter the same value under Admin > Settings. Script property changes apply immediately; no redeploy needed.
 
 
+
+**The site still shows an old version number.** Check the **Actions** tab: if CI or **Deploy to GitHub Pages** failed or was skipped for the latest `main` commit, the new version was never published. Since 7.4.0, a deployed release replaces older copies by itself within a few seconds of opening the site. A browser stuck on a release older than 7.4.0 before that deploy: close every tab of the site and reopen it, or DevTools → Application → Service workers → Unregister, then reload.
 
 **A test I published is not found.** Codes are upper-cased (`chem101` opens `CHEM101`). Check the **Tests** tab of the sheet and that the page uses the current `/exec` URL.
 

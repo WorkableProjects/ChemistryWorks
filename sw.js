@@ -1,11 +1,16 @@
 // ChemistryWorks service worker: the app shell works offline, tests and the changelog stay fresh when online.
 //  - Shell (sw-list.js): precached in a cache named for SITE_VERSION and served cache-first, so one version's files
-//    never mix with another's. A new version takes over automatically unless a test is open.
+//    never mix with another's. A new version takes over at once (skipWaiting) and reloads every open tab, so no
+//    browser can stay on an old release, whatever page code that old release left behind.
+//  - Page loads (index.html, Scheduler/) are network-first: online visitors always get the deployed HTML.
 //  - Everything else on this site (tests, catalog, changelog, config): network-first with a cache fallback.
 //  - Fonts and KaTeX from their CDNs: cached after first use.
 //  - Apps Script and Google requests are never touched.
 // Every URL is relative to the worker's scope, because Pages serves the site under /ChemistryWorks/.
-importScripts('sw-list.js');
+// Stamped by scripts/build-sw-list.mjs. sw.js changes on every release, so every browser sees the update, and the
+// versioned import URL can never come from a stale HTTP cache (older registrations allowed that for imports).
+const SW_VERSION = '7.4.0';
+importScripts(`sw-list.js?v=${SW_VERSION}`);
 
 const { version, files } = self.CW_SW;
 const SHELL_CACHE = `cw-shell-${version}`;
@@ -24,19 +29,29 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(SHELL_CACHE);
     // no-cache so the precache never stores a stale copy from the browser's HTTP cache.
     await cache.addAll(shellUrls.map((u) => new Request(u, { cache: 'no-cache' })));
+    // Take over without waiting: older page code (6.x) only released a waiting worker after a click.
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    let replacedOlder = false;
     for (const name of await caches.keys()) {
-      if (name.startsWith('cw-shell-') && name !== SHELL_CACHE) await caches.delete(name);
+      if (name.startsWith('cw-shell-') && name !== SHELL_CACHE) { await caches.delete(name); replacedOlder = true; }
     }
     await self.clients.claim();
+    // An update: reload every open tab onto this version (answers in progress are autosaved and restored).
+    // A first install needs no reload: the page already came from the network.
+    if (replacedOlder) {
+      for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
+        client.navigate(client.url).catch(() => {});
+      }
+    }
   })());
 });
 
-// The page asks a waiting worker to take over: right away, or after a test ends (js/lib/sw-register.js).
+// Kept for pages from older releases that still post it.
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
@@ -63,6 +78,19 @@ async function cacheFirstExternal(request) {
   return res;
 }
 
+// Page loads: the network first (past the HTTP cache), so every load gets the deployed HTML; the cached shell only offline.
+async function pageLoad(request, cachedUrl) {
+  try {
+    const res = await fetch(request, { cache: 'no-store' });
+    if (res && res.ok) return res;
+    throw new Error(`HTTP ${res && res.status}`);
+  } catch (err) {
+    const hit = await caches.open(SHELL_CACHE).then((c) => c.match(cachedUrl));
+    if (hit) return hit;
+    throw err;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -77,16 +105,20 @@ self.addEventListener('fetch', (event) => {
   const atRoot = url.pathname === scope.pathname || url.pathname === `${scope.pathname}index.html`;
   // The Chem Scheduler direct link (/Scheduler/) has its own cached shell.
   if (request.mode === 'navigate' && (url.pathname === `${scope.pathname}Scheduler/` || url.pathname === `${scope.pathname}Scheduler/index.html`)) {
-    event.respondWith((async () => (await caches.open(SHELL_CACHE).then((c) => c.match(schedulerUrl))) || fetch(request))());
+    event.respondWith(pageLoad(request, schedulerUrl));
     return;
   }
   if (request.mode === 'navigate' && atRoot) {
-    event.respondWith((async () => (await caches.open(SHELL_CACHE).then((c) => c.match(indexUrl))) || fetch(request))());
+    event.respondWith(pageLoad(request, indexUrl));
     return;
   }
 
   const bare = url.origin + url.pathname;
-  if (shellSet.has(bare)) {
+  // A file stamped for another release (?v=8.0.0 while this worker is 7.3.0) is not in this cache: fetch it.
+  const stamp = url.searchParams.get('v');
+  // ?check=... is the page asking what is deployed (js/lib/sw-register.js): always the network.
+  if (url.searchParams.has('check')) return;
+  if (shellSet.has(bare) && (!stamp || stamp === version)) {
     // A stamped URL (?v=...) finds the same file: the cache is already per version.
     event.respondWith((async () => (await caches.open(SHELL_CACHE).then((c) => c.match(bare))) || fetch(request))());
     return;
