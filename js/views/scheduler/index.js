@@ -9,7 +9,8 @@ import { windowDays, hourRange, placement, offOn, fmtTime, fmtDay, fmtWhen, loca
 export const styles = ['scheduler'];
 
 const ERRORS = {
-  slot_taken: 'Someone just booked that time. Pick another one.',
+  slot_taken: 'That time is no longer available. Pick another one.',
+  already_booked: 'You are already booked for that time. See My sessions.',
   invalid_time: 'That time is no longer available.',
   cancel_closed: 'This session can no longer be cancelled here. Talk to your tutor.',
   no_backend_url: 'The scheduler is not connected yet.',
@@ -184,7 +185,7 @@ export function render(root, ctx, params = {}) {
         h('div', { class: 'cs-session__main' },
           h('span', { class: 'cs-time' }, fmtWhen(s.start)),
           h('span', {}, `${minutesBetween(s.start, s.end)} minutes · ${s.location || 'Location to be confirmed'}`),
-          h('span', { class: 'cs-meta' }, s.tutor ? `Tutor: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : '')),
+          h('span', { class: 'cs-meta' }, s.tutor ? `Tutor${s.tutor.includes(', ') ? 's' : ''}: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : '')),
         h('div', { class: 'cs-session__actions' },
           h('span', { class: ['cs-tag', tag[0] ? `cs-tag--${tag[0]}` : ''] }, tag[1]),
           s.canCancel ? h('button', { type: 'button', class: 'cs-btn cs-btn--danger cs-btn--sm', on: { click: (e) => cancel(s, e.currentTarget) } }, 'Cancel session') : null));

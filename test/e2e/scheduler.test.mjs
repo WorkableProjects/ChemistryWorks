@@ -130,7 +130,7 @@ test('losing a booking race shows a plain message and reloads the open times', a
     await s.page.locator(`${tid('cs-week')} ${tid('cs-slot')}`).click();
     await s.page.locator('#cs-topic').fill('Moles');
     await s.page.locator(tid('cs-book')).click();
-    await waitText(s.page.locator(`${tid('cs-dialog')} .cs-error`), 'Someone just booked that time. Pick another one.');
+    await waitText(s.page.locator(`${tid('cs-dialog')} .cs-error`), 'That time is no longer available. Pick another one.');
     assert.ok(weeks >= 2, 'open times reloaded');
   } finally { await s.close(); }
 });

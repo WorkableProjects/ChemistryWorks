@@ -347,6 +347,12 @@
 .csa-pop__title { font-size: var(--cs-text-xl) !important; font-weight: var(--cs-w-regular) !important; }
 .csa-pop__row { display: grid; grid-template-columns: 14px 1fr; gap: var(--cs-s-3); align-items: start; font-size: var(--cs-text-sm); }
 .csa-pop__row > .icon { color: var(--cs-text-3); margin-top: 2px; }
+.csa-pop__tutors { display: flex; flex-wrap: wrap; gap: var(--cs-s-1) var(--cs-s-3); }
+.csa-pop__students { list-style: none; margin: var(--cs-s-1) 0 0; padding: 0; display: grid; gap: var(--cs-s-2); max-height: 240px; overflow-y: auto; }
+.csa-pop__student { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--cs-s-2); }
+.csa-pop__studentacts { display: flex; flex-wrap: wrap; gap: var(--cs-s-1); flex-shrink: 0; }
+.csa-cofield { border: 0; margin: 0; padding: 0; min-width: 0; }
+.csa-cotutors { display: flex; flex-wrap: wrap; gap: var(--cs-s-1) var(--cs-s-3); }
 .csa-pop__actions { display: flex; flex-wrap: wrap; gap: var(--cs-s-1); padding-top: var(--cs-s-2); border-top: 1px solid var(--cs-border); }
 .csa-avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: var(--cs-on-fill); font: var(--cs-w-strong) 10px/1 var(--cs-font-body); vertical-align: middle; }
 .csa-who { display: inline-flex; align-items: center; gap: var(--cs-s-2); }

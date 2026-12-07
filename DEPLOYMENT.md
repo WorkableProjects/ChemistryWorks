@@ -180,6 +180,18 @@ A missing property just turns that channel off. A failed post is retried once, l
 
 **Rollback:** redeploy the previous Code.gs version and revert the site commit. The new tabs can stay; v6 ignores them.
 
+### Upgrading to 7.6 (group sessions)
+
+The 7.6 site needs Code.gs **7.6.0**: sessions take any number of students and up to 10 tutors.
+
+1. Paste the new `apps-script/Code.gs` over the old one and **Save** (or run `npm run gas:push`).
+2. **Deploy > Manage deployments > Edit > Version: New version > Deploy** (same deployment, same URL).
+3. Check `YOUR_EXEC_URL?action=ping` reports `7.6.0`.
+
+No setup run is needed. The **Slots** tab gets a `co_tutors` column by itself the first time it's used. Old slots marked `booked` are treated as open sessions, so more students can join them.
+
+**Rollback:** redeploy the previous Code.gs and revert the site commit. Sessions with more than one student keep all their bookings, but older code shows the slot as open.
+
 ### Copy this deployment for a second teacher
 
 Make a copy of the Google Sheet (File → Make a copy: it copies the bound Apps Script too), set its script properties, deploy it as a Web App, and point a second copy of the site (`js/config.js` `GAS_WEB_APP_URL`, `SHEET_URL`) at it. Move tests across with **Settings → Platform → Download backup / Restore from backup**.
