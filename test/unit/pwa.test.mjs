@@ -114,3 +114,10 @@ test('updates delete only old app-code caches, never cached tests or saved answe
   assert.ok(!/unregister\(/.test(reg), 'never unregisters (WebKit can drop caches with it)');
   assert.ok(!/caches\.delete\(DATA_CACHE\)/.test(read('sw.js')));
 });
+
+test('the version check also runs when a tab is shown again or restored from the back/forward cache', () => {
+  const reg = read('js/lib/sw-register.js');
+  assert.match(reg, /addEventListener\('pageshow'/);
+  assert.match(reg, /visibilityState === 'visible'\) recheck\(\)/);
+  assert.match(reg, /await refreshHttpCache\(\);/);
+});

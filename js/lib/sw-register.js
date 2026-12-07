@@ -22,10 +22,12 @@ export function parseVersion(src) {
 
 const channel = typeof document !== 'undefined' && typeof BroadcastChannel === 'function' ? new BroadcastChannel('cw-version') : null;
 
-/** Reload this tab once per deployed version (a guard so a broken deploy can never loop). */
-function reloadOnce(deployed) {
+/** Reload this tab once per deployed version (a guard so a broken deploy can never loop). Each tab refreshes the app
+ *  files itself first: Chromium can reuse a tab's in-memory copy of an old file even after another tab refreshed it. */
+async function reloadOnce(deployed, refreshed = false) {
   if (sessionStorage.getItem(RELOAD_KEY) === deployed) return;
   sessionStorage.setItem(RELOAD_KEY, deployed);
+  if (!refreshed) await refreshHttpCache();
   location.reload();
 }
 
@@ -35,6 +37,20 @@ function reloadOnce(deployed) {
 async function wipeSite() {
   try { for (const k of await caches.keys()) if (k.startsWith('cw-shell-')) await caches.delete(k); } catch { /* ignore */ }
   try { await (await navigator.serviceWorker?.getRegistration?.())?.update(); } catch { /* ignore */ }
+}
+
+/** Refresh the browser's own HTTP cache of the app files (Pages caches them for 10 minutes), so the reload below
+ *  can't pick up old ones where no worker is running (private windows, blocked workers). Capped at 8 seconds. */
+async function refreshHttpCache() {
+  const work = (async () => {
+    const list = await (await fetch(`sw-list.js?check=${Date.now()}`, { cache: 'no-store' })).text();
+    const files = JSON.parse(list.slice(list.indexOf('{'), list.lastIndexOf('}') + 1)).files
+      .filter((f) => /\.(js|css|html)$/.test(f));
+    for (let i = 0; i < files.length; i += 24) {
+      await Promise.all(files.slice(i, i + 24).map((f) => fetch(f, { cache: 'reload' }).catch(() => {})));
+    }
+  })().catch(() => {});
+  await Promise.race([work, new Promise((r) => setTimeout(r, 8000))]);
 }
 
 /** Every load: if the deployed version differs from this page's, reset the whole site and reload every open tab. */
@@ -48,9 +64,23 @@ async function ensureLatest() {
   if (!deployed || deployed === SITE_VERSION) { sessionStorage.removeItem(RELOAD_KEY); return; }
   if (sessionStorage.getItem(RELOAD_KEY) === deployed) return; // already reset once for this version in this tab
   await wipeSite();
+  await refreshHttpCache();
   channel?.postMessage({ type: 'CW_RELOAD', version: deployed });
-  reloadOnce(deployed);
+  await reloadOnce(deployed, true);
   return true;
+}
+
+// Tabs left open, or restored from the back/forward cache without running any code: check again when shown
+// (at most once a minute).
+let lastCheck = Date.now();
+function recheck() {
+  if (Date.now() - lastCheck < 60 * 1000) return;
+  lastCheck = Date.now();
+  ensureLatest();
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheck(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { lastCheck = 0; recheck(); } });
 }
 
 // Another tab found a newer version, or the new worker took over: reload this tab too.
