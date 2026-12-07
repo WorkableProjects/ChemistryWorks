@@ -73,6 +73,17 @@ test('offline: landing and an opened test load, an answer saves, the submission 
   }
 });
 
+/** Ask the browser to check for the new version until it starts installing it (or the page already reloaded).
+ *  An update() made while the page's own load-time check is still running joins that check, which saw no change. */
+async function deployCheck(page) {
+  await poll(() => page.evaluate(async () => {
+    if (window.__stillHere === undefined) return true;
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg.update().catch(() => {});
+    return !!(reg.installing || reg.waiting) || (await caches.keys()).some((k) => k.endsWith('99.0.0'));
+  }).catch(() => true), { timeout: 20000, interval: 500, message: 'new worker found' });
+}
+
 async function updateServer() {
   // A wrapper server that can report a newer SITE_VERSION in sw-list.js, as a deploy would.
   const base = createServer();
@@ -99,7 +110,7 @@ test('a new version applies by itself (reload) when no test is open', { timeout:
     await controlled(page);
     await page.evaluate(() => { window.__stillHere = true; });
     state.newer = true;
-    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await deployCheck(page);
     await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
     assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is in use');
     await page.locator(tid('demo-signin')).waitFor();
@@ -114,7 +125,7 @@ test('during a test, a new version still takes over and the page reloads by itse
     await controlled(page);
     await page.evaluate(() => { window.__stillHere = true; document.body.dataset.view = 'runner'; });
     state.newer = true;
-    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await deployCheck(page);
     await page.waitForFunction(() => window.__stillHere === undefined, null, { timeout: 15000 });
     assert.ok(await page.evaluate(async () => (await caches.keys()).includes('cw-shell-99.0.0')), 'new shell cache is in use');
     await page.locator(tid('demo-signin')).waitFor();
