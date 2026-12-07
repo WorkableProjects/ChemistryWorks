@@ -9,7 +9,7 @@
 // Every URL is relative to the worker's scope, because Pages serves the site under /ChemistryWorks/.
 // Stamped by scripts/build-sw-list.mjs. sw.js changes on every release, so every browser sees the update, and the
 // versioned import URL can never come from a stale HTTP cache (older registrations allowed that for imports).
-const SW_VERSION = '7.4.0';
+const SW_VERSION = '7.4.1';
 importScripts(`sw-list.js?v=${SW_VERSION}`);
 
 const { version, files } = self.CW_SW;
@@ -27,8 +27,17 @@ const schedulerUrl = new URL('Scheduler/index.html', scope).href;
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    // no-cache so the precache never stores a stale copy from the browser's HTTP cache.
-    await cache.addAll(shellUrls.map((u) => new Request(u, { cache: 'no-cache' })));
+    // Each file on its own, past the HTTP cache: one missing file must never block an update (a 404 on
+    // Scheduler/index.html kept every browser on 6.3.0). Only the main page is required.
+    await Promise.all(shellUrls.map(async (u) => {
+      try {
+        const res = await fetch(new Request(u, { cache: 'no-cache' }));
+        if (res.ok) await cache.put(u, res);
+        else if (u === indexUrl) throw new Error(`index.html ${res.status}`);
+      } catch (err) {
+        if (u === indexUrl) throw err;
+      }
+    }));
     // Take over without waiting: older page code (6.x) only released a waiting worker after a click.
     await self.skipWaiting();
   })());
