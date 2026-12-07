@@ -170,8 +170,11 @@ test('weekend reminder: Saturday always, Sunday only when nothing is posted', ()
   S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '123456789' } });
   g.setClock(Date.UTC(2026, 10, 21, 12, 5)); // Sat noon UTC
   assert.equal(g.ctx.csWeekendReminder(), 'sent');
-  assert.match(g.discord.at(-1).body.content, /@everyone Fill in your spots!/);
-  assert.match(g.discord.at(-1).body.embeds[0].description, /<@123456789>: 0 slots/);
+  const r = g.discord.at(-1).body;
+  assert.match(r.content, /<@123456789>/);
+  assert.match(r.content, /please add one if possible/);
+  assert.deepEqual(r.allowed_mentions.users, ['123456789']);
+  assert.match(r.embeds[0].description, /\*\*Ana\*\*: 0 sessions \(please add one if you can\)/);
   g.setClock(Date.UTC(2026, 10, 22, 12, 5)); // Sun noon
   tutorA = g.login('ta@x.org'); // tokens expire with the moved clock
   addSlot(tutorA, 24, 16);
@@ -315,7 +318,7 @@ test('session customization: preset or hex color, name, max students; time off t
   assert.equal(ev.color, '#ff0080');
 });
 
-test('Discord pings: bookings ping the session\'s tutors; session and calendar changes ping every owner and tutor with an ID', () => {
+test('Discord pings: bookings ping the session\'s tutors; other changes do not ping', () => {
   hooks();
   S(owner, { action: 'csSavePerson', person: { email: 'ta@x.org', name: 'Ana', role: 'tutor', discord_user_id: '111111' } });
   S(owner, { action: 'csSavePerson', person: { email: 'tb@x.org', name: 'Ben', role: 'tutor', discord_user_id: '222222' } });
@@ -323,13 +326,12 @@ test('Discord pings: bookings ping the session\'s tutors; session and calendar c
   S(owner, { action: 'csSavePerson', person: { email: 'teach@x.org', name: 'Teach', role: 'viewer', discord_user_id: '444444' } });
   addSlot(tutorA, 20, 16);
   let post = g.discord.at(-1).body;
-  assert.equal(post.content, '<@333333> <@111111> <@222222>'); // People-list order
-  assert.deepEqual(post.allowed_mentions, { parse: [], users: ['333333', '111111', '222222'] });
+  assert.equal(post.content, undefined);
+  assert.equal(post.allowed_mentions, undefined);
   S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) });
   post = g.discord.at(-1).body;
   assert.equal(g.discord.at(-1).url, 'https://discord.test/b');
   assert.equal(post.content, '<@111111>');
   S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25' } });
-  assert.equal(g.discord.at(-1).body.content, '<@333333> <@111111> <@222222>');
-  assert.doesNotMatch(g.discord.at(-1).body.content, /444444/);
+  assert.equal(g.discord.at(-1).body.content, undefined);
 });
