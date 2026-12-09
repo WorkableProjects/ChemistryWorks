@@ -137,10 +137,19 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       on: { click: (e) => {
         if (pop && pop.anchor === e.currentTarget) { closePop(); return; }
         openPop(h('div', { class: 'csa-menulist', role: 'menu', 'aria-label': 'Settings and apps' },
+          data ? h('div', { class: 'csa-menuwho' }, avatar(data.me.email), h('span', {}, h('strong', {}, nameOf(data.me.email)), h('small', {}, `${data.me.email} · ${data.me.role}`))) : null,
           isOwner() ? menuItem('Policies', 'settings', 'csa-tab-policies', () => setPage('policies')) : null,
           canWrite() ? menuItem('Calendar feed link', 'external', 'csa-tab-feed', () => setPage('feed')) : null,
           menuItem('All apps', 'grid', 'csa-apps', () => ctx.navigate(ctx.__fromApps ? 'apps' : 'landing'))), e.currentTarget, { below: true, label: 'Settings and apps' });
       } } }, icon('settings', { size: 20 }));
+  /** Put the signed-in user's Google photo on the menu button (gear stays as a small badge). */
+  function paintMe() {
+    if (!back || !data) return;
+    const email = data.me.email;
+    back.classList.add('csa-gear--me');
+    back.replaceChildren(avatar(email), h('span', { class: 'csa-gear__badge', 'aria-hidden': 'true' }, icon('settings', { size: 12 })));
+    back.setAttribute('aria-label', `${nameOf(email)}: settings and apps`);
+  }
   const lockup = h('span', { class: 'csa-brand' },
     h('img', { class: 'cs-page__lockup cs-lockup-light', src: 'assets/brand/cs/cs-lockup.svg', alt: 'Chem Scheduler', width: 160, height: 28 }),
     h('img', { class: 'cs-page__lockup cs-lockup-dark', src: 'assets/brand/cs/cs-lockup-dark.svg', alt: '', width: 160, height: 28 }));
@@ -169,7 +178,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   const pictureOf = (email) => {
     const p = people().find((x) => lc(x.email) === lc(email));
     const me = getUser();
-    return (p && p.picture) || (me && lc(me.email) === lc(email) && me.picture) || '';
+    const mine = lc(email) === lc(data?.me?.email) || (me && lc(me.email) === lc(email));
+    return (p && p.picture) || (mine && ((me && me.picture) || data?.me?.picture)) || '';
   };
   const avatar = (email) => {
     const pic = pictureOf(email);
@@ -265,6 +275,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   function paint() {
     if (!data) return;
     meLine.textContent = `${data.me.email} · ${data.me.role}`;
+    paintMe();
     paintViews(); paintSide(); paintBody();
   }
   function paintViews() {

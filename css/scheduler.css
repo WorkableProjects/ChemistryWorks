@@ -389,7 +389,7 @@
 @keyframes csa-pulse { to { background: var(--cs-surface-2); } }
 
 /* ---------- Chem Scheduler v2 (8.0): rail | content | inspector. docs/v8-plan.md "Chem Scheduler v2 redesign". ---------- */
-.csa-v2 { --rail-w: 76px; --insp-w: 360px; --top-h: 60px; }
+.csa-v2 { --rail-w: 88px; --insp-w: 360px; --top-h: 60px; }
 .csa-v2 .csa-top { height: var(--top-h); flex-wrap: nowrap; padding: 0 var(--cs-s-4); background: var(--cs-surface); border-bottom: 1px solid var(--grid-line); }
 .csa-v2 .csa-top__right { gap: var(--cs-s-2); }
 .csa-datectl { display: flex; align-items: center; gap: var(--cs-s-3); min-width: 0; margin-left: var(--cs-s-3); }
@@ -424,7 +424,7 @@
 .csa-scrim { display: none; }
 
 /* Rail: icon over label, the current page in a teal tile. */
-.csa-rail { position: sticky; top: var(--top-h); align-self: start; height: calc(100vh - var(--top-h)); display: flex; flex-direction: column; align-items: stretch; gap: var(--cs-s-1); padding: var(--cs-s-3) var(--cs-s-2); box-sizing: border-box; background: var(--cs-surface); border-right: 1px solid var(--grid-line); }
+.csa-rail { position: sticky; top: var(--top-h); align-self: start; height: calc(100vh - var(--top-h)); display: flex; flex-direction: column; align-items: stretch; gap: var(--cs-s-1); padding: var(--cs-s-3) 4px; box-sizing: border-box; background: var(--cs-surface); border-right: 1px solid var(--grid-line); }
 .csa-rail .csa-nav { display: grid; justify-items: center; gap: 4px; height: auto; min-height: 56px; padding: var(--cs-s-1) 0; border-radius: var(--cs-r-card); font-size: 11px; }
 .csa-nav__icon { position: relative; display: grid; place-items: center; width: 44px; height: 30px; border-radius: 999px; transition: background-color var(--cs-fast) var(--cs-ease); }
 .csa-rail .csa-nav:hover { background: transparent; }
@@ -432,6 +432,8 @@
 .csa-rail .csa-nav[aria-current="page"] { background: transparent; color: var(--cs-accent-ink); font-weight: var(--cs-w-strong); }
 .csa-rail .csa-nav[aria-current="page"] .csa-nav__icon { background: var(--cs-teal-soft); }
 .csa-nav__label { line-height: 1.2; }
+.csa-rail .csa-nav { width: 100%; text-align: center; }
+.csa-rail .csa-nav__label { display: block; width: 100%; white-space: nowrap; letter-spacing: -0.01em; }
 .csa-nav__badge { position: absolute; top: -4px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--cs-atrisk); color: var(--cs-on-fill); font: var(--cs-w-strong) 10px/18px var(--cs-font-body); text-align: center; box-sizing: border-box; }
 .csa-rail__spacer { flex: 1; }
 .csa-rail .csa-me { display: none; }
@@ -714,3 +716,12 @@
   .csa-v2 .csa-search { flex: 1; min-width: 0; width: auto; }
   .csa-app.csa-v2 { overflow-x: hidden; }
 }
+
+/* Signed-in user's photo on the settings menu button. */
+.csa-gear--me { position: relative; width: 40px; height: 40px; }
+.csa-gear--me .csa-avatar { width: 34px; height: 34px; font-size: 12px; --c: var(--cs-teal-ink); }
+.csa-gear__badge { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--cs-surface); color: var(--cs-text-2); box-shadow: 0 0 0 1px var(--grid-line); }
+.csa-menuwho { display: flex; align-items: center; gap: var(--cs-s-3); padding: var(--cs-s-2) var(--cs-s-3) var(--cs-s-3); margin-bottom: var(--cs-s-1); border-bottom: 1px solid var(--grid-line); }
+.csa-menuwho .csa-avatar { width: 36px; height: 36px; font-size: 13px; --c: var(--cs-teal-ink); }
+.csa-menuwho > span { display: grid; min-width: 0; }
+.csa-menuwho small { color: var(--cs-text-2); overflow-wrap: anywhere; }

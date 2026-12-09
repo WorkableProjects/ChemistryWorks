@@ -13,7 +13,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 |---|-------|--------|
 | 0 | Shared tokens + components (base.css) | done |
 | 1 | Scheduler v2: shell refresh (superseded by R1–R3, kept as base) | done |
-| R1 | CS v2 redesign: new frame (rail, command bar, Up-next strip, inspector) + month with spanning banners | done (verify e2e) |
+| R1 | CS v2 redesign: new frame (rail, command bar, Up-next strip, inspector) + month with spanning banners | done |
 | R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | todo |
 | R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | todo |
 | 4 | App: landing, home, settings, notifications, What's new | todo |
@@ -139,3 +139,5 @@ Then return to the original plan for Phases 4–9.
   filter bar (pills + tutor chips with hours rings), docked inspector (testid csa-pop), month with lane-packed spanning
   banners, pastel events, open (dashed) vs booked (filled + check) badges, per-day coverage meter; week all-day banners.
   Scratch screenshot helper: test/e2e/_shot.mjs (untracked). Next: R2.
+- Fix: your Google photo now shows in Chem Scheduler (header menu button, menu header, your tutor chip); csListAll
+  returns me.picture (**Code.gs change: redeploy + raise BACKEND_VERSION in Phase 9**). Rail widened so "Assignments" fits.
