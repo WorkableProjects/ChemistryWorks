@@ -37,7 +37,7 @@ const hours = (m) => `${Math.round(m / 6) / 10}h`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SNAP = 15;
-const HOUR_PX = 48;
+const HOUR_PX = 64;
 const MAX_BULK = 60;
 const MAX_TUTORS = 10; // per session: the lead tutor plus up to 9 co-tutors
 const COLORS = 8;
@@ -140,6 +140,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           data ? h('div', { class: 'csa-menuwho' }, avatar(data.me.email), h('span', {}, h('strong', {}, nameOf(data.me.email)), h('small', {}, `${data.me.email} · ${data.me.role}`))) : null,
           isOwner() ? menuItem('Policies', 'settings', 'csa-tab-policies', () => setPage('policies')) : null,
           canWrite() ? menuItem('Calendar feed link', 'external', 'csa-tab-feed', () => setPage('feed')) : null,
+          menuItem('Command palette (Ctrl+K)', 'keyboard', 'csa-open-palette', () => openPalette()),
           menuItem('All apps', 'grid', 'csa-apps', () => ctx.navigate(ctx.__fromApps ? 'apps' : 'landing'))), e.currentTarget, { below: true, label: 'Settings and apps' });
       } } }, icon('settings', { size: 20 }));
   /** Put the signed-in user's Google photo on the menu button (gear stays as a small badge). */
@@ -283,14 +284,14 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     navBtns.hidden = !onCal; viewBtns.hidden = !onCal; strip.hidden = !onCal; fbar.hidden = !onCal;
     titleBtn.disabled = !onCal;
     if (canWrite()) createBtn.hidden = false; else createBtn.remove();
-    mount(viewBtns, ...[['day', 'Day', 'D'], ['week', 'Week', 'W'], ['month', 'Month', 'M'], ['agenda', 'Schedule', 'A']].map(([id, label, key]) =>
+    mount(viewBtns, ...[['day', 'Day', 'D'], ['week', 'Week', 'W'], ['month', 'Month', 'M'], ['agenda', 'Schedule', 'A'], ['tutors', 'Tutors', 'U']].map(([id, label, key]) =>
       h('button', { type: 'button', class: 'seg__btn', 'aria-pressed': String(view === id), title: `${label} (${key})`, dataset: { testid: `csa-view-${id}` },
         on: { click: () => setView(id) } }, label)));
   }
   function paintTitle() {
     if (page !== 'calendar') { titleText.textContent = { bookings: 'Bookings', assignments: 'Assignments', people: 'People', policies: 'Policies', feed: 'Calendar feed' }[page]; return; }
     if (view === 'day') titleText.textContent = cursor.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    else if (view === 'week') {
+    else if (view === 'week' || view === 'tutors') {
       const a = weekStart(cursor), b = addDays(a, 6);
       titleText.textContent = a.getMonth() === b.getMonth() ? `${MONTHS[a.getMonth()]} ${a.getFullYear()}`
         : `${MONTHS[a.getMonth()].slice(0, 3)} – ${MONTHS[b.getMonth()].slice(0, 3)} ${b.getFullYear()}`;
@@ -318,7 +319,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   function goToday() { const n = new Date(); cursor = new Date(n.getFullYear(), n.getMonth(), n.getDate()); miniMonth = new Date(n.getFullYear(), n.getMonth(), 1); paintSide(); paintBody(); }
   function step(dir) {
     if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
-    else cursor = addDays(cursor, dir * (view === 'week' ? 7 : view === 'agenda' ? 14 : 1));
+    else cursor = addDays(cursor, dir * (view === 'week' || view === 'tutors' ? 7 : view === 'agenda' ? 14 : 1));
     miniMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
     paintSide(); paintBody();
   }
@@ -418,7 +419,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   // ----- calendar views -----
   function calendarPage() {
     if (query && view !== 'agenda') return agendaView(true);
-    return { month: monthView, week: () => timeGrid(7), day: () => timeGrid(1), agenda: () => agendaView(false) }[view]();
+    return { month: monthView, week: () => timeGrid(7), day: () => timeGrid(1), agenda: () => agendaView(false), tutors: tutorsView }[view]();
   }
 
   // Slot badge: "5:00p · Jayden M." Open = dashed outline + hollow dot; booked = solid fill + check + student and topic.
@@ -503,11 +504,43 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
                 on: { click: () => { cursor = d; setView('day'); } } }, d.getDate() === 1 ? `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : String(d.getDate())),
               live.length ? h('span', { class: 'csa-day__meter', title: `${live.length - nBooked} open, ${nBooked} booked`, 'aria-hidden': 'true' },
                 h('span', { class: 'is-booked', style: `flex: ${nBooked}` }), h('span', { class: 'is-open', style: `flex: ${live.length - nBooked}` })) : null,
-              canWrite() ? h('button', { type: 'button', class: 'csa-day__add', 'aria-label': `Add on ${fmtDay(k)}`, on: { click: () => openCreate({ day: k }) } }, icon('plus', { size: 14 })) : null),
+              canWrite() ? h('span', { class: 'csa-day__quick' },
+                h('button', { type: 'button', class: 'csa-day__add csa-day__off', 'aria-label': `Block off ${fmtDay(k)}`, title: 'Block off this day', dataset: { testid: 'csa-quick-off' }, on: { click: () => openCreate({ day: k, off: true }) } }, icon('minus', { size: 14 })),
+                h('button', { type: 'button', class: 'csa-day__add', 'aria-label': `Add an open slot on ${fmtDay(k)}`, title: 'Add an open slot', dataset: { testid: 'csa-quick-add' }, on: { click: () => openCreate({ day: k }) } }, icon('plus', { size: 14 }))) : null),
             h('div', { class: 'csa-day__items', style: `--lanes-here: ${lanesAt[i]}` }, ...shown.map(chipFor),
               extra > 0 ? h('button', { type: 'button', class: 'csa-more', on: { click: () => { cursor = d; setView('day'); } } }, `+${extra + 1} more`) : null));
           }),
           banners.length ? h('div', { class: 'csa-banners' }, ...banners.map((b) => bannerEl(b, keys))) : null);
+      }));
+  }
+
+  /** Tutors view: one row per tutor, one column per day of the week. Shows coverage gaps and who is busy at a glance. */
+  function tutorsView() {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart(cursor), i));
+    const keys = days.map(ymd);
+    const today = ymd(new Date());
+    const list = tutors().filter((p) => !hiddenTutors.has(lc(p.email)));
+    if (!list.length) return h('div', { class: 'cs-empty csa-empty' }, h('p', {}, 'No tutors to show.'), isOwner() ? h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', on: { click: () => setPage('people') } }, 'Add tutors under People') : null);
+    const banners = bannersFor(keys);
+    return h('div', { class: 'csa-lanes', role: 'grid', 'aria-label': 'Tutors this week', style: `--lanes: ${banners.reduce((m, b) => Math.max(m, b.lane + 1), 0)}`, dataset: { testid: 'csa-lanes' } },
+      h('div', { class: 'csa-lanes__row csa-lanes__head', role: 'row' }, h('div', { class: 'csa-lanes__corner', role: 'columnheader' }, 'Tutor'),
+        ...days.map((d, i) => h('div', { role: 'columnheader', class: 'csa-lanes__day', 'aria-current': keys[i] === today ? 'date' : null },
+          h('span', {}, WD[d.getDay()]), h('button', { type: 'button', class: 'csa-tg__num', 'aria-label': `${d.toDateString()}, open day view`, on: { click: () => { cursor = d; setView('day'); } } }, String(d.getDate()))))),
+      banners.length ? h('div', { class: 'csa-lanes__row csa-lanes__events', role: 'row' }, h('div', { class: 'csa-lanes__corner cs-meta', role: 'rowheader' }, 'Events'),
+        h('div', { class: 'csa-lanes__banners', role: 'gridcell' }, ...banners.map((b) => bannerEl(b, keys)))) : null,
+      ...list.map((p) => {
+        let mins = 0;
+        const cells = keys.map((k) => {
+          const sl = slotsOn(k).filter((x) => hasTutor(x, p.email));
+          mins += sl.reduce((n, x) => n + minutesBetween(x.start, x.end), 0);
+          const off = offFor(k, p.email);
+          return h('div', { class: ['csa-lanes__cell', off ? 'is-off' : '', k < today ? 'is-past' : ''], role: 'gridcell', 'aria-label': `${p.name || p.email}, ${fmtDay(k)}: ${sl.length ? `${sl.length} slot${sl.length === 1 ? '' : 's'}` : off ? off.title : 'nothing'}` },
+            ...sl.map(chipFor),
+            !sl.length && canWrite() && (isOwner() || lc(p.email) === me()) && !off ? h('button', { type: 'button', class: 'csa-lanes__add', 'aria-label': `Add a slot for ${p.name || p.email} on ${fmtDay(k)}`, on: { click: () => openCreate({ day: k }) } }, icon('plus', { size: 14 })) : null);
+        });
+        return h('div', { class: ['csa-lanes__row', colorOf(p.email)], role: 'row' },
+          h('div', { class: 'csa-lanes__who', role: 'rowheader' }, avatar(p.email), h('span', {}, h('strong', {}, shortName(p.email)), h('small', { class: 'cs-num' }, `${hours(mins)} this week`))),
+          ...cells);
       }));
   }
 
@@ -787,10 +820,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     ...Array.from({ length: (22 - 6) * 4 + 1 }, (_, i) => 6 * 60 + i * 15).map((m) => h('option', { value: m, selected: m === mins }, fmtMins(m))));
 
   /** Create or edit: a tutoring slot, or time off (holiday, day off, event). Opened from Create, a day, or the grid. */
-  function openCreate({ day, startMin, len, slot, event } = {}) {
+  function openCreate({ day, startMin, len, slot, event, off = false } = {}) {
     if (!canWrite()) return;
     closePop();
-    let mode = event ? 'off' : 'slot';
+    let mode = event || off ? 'off' : 'slot';
     const editing = !!(slot || event);
     const sForm = slotForm({ day, startMin, len, slot });
     const eForm = eventForm({ day, event });
@@ -1168,15 +1201,71 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     return h('div', { class: 'csa-stack csa-pagepad' }, box);
   }
 
+  // ----- command palette (Ctrl+K): jump to a date, switch view, find a student or tutor, create -----
+  function openPalette() {
+    if (root.querySelector('.csa-palette')) return;
+    const input = h('input', { class: 'cs-input csa-palette__input', type: 'search', placeholder: 'Type a command, date, student or tutor…', 'aria-label': 'Command', role: 'combobox',
+      'aria-expanded': 'true', 'aria-controls': 'csa-palette-list', autocomplete: 'off', dataset: { testid: 'csa-palette-input' } });
+    const listEl = h('ul', { class: 'csa-palette__list', id: 'csa-palette-list', role: 'listbox', 'aria-label': 'Results' });
+    let items = [], sel = 0;
+    const dlg = h('dialog', { class: ['cs', 'cs-dialog', 'csa-palette'], 'aria-label': 'Command palette', dataset: { testid: 'csa-palette' } }, input, listEl,
+      h('p', { class: 'cs-meta csa-palette__hint' }, '↑ ↓ to move · Enter to run · Esc to close'));
+    const go = (it) => { dlg.close(); it.run(); };
+    const base = () => [
+      ...(canWrite() ? [{ label: 'Create a slot or time off', hint: 'C', ic: 'plus', run: () => openCreate({ day: ymd(cursor) }) }] : []),
+      { label: 'Go to today', hint: 'T', ic: 'calendar', run: goToday },
+      ...[['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['agenda', 'Schedule'], ['tutors', 'Tutors']].map(([id, l]) => ({ label: `${l} view`, ic: 'grid', run: () => setView(id) })),
+      { label: 'Bookings', ic: 'list', run: () => setPage('bookings') },
+      ...(isOwner() ? [{ label: 'People', ic: 'user', run: () => setPage('people') }, { label: 'Policies', ic: 'settings', run: () => setPage('policies') }] : []),
+    ];
+    function parseDate(q) {
+      if (!/\d/.test(q)) return null;
+      const y = new Date().getFullYear();
+      const d = new Date(/\d{4}/.test(q) ? q : `${q} ${y}`);
+      return Number.isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    function update() {
+      const q = input.value.trim().toLowerCase();
+      const out = base().filter((it) => !q || it.label.toLowerCase().includes(q));
+      const d = parseDate(q);
+      if (d) out.unshift({ label: `Go to ${d.toDateString()}`, ic: 'calendar', run: () => { cursor = d; page = 'calendar'; if (view === 'agenda') view = 'day'; paintViews(); paintSide(); paintBody(); } });
+      if (q.length > 1) {
+        tutors().filter((p) => lc(p.name).includes(q) || lc(p.email).includes(q)).slice(0, 4).forEach((p) => out.push({ label: `Show only ${p.name || p.email}`, ic: 'user',
+          run: () => { hiddenTutors.clear(); tutors().forEach((t) => { if (lc(t.email) !== lc(p.email)) hiddenTutors.add(lc(t.email)); }); paintSide(); paintBody(); } }));
+        const seen = new Set();
+        data.bookings.filter((b) => b.status === 'booked' && (lc(b.student_name).includes(q) || lc(b.student_email).includes(q))).forEach((b) => {
+          if (seen.has(lc(b.student_email)) || seen.size >= 4) return; seen.add(lc(b.student_email));
+          out.push({ label: `Find ${b.student_name || b.student_email}`, ic: 'list', run: () => { searchIn.value = b.student_name || b.student_email; query = lc(searchIn.value); page = 'calendar'; paintViews(); paintBody(); } });
+        });
+      }
+      items = out.slice(0, 12); sel = 0;
+      mount(listEl, ...items.map((it, i) => h('li', { role: 'option', id: `csa-pal-${i}`, 'aria-selected': String(i === sel), class: 'csa-palette__item', on: { click: () => go(it), pointermove: () => pick(i) } },
+        icon(it.ic, { size: 16 }), h('span', {}, it.label), it.hint ? h('kbd', {}, it.hint) : null)),
+      items.length ? null : h('li', { class: 'cs-meta csa-palette__none' }, 'Nothing matches. Try a date like "Dec 15", a student or a tutor.'));
+      input.setAttribute('aria-activedescendant', items.length ? 'csa-pal-0' : '');
+    }
+    function pick(i) { sel = i; listEl.querySelectorAll('[role="option"]').forEach((el, j) => el.setAttribute('aria-selected', String(j === i))); input.setAttribute('aria-activedescendant', `csa-pal-${i}`); }
+    input.addEventListener('input', update);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); pick((sel + 1) % items.length); listEl.children[sel]?.scrollIntoView({ block: 'nearest' }); }
+      if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); pick((sel - 1 + items.length) % items.length); listEl.children[sel]?.scrollIntoView({ block: 'nearest' }); }
+      if (e.key === 'Enter' && items[sel]) { e.preventDefault(); go(items[sel]); }
+    });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => dlg.remove());
+    root.append(dlg); dlg.showModal(); update(); input.focus();
+  }
+
   // ----- keyboard -----
   function onKey(e) {
+    if (data && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
     if (!data || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape' && pop) { closePop(); return; }
     const t = e.target;
     if (t && (t.closest?.('input, textarea, select, [contenteditable], dialog') || root.querySelector('dialog[open]'))) return;
     const k = e.key.toLowerCase();
     const map = {
-      t: goToday, c: () => openCreate({ day: ymd(cursor) }), d: () => setView('day'), w: () => setView('week'), m: () => setView('month'), a: () => setView('agenda'),
+      t: goToday, c: () => openCreate({ day: ymd(cursor) }), d: () => setView('day'), w: () => setView('week'), m: () => setView('month'), a: () => setView('agenda'), u: () => setView('tutors'),
       n: () => step(1), j: () => step(1), arrowright: () => step(1), p: () => step(-1), k: () => step(-1), arrowleft: () => step(-1), '/': () => searchIn.focus(),
     };
     if (!map[k] || (page !== 'calendar' && !['/', 'c'].includes(k))) return;

@@ -141,3 +141,7 @@ Then return to the original plan for Phases 4–9.
   Scratch screenshot helper: test/e2e/_shot.mjs (untracked). Next: R2.
 - Fix: your Google photo now shows in Chem Scheduler (header menu button, menu header, your tutor chip); csListAll
   returns me.picture (**Code.gs change: redeploy + raise BACKEND_VERSION in Phase 9**). Rail widened so "Assignments" fits.
+- R2: Tutors view (rows = tutors, columns = days, event banners, hours per tutor, add-slot in empty cells; key U),
+  Ctrl+K command palette (views, today, create, dates like "Dec 15", students, tutors; also in the profile menu),
+  month quick actions (+ open slot, − block off day), taller week grid (64px/hour), sticky all-day banners,
+  hatched open blocks. Next: R3.

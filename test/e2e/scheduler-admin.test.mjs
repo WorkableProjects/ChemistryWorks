@@ -96,7 +96,7 @@ test('owner: month shows holiday and sessions; click a day to add weekly slots a
 
     // Time off from a day cell's + button
     await cell.hover();
-    await cell.getByRole('button', { name: /^Add on/ }).click();
+    await cell.getByRole('button', { name: /^Add an open slot on/ }).click();
     await dlg.waitFor();
     await dlg.locator(tid('csa-create-off')).click();
     const ev = dlg.locator(tid('csa-event-form'));
@@ -123,13 +123,14 @@ test('week view: drag on the grid to draw a slot; drag an open slot to move it (
     await s.page.locator(tid('csa-mini')).getByRole('button', { name: tomorrow.toDateString() }).first().click(); // day view
     await s.page.keyboard.press('w');
     await s.page.locator(tid('csa-timegrid')).waitFor();
+    await s.page.locator('.csa-tgwrap').evaluate((el) => { el.scrollTop = 0; });
     const col = s.page.locator(`.csa-tg__col[data-date="${ymd(tomorrow)}"]`);
     const box = await col.boundingBox();
     // 9:00 to 10:00 (grid starts at 7)
-    await s.page.mouse.move(box.x + 20, box.y + 2 * 48 + 2);
+    await s.page.mouse.move(box.x + 20, box.y + 2 * 64 + 2);
     await s.page.mouse.down();
-    await s.page.mouse.move(box.x + 20, box.y + 2.5 * 48, { steps: 4 });
-    await s.page.mouse.move(box.x + 20, box.y + 3 * 48 + 2, { steps: 4 });
+    await s.page.mouse.move(box.x + 20, box.y + 2.5 * 64, { steps: 4 });
+    await s.page.mouse.move(box.x + 20, box.y + 3 * 64 + 2, { steps: 4 });
     await s.page.mouse.up();
     const dlg = s.page.locator(tid('csa-create-dialog'));
     await dlg.waitFor();
@@ -138,11 +139,12 @@ test('week view: drag on the grid to draw a slot; drag an open slot to move it (
 
     // Move the open 5:00 PM slot down one hour
     const block = s.page.locator('.csa-block[data-id="sl2"]');
+    await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const b = await block.boundingBox();
     await s.page.mouse.move(b.x + 20, b.y + 8);
     await s.page.mouse.down();
     await s.page.mouse.move(b.x + 20, b.y + 30, { steps: 4 });
-    await s.page.mouse.move(b.x + 20, b.y + 8 + 48, { steps: 4 });
+    await s.page.mouse.move(b.x + 20, b.y + 8 + 64, { steps: 4 });
     await s.page.mouse.up();
     // Tomorrow is a holiday in the mock, so the move asks first.
     await s.page.getByRole('button', { name: 'Save anyway' }).click();
