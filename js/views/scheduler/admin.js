@@ -105,26 +105,35 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     setTimeout(() => t.remove(), undo ? 7000 : 3500);
   }
   const titleEl = h('h1', { class: 'csa-title', 'data-view-title': '', dataset: { testid: 'csa-title' } }, 'Chem Scheduler');
-  const searchIn = h('input', { class: 'cs-input csa-search', type: 'search', placeholder: 'Search students, tutors, rooms', 'aria-label': 'Search', dataset: { testid: 'csa-search' },
+  const searchIn = h('input', { class: 'cs-input csa-search', type: 'search', placeholder: 'Search students, tutors, or rooms...', 'aria-label': 'Search', dataset: { testid: 'csa-search' },
     on: { input: () => { query = searchIn.value.trim().toLowerCase(); paintBody(); } } });
-  const viewBtns = h('div', { class: 'cs-tabs csa-views', role: 'group', 'aria-label': 'Calendar view' });
+  const viewBtns = h('div', { class: 'seg csa-views', role: 'group', 'aria-label': 'Calendar view' });
   const navBtns = h('div', { class: 'csa-navbtns' },
     h('button', { type: 'button', class: 'cs-btn cs-btn--secondary cs-btn--sm', dataset: { testid: 'csa-today' }, title: 'Today (T)', on: { click: () => goToday() } }, 'Today'),
-    h('button', { type: 'button', class: 'csa-icon', 'aria-label': 'Previous', title: 'Previous (P)', dataset: { testid: 'csa-prev' }, on: { click: () => step(-1) } }, icon('left', { size: 18 })),
-    h('button', { type: 'button', class: 'csa-icon', 'aria-label': 'Next', title: 'Next (N)', dataset: { testid: 'csa-next' }, on: { click: () => step(1) } }, icon('right', { size: 18 })));
+    h('span', { class: 'csa-stepper' },
+      h('button', { type: 'button', class: 'csa-icon', 'aria-label': 'Previous', title: 'Previous (P)', dataset: { testid: 'csa-prev' }, on: { click: () => step(-1) } }, icon('left', { size: 18 })),
+      h('button', { type: 'button', class: 'csa-icon', 'aria-label': 'Next', title: 'Next (N)', dataset: { testid: 'csa-next' }, on: { click: () => step(1) } }, icon('right', { size: 18 }))));
   const side = h('aside', { class: 'csa-side', 'aria-label': 'Calendars and pages' });
   const body = h('div', { class: 'csa-main' });
   const meLine = h('p', { class: 'cs-meta csa-me' });
+  // Settings gear: a quick-switch menu (all apps, policies, feed link) instead of a bare Apps link.
+  const menuItem = (label, ic, testid, onClick) => h('button', { type: 'button', class: 'csa-menuitem', role: 'menuitem', dataset: { testid }, on: { click: () => { closePop(); onClick(); } } }, icon(ic, { size: 16 }), label);
   const back = opts.standalone === false ? null
-    : h('a', { href: './', class: 'cs-btn cs-btn--ghost cs-btn--sm', 'aria-label': 'Apps', dataset: { testid: 'csa-apps' },
-      on: { click: (e) => { e.preventDefault(); ctx.navigate(ctx.__fromApps ? 'apps' : 'landing'); } } }, icon('grid', { size: 16 }), h('span', { class: 'csa-hide-sm' }, 'Apps'));
+    : h('button', { type: 'button', class: 'csa-icon csa-gear', 'aria-label': 'Settings and apps', 'aria-haspopup': 'menu', title: 'Settings and apps', dataset: { testid: 'csa-gear' },
+      on: { click: (e) => {
+        if (pop && pop.anchor === e.currentTarget) { closePop(); return; }
+        openPop(h('div', { class: 'csa-menulist', role: 'menu', 'aria-label': 'Settings and apps' },
+          isOwner() ? menuItem('Policies', 'settings', 'csa-tab-policies', () => setPage('policies')) : null,
+          canWrite() ? menuItem('Calendar feed link', 'external', 'csa-tab-feed', () => setPage('feed')) : null,
+          menuItem('All apps', 'grid', 'csa-apps', () => ctx.navigate(ctx.__fromApps ? 'apps' : 'landing'))), e.currentTarget, { below: true, label: 'Settings and apps' });
+      } } }, icon('settings', { size: 20 }));
   const lockup = h('span', { class: 'csa-brand' },
     h('img', { class: 'cs-page__lockup cs-lockup-light', src: 'assets/brand/cs/cs-lockup.svg', alt: 'Chem Scheduler', width: 160, height: 28 }),
     h('img', { class: 'cs-page__lockup cs-lockup-dark', src: 'assets/brand/cs/cs-lockup-dark.svg', alt: '', width: 160, height: 28 }));
   const menuBtn = h('button', { type: 'button', class: 'csa-icon csa-menu', 'aria-label': 'Show the side panel', 'aria-expanded': 'false',
     on: { click: () => { sideOpen = !sideOpen; root.classList.toggle('csa--side-open', sideOpen); menuBtn.setAttribute('aria-expanded', String(sideOpen)); } } }, icon('menu', { size: 20 }));
   const top = h('header', { class: 'csa-top' },
-    h('div', { class: 'csa-top__left' }, menuBtn, lockup, navBtns, titleEl),
+    h('div', { class: 'csa-top__left' }, menuBtn, lockup, h('div', { class: 'csa-datectl' }, navBtns, titleEl)),
     h('div', { class: 'csa-top__right' }, searchIn, viewBtns, back));
   const root = h('main', { class: ['cs', 'csa', 'csa-app'], dataset: { testid: 'csa-root' } }, top, h('div', { class: 'csa-layout' }, side, body), toasts);
   mount(host, root);
@@ -242,7 +251,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const onCal = page === 'calendar';
     navBtns.hidden = !onCal; viewBtns.hidden = !onCal;
     mount(viewBtns, ...[['day', 'Day', 'D'], ['week', 'Week', 'W'], ['month', 'Month', 'M'], ['agenda', 'Schedule', 'A']].map(([id, label, key]) =>
-      h('button', { type: 'button', class: 'cs-tab', 'aria-pressed': String(view === id), title: `${label} (${key})`, dataset: { testid: `csa-view-${id}` },
+      h('button', { type: 'button', class: 'seg__btn', 'aria-pressed': String(view === id), title: `${label} (${key})`, dataset: { testid: `csa-view-${id}` },
         on: { click: () => setView(id) } }, label)));
   }
   function paintTitle() {
@@ -286,30 +295,40 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const wk = weekStart(new Date()), wkEnd = addDays(wk, 7);
     const load7 = (email) => {
       const list = data.slots.filter((s) => s.status !== 'cancelled' && hasTutor(s, email) && new Date(s.start) >= wk && new Date(s.start) < wkEnd);
-      return { mins: list.reduce((n, s) => n + minutesBetween(s.start, s.end), 0), booked: list.filter((s) => bookingsOf(s).length).length };
+      const booked = list.filter((s) => bookingsOf(s).length);
+      return { mins: list.reduce((n, s) => n + minutesBetween(s.start, s.end), 0), booked: booked.length, bookedMins: booked.reduce((n, s) => n + minutesBetween(s.start, s.end), 0) };
     };
-    const check = (key, label, cls) => h('label', { class: 'csa-check' },
-      h('input', { type: 'checkbox', checked: show[key], on: { change: (e) => { show[key] = e.target.checked; paintBody(); } } }), h('span', { class: ['csa-sw', cls] }), h('span', {}, label));
-    const pageBtn = (id, label, ic) => h('button', { type: 'button', class: 'csa-nav', 'aria-current': page === id ? 'page' : null, dataset: { testid: `csa-tab-${id}` },
-      on: { click: () => setPage(id) } }, icon(ic, { size: 18 }), label);
+    // Filters are toggle pills; tutors are toggles with their colour, name and a weekly-hours bar (booked share of slot time).
+    const pill = (key, label, cls) => h('button', { type: 'button', class: ['toggle-pill', 'csa-pill', cls], 'aria-pressed': String(show[key]), dataset: { testid: `csa-show-${key}` },
+      on: { click: (e) => { show[key] = !show[key]; e.currentTarget.setAttribute('aria-pressed', String(show[key])); paintBody(); } } }, h('span', { class: 'toggle-pill__dot', 'aria-hidden': 'true' }), label);
+    const pageBtn = (id, label, ic, badge) => h('button', { type: 'button', class: 'csa-nav', 'aria-current': page === id ? 'page' : null, dataset: { testid: `csa-tab-${id}` },
+      on: { click: () => setPage(id) } }, icon(ic, { size: 18 }), h('span', { class: 'csa-nav__label' }, label),
+    badge ? h('span', { class: 'csa-nav__badge cs-num', 'aria-label': `${badge} to check` }, String(badge)) : null);
+    const flagged = flaggedCount();
     mount(side,
+      h('nav', { class: 'csa-group csa-primarynav', 'aria-label': 'Manage' },
+        pageBtn('calendar', 'Calendar', 'calendar'), pageBtn('bookings', 'Bookings', 'list', flagged),
+        isOwner() ? [pageBtn('assignments', 'Assignments', 'layers'), pageBtn('people', 'People', 'user')] : null),
       canWrite() ? h('button', { type: 'button', class: 'csa-create', dataset: { testid: 'csa-create' }, title: 'Create (C)', on: { click: () => openCreate({ day: ymd(cursor) }) } },
-        icon('plus', { size: 22 }), 'Create') : null,
+        icon('plus', { size: 18 }), 'Create') : null,
       miniCal(),
       h('div', { class: 'csa-group' }, h('h2', { class: 'csa-group__title' }, 'Show'),
-        check('open', 'Open slots', 'csa-sw--open'), check('booked', 'Booked sessions', 'csa-sw--booked'), check('off', 'Holidays and days off', 'csa-sw--off')),
+        h('div', { class: 'csa-pills', role: 'group', 'aria-label': 'Show on the calendar' },
+          pill('open', 'Open slots', 'csa-pill--open'), pill('booked', 'Booked', 'csa-pill--booked'), pill('off', 'Holidays', 'csa-pill--off'))),
       tutors().length ? h('div', { class: 'csa-group' }, h('h2', { class: 'csa-group__title' }, 'Tutors', h('span', { class: 'cs-meta' }, 'this week')),
         ...tutors().map((p) => {
           const w = load7(p.email);
-          return h('label', { class: 'csa-check csa-tutor', title: `${w.booked} booked of ${hours(w.mins)} in slots this week` },
-            h('input', { type: 'checkbox', checked: !hiddenTutors.has(lc(p.email)), on: { change: (e) => { if (e.target.checked) hiddenTutors.delete(lc(p.email)); else hiddenTutors.add(lc(p.email)); paintBody(); } } }),
-            h('span', { class: ['csa-sw', colorOf(p.email)] }), avatar(p.email), h('span', { class: 'csa-tutor__name' }, p.name || p.email),
-            h('span', { class: 'csa-tutor__load cs-num' }, `${w.booked}/${hours(w.mins)}`));
+          const on = !hiddenTutors.has(lc(p.email));
+          const pct = w.mins ? Math.round((w.bookedMins / w.mins) * 100) : 0;
+          return h('button', { type: 'button', class: ['csa-tutor', colorOf(p.email)], 'aria-pressed': String(on), dataset: { testid: 'csa-tutor' },
+            'aria-label': `${p.name || p.email}: ${hours(w.mins)} of slots this week, ${w.booked} booked. ${on ? 'Shown' : 'Hidden'} on the calendar.`,
+            on: { click: () => { if (on) hiddenTutors.add(lc(p.email)); else hiddenTutors.delete(lc(p.email)); paintSide(); paintBody(); } } },
+          avatar(p.email),
+          h('span', { class: 'csa-tutor__text' },
+            h('span', { class: 'csa-tutor__name' }, p.name || p.email),
+            h('span', { class: 'csa-tutor__bar', 'aria-hidden': 'true' }, h('span', { style: `width: ${pct}%` }))),
+          h('span', { class: 'csa-tutor__load cs-num', 'aria-hidden': 'true' }, hours(w.mins)));
         })) : null,
-      h('nav', { class: 'csa-group', 'aria-label': 'Manage' }, h('h2', { class: 'csa-group__title' }, 'Manage'),
-        pageBtn('calendar', 'Calendar', 'calendar'), pageBtn('bookings', `Bookings${flaggedCount() ? ` (${flaggedCount()} to check)` : ''}`, 'list'),
-        isOwner() ? [pageBtn('assignments', 'Assignments', 'layers'), pageBtn('people', 'People', 'user'), pageBtn('policies', 'Policies', 'settings')] : null,
-        canWrite() ? pageBtn('feed', 'Feed link', 'external') : null),
       meLine);
   }
   const flaggedCount = () => data.bookings.filter((b) => b.flagged && b.status === 'booked' && new Date(b.end) > Date.now()).length;
@@ -550,17 +569,17 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
 
   // ----- quick-view card -----
   function closePop() { if (pop) { const p = pop; pop = null; p.el.remove(); document.removeEventListener('pointerdown', p.outside, true); p.anchor?.isConnected && p.anchor.focus?.({ preventScroll: true }); } }
-  function openPop(content, anchor) {
+  function openPop(content, anchor, { below = false, label = 'Details' } = {}) {
     closePop();
-    const el = h('div', { class: 'cs csa-pop', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'Details', tabindex: '-1', dataset: { testid: 'csa-pop' },
+    const el = h('div', { class: ['cs', 'csa-pop', below ? 'csa-pop--menu' : ''], role: 'dialog', 'aria-modal': 'false', 'aria-label': label, tabindex: '-1', dataset: { testid: 'csa-pop' },
       on: { keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } } } },
     h('div', { class: 'csa-pop__bar' }, h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Close', on: { click: closePop } }, icon('x', { size: 16 }))),
     content);
     root.append(el);
     const r = anchor.getBoundingClientRect();
     const w = el.offsetWidth, hgt = el.offsetHeight;
-    let left = r.right + 8; if (left + w > innerWidth - 8) left = Math.max(8, r.left - w - 8);
-    let topY = Math.min(innerHeight - hgt - 8, Math.max(8, r.top));
+    let left = below ? Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) : r.right + 8; if (left + w > innerWidth - 8) left = Math.max(8, r.left - w - 8);
+    let topY = below ? r.bottom + 6 : Math.min(innerHeight - hgt - 8, Math.max(8, r.top));
     el.style.left = `${left}px`; el.style.top = `${topY}px`;
     const outside = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePop(); };
     document.addEventListener('pointerdown', outside, true);

@@ -12,9 +12,10 @@ To continue: "Continue v8, Phase N" (see the status column).
 | # | Phase | Status |
 |---|-------|--------|
 | 0 | Shared tokens + components (base.css) | done |
-| 1 | Scheduler v2: shell (sidebar, header, nav, filters, Create) | todo |
-| 2 | Scheduler v2: calendar content (banners, pastels, slots, quick-add) | todo |
-| 3 | Scheduler v2: mobile, a11y, roles, states, extras + e2e | todo |
+| 1 | Scheduler v2: shell refresh (superseded by R1–R3, kept as base) | done |
+| R1 | CS v2 redesign: new frame (rail, command bar, Up-next strip, inspector) + month with spanning banners | todo |
+| R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | todo |
+| R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | todo |
 | 4 | App: landing, home, settings, notifications, What's new | todo |
 | 5 | App: practice runner, question types, tools | todo |
 | 6 | App: game modes, results, print/export | todo |
@@ -30,6 +31,35 @@ To continue: "Continue v8, Phase N" (see the status column).
   `.badge`, `.tooltip`, skeleton variants (block, text line, calendar cell). Focus rings, 44px touch targets.
 - `.tnum` utility; apply tabular-nums to scores, timers, XP, leaderboards, tables.
 - Primary brand accent stays teal/navy (`--brand-teal-ink` for actions) — one primary action colour app-wide.
+
+## Chem Scheduler v2 redesign (replaces Phases 2–3; user asked for a true v2, not a refresh)
+
+Direction: a scheduler built around *coverage* (who is available when, what is still open) rather than a
+Google Calendar copy. Covers every #54 requirement; the extras are the new parts.
+
+Frame
+- **Icon rail** (64px) on the left for Calendar / Bookings / Assignments / People (labels on hover + in a
+  256px expanded state the user can pin). Replaces the long sidebar; frees width for the calendar.
+- **Command bar** header: brand, grouped date controls (Today · ‹ › · Month Year), segmented
+  Day / Week / Month / Schedule / **Tutors**, search ("Search students, tutors, or rooms..."), primary
+  **+ Create**, settings gear menu.
+- **Up-next strip** under the header: the next 3 sessions as cards ("3:00p · Sam Lee with Jayden M. · Rm 12 ·
+  in 25 min") plus this week's coverage: open / booked / total hours. Collapsible.
+- **Filter + tutor bar**: toggle pills (Open, Booked, Holidays) and tutor chips with accent dot and a
+  weekly-hours ring; click to isolate a tutor.
+- **Inspector panel** docked right (slides over below 1200px): selecting a slot, booking or event opens its
+  details and actions there instead of a floating popover. Keyboard: Esc closes, focus returns.
+
+Calendar
+- Month: week rows with **spanning banners** for multi-day events (lane-packed), pastel event colours,
+  cream day-off cells, per-day **coverage meter** (open vs booked bar), slot badges `5:00p · Jayden M.`
+  (open = dashed + hollow dot, booked = filled + check icon + student/topic), hover `+` quick-add.
+- Week/Day: spanning all-day banners, ultra-light grid, open blocks hatched/dashed, booked solid.
+- **Tutors view** (new): rows = tutors, columns = days of the week, blocks per slot — a coverage board for
+  spotting gaps and double-booking.
+- **Command palette** (Ctrl+K or /): jump to date, find a student/tutor, create slot, switch view.
+
+Then return to the original plan for Phases 4–9.
 
 ## Phase 1 — Scheduler v2 shell (#54 §2, §3, §4 grid/type)
 - Sidebar 256px; no clipping of tutor names/hours; hours as small progress bars, not fractions.
@@ -102,3 +132,6 @@ To continue: "Continue v8, Phase N" (see the status column).
 (Each phase appends: what was done, anything deferred, backend impact.)
 - Phase 0: added event pastel, grid-line, segmented-control tokens (light + dark) and `.seg`, `.toggle-pill`,
   `.btn--create`, `.ev-chip`, `.skel`, `.tip`, `.tnum` to css/base.css; contrast tests for the new pairs. No backend impact.
+- Phase 1: shell refresh (grouped date controls, segmented views, gear quick-switch menu holding Policies/Feed/All apps,
+  nav at top of sidebar, toggle-pill filters, primary Create, tutor rows with hours bars, ultra-light grid lines).
+  User then asked for a full redesign: plan rewritten as R1–R3.

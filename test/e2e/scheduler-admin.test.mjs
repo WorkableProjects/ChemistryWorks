@@ -45,6 +45,7 @@ test('teacher launcher opens ChemWorks or Chem Scheduler directly; the ChemWorks
     await s.page.locator(tid('app-cs')).click();
     await s.page.locator(tid('csa-month')).waitFor();
     assert.match(s.page.url(), /admin=true&app=cs/);
+    await s.page.locator(tid('csa-gear')).click();
     await s.page.locator(tid('csa-apps')).click();
     await s.page.locator(tid('app-cw')).click();
     await s.page.locator(tid('admin')).waitFor();
@@ -169,6 +170,7 @@ test('bookings filters, assignments, policies preview', async () => {
     await s.page.locator(tid('csa-assign')).locator('select').selectOption('ana@x.org');
     await s.page.waitForFunction(() => document.querySelector('.cs-toast'));
     assert.deepEqual(st.calls.filter((c) => c.action === 'csSaveAssignment').map((c) => [c.classId, c.tutorEmail]), [['c1', 'ana@x.org']]);
+    await s.page.locator(tid('csa-gear')).click();
     await s.page.locator(tid('csa-tab-policies')).click();
     const pol = s.page.locator(tid('csa-policies'));
     assert.match(await pol.textContent(), /Students can cancel up to 12 hours before/);
@@ -203,6 +205,7 @@ test('feed link and the at-risk students list in ChemWorks', async () => {
       return base(b);
     };
     await openApp(s);
+    await s.page.locator(tid('csa-gear')).click();
     await s.page.locator(tid('csa-tab-feed')).click();
     await s.page.waitForFunction(() => document.querySelector('[data-testid="csa-feed-url"]')?.value.endsWith('k=tok1'));
     await s.page.getByRole('button', { name: 'Make a new link' }).click();
