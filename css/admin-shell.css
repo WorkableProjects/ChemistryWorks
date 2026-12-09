@@ -360,3 +360,14 @@
 .bld2 .adm-qgroup__title { font-family: var(--font-display); font-size: 17px; }
 .bld2 .adm-q:not(.is-open) .adm-q__preview { display: none; }
 .bld2 .adm-qgroup__pts { font-family: var(--font-body); font-size: 13px; }
+@media (max-width: 640px) {
+  .bld-titlebar { padding: 14px; }
+  .bld-title { align-items: flex-start; gap: 12px; }
+  .bld-title__code { min-width: 48px; height: 48px; font-size: 11px; }
+  .bld-title__name { font-size: 19px; }
+  .bld-titlebar .adm-toolbar { flex-wrap: wrap; }
+  .bld-setup__summary { padding: 10px 14px; }
+  .bld-peek { padding: 2px 14px 14px 20px; }
+  .bld2 .adm-q__inner { padding-left: 12px; }
+}
+.bld-title__text, .bld-setup__meta { min-width: 0; overflow-wrap: anywhere; }

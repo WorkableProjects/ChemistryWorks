@@ -585,8 +585,6 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 .runner-footer__end { gap: 8px; }
 .runner-footer .runner-actions .btn { min-width: 96px; }
 .runner-footer .runner-actions [data-testid="review-btn"] { display: none; }
-.runner-footer [data-testid="submit-btn"] { display: none; }
-.runner-footer .runner-actions [data-testid="next-btn"].btn--success ~ * , .runner-footer .runner-actions .btn--success { }
 
 /* Question map: a pop-up above the bottom bar (every width). */
 .nav-overlay { display: block !important; position: absolute; inset: 0; background: rgb(11 31 58 / 0.28); opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease); }
@@ -640,3 +638,8 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
     repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--paper-rule) 70%, transparent) 31px 32px); }
   .runner--focus .q-split { min-height: 0; }
 }
+
+/* Submit stays in the bottom bar as the final step, styled as the quiet secondary action. */
+.runner-footer [data-testid="submit-btn"] { background: transparent; color: var(--paper-ink); border: 1.5px solid var(--paper-ink); }
+.runner-footer [data-testid="submit-btn"]:hover { background: var(--paper-2); }
+@media (max-width: 900px) { .runner-footer [data-testid="submit-btn"] .icon { display: none; } .runner-footer [data-testid="prev-btn"] { display: none; } }

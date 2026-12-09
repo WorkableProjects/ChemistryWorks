@@ -47,7 +47,7 @@ async function gotoCard(page, id) {
   }
 }
 
-test('1920px: the runner, modes and results fill the width; 3 option columns; 75ch prompt; no sideways scroll', () => withSession(env, { viewport: { width: 1920, height: 1080 } }, async (s) => {
+test('1920px: the test console fills the width; options in one list; prompt within 75ch; no sideways scroll', () => withSession(env, { viewport: { width: 1920, height: 1080 } }, async (s) => {
   const { page } = s;
   s.serveTest(CODE, layoutTest());
   await startTest(s, CODE);
@@ -55,9 +55,8 @@ test('1920px: the runner, modes and results fill the width; 3 option columns; 75
 
   assert.ok(await widthOf(page.locator('.runner-main')) >= 1920 * 0.9, '.runner-main fills the viewport');
   assert.ok(await widthOf(page.locator('.runner-footer__inner')) >= 1920 * 0.9, 'the footer spreads across the bar');
-  assert.ok(await widthOf(page.locator('.runner-bar__inner')) >= 1920 * 0.9, 'the runner bar fills the viewport');
-
-  assert.equal(await trackCount(page.locator('.q-choices__list--cols').first()), 3, 'four short options render in 3 columns');
+  // 8.0 console: answers are one list on the answer side of the split screen.
+  assert.equal(await trackCount(page.locator('.q-choices__list').first()), 1, 'options read as one list');
   assert.equal(await trackCount(activeCard(page).locator(tid('q-split'))), 2, 'a split type shows prompt and answer side by side');
 
   const measure = await activeCard(page).locator('.q-text').first().evaluate((el) => {
@@ -109,34 +108,34 @@ test('the feedback page fills the width too', () => withSession(env, { viewport:
   assert.ok(w >= 1920 * 0.9, `.feedback is ${w}px`);
 }));
 
-test('1280px with the rail open: the content fills the rest of the width', () => withSession(env, { viewport: { width: 1280, height: 800 } }, async (s) => {
+test('1280px with the question map open: it pops up over the bottom bar and the content keeps the full width', () => withSession(env, { viewport: { width: 1280, height: 800 } }, async (s) => {
   const { page } = s;
   s.serveTest(CODE, layoutTest());
   await startTest(s, CODE);
-  await page.locator(tid('navigator-toggle')).click();
+  await page.locator(tid('qnav-btn')).click();
   await page.locator(`${tid('navigator')}.is-open`).waitFor();
-  await settled(page, tid('navigator')); // the rail slides in over 320 ms
+  await settled(page, tid('navigator'));
   await nextFrames(page);
-  const { left, right, rail } = await page.evaluate(() => {
+  const { left, right, map, footer } = await page.evaluate(() => {
     const m = document.querySelector('.runner-main').getBoundingClientRect();
     const d = document.querySelector('[data-testid="navigator"]').getBoundingClientRect();
-    return { left: m.left, right: m.right, rail: d.right };
+    const f = document.querySelector('.runner-footer').getBoundingClientRect();
+    return { left: m.left, right: m.right, map: d, footer: f.top };
   });
-  assert.ok(left >= rail, 'the content starts to the right of the rail');
-  assert.ok(left - rail <= 48, `the content sits beside the rail (gap ${left - rail}px)`);
-  assert.ok(right >= 1280 - 1, `the content reaches the right edge (${right})`);
+  assert.ok(left <= 1 && right >= 1280 - 1, `the content keeps the full width (${left}–${right})`);
+  assert.ok(map.bottom <= footer + 1, 'the map sits above the bottom bar');
+  assert.ok(Math.abs((map.left + map.right) / 2 - 640) <= 2, 'the map is centred');
   assert.ok(await noHorizontalScroll(page));
   await shot(page, 'runner-1280-rail-light');
 }));
 
-test('360px: one column, no horizontal scroll, the old gutters', () => withSession(env, { viewport: { width: 360, height: 800 } }, async (s) => {
+test('360px: one column, no horizontal scroll, prompt stacked over answers', () => withSession(env, { viewport: { width: 360, height: 800 } }, async (s) => {
   const { page } = s;
   s.serveTest(CODE, layoutTest());
   await startTest(s, CODE);
   assert.ok(await noHorizontalScroll(page));
-  assert.equal(await page.locator('.runner-main').evaluate((el) => getComputedStyle(el).paddingLeft), '14px');
   assert.equal(await trackCount(page.locator('.q-choices__list').first()), 1, 'options stack in one column');
-  assert.equal(await activeCard(page).locator(tid('q-split')).evaluate((el) => getComputedStyle(el).display), 'block');
+  assert.equal(await trackCount(activeCard(page).locator(tid('q-split'))), 1, 'prompt sits above the answers');
   await gotoCard(page, 'q3');
   assert.ok(await noHorizontalScroll(page), 'matching fits at 360px');
   await shot(page, 'runner-360-light');

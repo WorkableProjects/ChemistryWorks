@@ -105,7 +105,7 @@ function mountRunner(root, rt) {
     : null;
   const lateEl = test.instance?.late ? h('div', { class: 'notice notice--warning', role: 'note', dataset: { testid: 'late-notice' } }, icon('clock'),
     h('span', {}, 'This test is past its due date. Your teacher accepts late work, but a late penalty may apply.')) : null;
-  const mainEl = h('main', { class: 'runner-main' }, announceEl, lateEl, rt.stage, rt.announcer);
+  const mainEl = h('main', { class: 'runner-main' }, h('h1', { class: 'sr-only', tabindex: '-1', dataset: { viewTitle: '' } }, test.title), announceEl, lateEl, rt.stage, rt.announcer);
   rt.runnerEl = h('div', { class: ['runner', preview && 'runner--preview'], dataset: { testid: 'runner' } },
     h('div', { class: 'runner-top' }, rt.header, rt.runnerBar, rt.progressBar, rt.previewBanner, rt.netBanner?.el),
     rt.refPane ? h('div', { class: 'runner-split', dataset: { testid: 'runner-split' } }, mainEl, rt.refPane.el) : mainEl,
