@@ -354,3 +354,7 @@ window.addEventListener('error', (e) => console.error('[ChemistryWorks]', e.erro
 if (!navigator.webdriver) installErrorReporting(CONFIG);
 ensureCss('print', { media: 'print' }); // never blocks rendering; the export and print views rely on it
 start();
+
+// App-wide connection state: a calm notice when the device goes offline, and when it comes back.
+window.addEventListener('offline', () => toast('You are offline. Your work is saved on this device and will sync when you reconnect.', { type: 'warning' }));
+window.addEventListener('online', () => toast('Back online. Syncing your work.', { type: 'success' }));

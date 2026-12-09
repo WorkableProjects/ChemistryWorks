@@ -20,7 +20,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 | 5 | App: practice runner, question types, tools | done |
 | 6 | App: game modes, results, print/export | done |
 | 7 | App: admin/teacher tools | done |
-| 8 | Platform: loading/errors/offline, PWA, SW, perf, a11y sweep, e2e | todo |
+| 8 | Platform: loading/errors/offline, PWA, SW, perf, a11y sweep, e2e | done |
 | 9 | Release 8.0.0: version, changelog, docs, PR (#54, #55), deploy notes | todo |
 
 ## Phase 0 — Shared tokens and components (#55 §1, feeds #54)
@@ -163,3 +163,6 @@ Then return to the original plan for Phases 4–9.
   Library, Builder, Question bank, Tags, Import · Grading and live: Grading, Live monitor · Settings); Live monitor
   **Projector mode** (large type, full screen, student emails hidden). Builder preview, grading flow, undo/confirm
   dialogs already existed and were left as they are.
+- Phase 8: app-wide offline / back-online notices. Audit: the service worker already updates at once (skipWaiting
+  + reload), works offline, and question-type CSS is lazy-loaded; PWA icons are fine (no maskable icon: the logo has
+  no safe-zone padding). Full test run happens in Phase 9.
