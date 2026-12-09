@@ -42,3 +42,7 @@ import './orbital.js';
 import './graph.js';
 import './short.js';
 import './open.js';
+import './instrument.js';
+import './density.js';
+import './percenterror.js';
+import './precision.js';
