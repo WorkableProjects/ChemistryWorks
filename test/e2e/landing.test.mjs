@@ -10,7 +10,13 @@ test('unauthenticated visitor sees the sign-in card only', () => withSession(env
   await page.goto(url + '/');
   await page.locator(tid('signin-card')).waitFor();
   assert.equal(await page.locator(tid('home')).count(), 0);
-  assert.match(await page.locator(tid('signin-card')).textContent(), /Sign in with Google/);
+  assert.match(await page.locator(tid('signin-card')).textContent(), /Sign in.*Student.*Teacher.*Tutor/s);
+  // Teacher and tutor tabs point to their own sign-in; the student form is hidden meanwhile.
+  await page.locator(tid('role-tutor')).click();
+  assert.match(await page.locator(tid('role-go-tutor')).getAttribute('href'), /admin=true&app=cs/);
+  assert.equal(await page.locator(tid('demo-name')).isVisible(), false);
+  await page.locator(tid('role-student')).click();
+  assert.equal(await page.locator(tid('demo-name')).isVisible(), true);
 }));
 
 test('demo sign-in rejects a bad email and a missing name', () => withSession(env, {}, async ({ page, url }) => {
