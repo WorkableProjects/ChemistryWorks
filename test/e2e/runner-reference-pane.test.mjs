@@ -198,9 +198,13 @@ test('narrow viewport: pane stacks above the questions, collapsed, and the test 
   assert.ok(await page.locator(tid('ref-toggle')).isVisible());
   assert.ok(!(await page.locator(tid('pt-Fe')).isVisible()), 'body hidden while collapsed');
   assert.ok(!(await page.locator(tid('ref-resizer')).isVisible()), 'resizer hidden when stacked');
-  const p = await box(pane);
-  const c = await box(activeCard(page).first());
-  assert.ok(p.y + p.height <= c.y + 1, 'pane is above the questions');
+  // Measure both in one frame: separate boundingBox() calls can straddle a scroll or layout shift.
+  const gap = await page.evaluate(() => {
+    const p = document.querySelector('[data-testid="reference-pane"]').getBoundingClientRect();
+    const c = document.querySelector('[data-testid="question-card"].is-active').getBoundingClientRect();
+    return c.top - p.bottom;
+  });
+  assert.ok(gap >= -1, `pane is above the questions (gap ${gap})`);
   assert.ok(await noHorizontalScroll(page), 'no horizontal page scroll');
 
   await page.locator(tid('ref-toggle')).click();
