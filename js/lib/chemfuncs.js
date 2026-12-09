@@ -12,6 +12,7 @@ import { normalizeFormula } from './formula.js';
 const MASS = new Map(ELEMENTS.map((e) => [e.symbol, Number(String(e.mass).replace(/[()]/g, ''))]));
 
 export const GAS_CONSTANT = 0.082057; // L·atm / (mol·K)
+export const STP_MOLAR_VOLUME = 22.4; // L/mol of an ideal gas at STP
 const AVOGADRO = 6.022e23;
 export const KW = 1e-14;
 
