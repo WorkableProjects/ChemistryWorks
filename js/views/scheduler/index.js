@@ -14,10 +14,12 @@ const ERRORS = {
   invalid_time: 'That time is no longer available.',
   cancel_closed: 'This session can no longer be cancelled here. Talk to your tutor.',
   no_backend_url: 'The scheduler is not connected yet.',
+  outside_window: 'You can only book times in this week\'s booking window, Saturday to Friday. Reload to see the current week.',
 };
+const OFFLINE = 'Could not reach the server. Check your connection and try again.';
 const errText = (res) => (res.error === 'limit_reached'
-  ? `You can book ${res.data?.max || 1} session${(res.data?.max || 1) === 1 ? '' : 's'} per week.`
-  : ERRORS[res.error] || 'Something went wrong. Try again in a moment.');
+  ? `You can book ${res.data?.max || 1} session${(res.data?.max || 1) === 1 ? '' : 's'} per week (Saturday to Friday).`
+  : ERRORS[res.error] || (res.unavailable ? OFFLINE : 'Something went wrong. Try again in a moment.'));
 
 /** A one-event .ics file for a booked session (client-side only; works with Google, Apple and Outlook calendars). */
 export function icsFor(sess) {
@@ -135,7 +137,7 @@ export function render(root, ctx, params = {}) {
     for (const t of data.times) (byDay[localDate(t.start)] ||= []).push(t);
     if (!data.times.length && !mine.length) {
       return h('div', { class: 'cs-empty cs-panel', dataset: { testid: 'cs-empty' } }, icon('calendar', { size: 20 }),
-        h('p', {}, 'No open times this week. New times are usually posted by Sunday.'));
+        h('p', {}, 'No open times this week. New times are usually posted by Sunday.'), windowNote(days));
     }
     const { first, last } = hourRange([...data.times, ...mine]);
     const hours = last - first;
@@ -181,8 +183,11 @@ export function render(root, ctx, params = {}) {
               'aria-label': `Open: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } },
               fmtTime(t.start), (t.titles || []).length ? ` · ${t.titles.join(' / ')}` : ''))));
       }));
-    return h('div', {}, week, agenda);
+    return h('div', {}, windowNote(days), week, agenda);
   }
+  /** Which days can be booked: students may book only this Saturday-to-Friday window, and new times open each week. */
+  const windowNote = (days) => h('p', { class: 'cs-meta cs-window', dataset: { testid: 'cs-window' } },
+    `You can book times from ${fmtDay(days[0])} to ${fmtDay(days.at(-1))}. Next week's times open on Saturday.`);
 
   // ----- Booking dialog -----
   function openBooking(t, trigger) {
@@ -218,7 +223,7 @@ export function render(root, ctx, params = {}) {
       const res = await call('csBook', { start: t.start, end: t.end, testId: params.testId || '',
         note: [topic.value.trim(), note.value.trim()].filter(Boolean).join(' — ') });
       book.removeAttribute('aria-busy'); book.disabled = false;
-      if (!res.ok) { err.textContent = errText(res); if (res.error === 'slot_taken') load(); return; }
+      if (!res.ok) { err.textContent = errText(res); if (res.error === 'slot_taken' || res.error === 'outside_window') load(); return; }
       dlg.close();
       showToast(`Booked for ${fmtWhen(res.data.booking.start)}`);
       tab = 'sessions';

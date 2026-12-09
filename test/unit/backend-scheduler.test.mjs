@@ -65,7 +65,8 @@ test('window: only Saturday–Friday of this week, future only; per-window limit
   addSlot(tutorA, 22, 16); // next Sunday, outside window
   addSlot(tutorA, 20, 16); addSlot(tutorA, 20, 18);
   assert.equal(S(stu, { action: 'csGetWeek' }).times.length, 2);
-  assert.equal(S(stu, { action: 'csBook', start: iso(22, 16), end: iso(22, 17) }).error, 'slot_taken');
+  assert.equal(S(stu, { action: 'csBook', start: iso(22, 16), end: iso(22, 17) }).error, 'outside_window'); // clearer than slot_taken (#65)
+  assert.equal(S(stu, { action: 'csBook', start: iso(20, 22), end: iso(20, 23) }).error, 'slot_taken'); // nothing there at all
   assert.equal(S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
   assert.equal(S(stu, { action: 'csBook', start: iso(20, 18), end: iso(20, 19) }).error, 'limit_reached');
 });
@@ -334,4 +335,245 @@ test('Discord pings: bookings ping the session\'s tutors; other changes do not p
   assert.equal(post.content, '<@111111>');
   S(owner, { action: 'csSaveEvent', event: { title: 'Break', type: 'holiday', start_date: '2026-11-25' } });
   assert.equal(g.discord.at(-1).body.content, undefined);
+});
+
+// ===== Custom start/end times (#57) =====
+const at = (d, h, m) => new Date(Date.UTC(2026, 10, d, h, m)).toISOString();
+test('custom times: 3:10 to 4:25 saves with exactly those times; 5 minutes is the shortest and 4 hours the longest', () => {
+  const r = S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(20, 15, 10), end: at(20, 16, 25) }] });
+  assert.equal(r.result, 'success');
+  assert.deepEqual([r.slots[0].start, r.slots[0].end], [at(20, 15, 10), at(20, 16, 25)]);
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(20, 15, 0), end: at(20, 15, 5) }] }).result, 'success');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(20, 15, 0), end: at(20, 15, 4) }] }).error, 'invalid_time');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(21, 10, 0), end: at(21, 14, 0) }] }).result, 'success');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(21, 10, 0), end: at(21, 14, 5) }] }).error, 'invalid_time');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(22, 16, 0), end: at(22, 16, 0) }] }).error, 'invalid_time');
+});
+test('custom times: a student can book the odd-length session at its exact time', () => {
+  S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(20, 15, 10), end: at(20, 16, 25), location: 'Rm 12' }] });
+  const t = S(stu, { action: 'csGetWeek' }).times[0];
+  assert.deepEqual([t.start, t.end], [at(20, 15, 10), at(20, 16, 25)]);
+  assert.equal(S(stu, { action: 'csBook', start: t.start, end: t.end }).result, 'success');
+});
+test('custom times: a session cannot cross local midnight, but may end exactly at midnight', () => {
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(20, 23, 30), end: at(21, 0, 30) }] }).error, 'invalid_time');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(20, 23, 0), end: at(21, 0, 0) }] }).result, 'success');
+  g.setTz('America/Los_Angeles'); // 4:30 PM to 5:30 PM on the 20th in Los Angeles is 00:30Z to 01:30Z on the 21st: same local day
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(21, 0, 30), end: at(21, 1, 30) }] }).result, 'success');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ start: at(21, 7, 30), end: at(21, 8, 30) }] }).error, 'invalid_time'); // 11:30 PM to 12:30 AM local
+});
+
+// ===== Preset locations (#58) =====
+const savePol = (policies, tok = owner) => S(tok, { action: 'csSavePolicies', policies });
+test('locations: owner saves a sanitised list; csListAll returns it with the custom flag and default', () => {
+  const r = savePol({ locations: ['  Room 214 ', 'room 214', 'Library', '', 'x'.repeat(200), 'Zoom'], allow_custom_location: true, default_location: 'library' });
+  assert.equal(r.result, 'success');
+  assert.deepEqual(r.policies.locations, ['Room 214', 'Library', 'x'.repeat(120), 'Zoom']);
+  assert.equal(r.policies.default_location, 'Library');
+  const pol = S(tutorA, { action: 'csListAll' }).policies;
+  assert.deepEqual(pol.locations.slice(0, 2), ['Room 214', 'Library']);
+  assert.equal(pol.allow_custom_location, true);
+  assert.equal(pol.default_location, 'Library');
+  // a default that is not in the list is dropped; leaving fields out keeps them
+  assert.equal(savePol({ default_location: 'Nowhere' }).policies.default_location, '');
+  assert.equal(savePol({ maxPerWindow: 2 }).policies.locations.length, 4);
+});
+test('locations: at most 30 are kept', () => {
+  const r = savePol({ locations: Array.from({ length: 45 }, (_, i) => `Room ${i}`) });
+  assert.equal(r.policies.locations.length, 30);
+});
+test('locations: only the owner can save them', () => {
+  assert.equal(savePol({ locations: ['A'] }, tutorA).error, 'forbidden');
+});
+test('locations: defaults when never set (older data keeps working)', () => {
+  const pol = S(owner, { action: 'csListAll' }).policies;
+  assert.deepEqual(pol.locations, []);
+  assert.equal(pol.allow_custom_location, true);
+  assert.equal(pol.default_location, '');
+});
+test('locations: custom allowed by default, so any text still saves; a preset typed in another case takes the preset spelling', () => {
+  savePol({ locations: ['Room 214', 'Library'] });
+  assert.equal(addSlot(tutorA, 20, 16, { location: 'Gym' }).slots[0].location, 'Gym');
+  assert.equal(addSlot(tutorA, 20, 18, { location: 'room 214' }).slots[0].location, 'Room 214');
+});
+test('locations: with custom off, a slot outside the list is rejected with invalid_location and nothing is saved', () => {
+  savePol({ locations: ['Room 214', 'Library'], allow_custom_location: false });
+  const bad = S(tutorA, { action: 'csSaveSlots', slots: [{ start: iso(20, 16), end: iso(20, 17), location: 'Room 214' }, { start: iso(20, 18), end: iso(20, 19), location: 'Gym' }] });
+  assert.equal(bad.error, 'invalid_location');
+  assert.equal(bad.index, 1);
+  assert.equal(S(owner, { action: 'csListAll' }).slots.length, 0, 'a rejected save changes nothing');
+  assert.equal(addSlot(tutorA, 20, 16, { location: 'library' }).slots[0].location, 'Library');
+  assert.equal(addSlot(tutorA, 20, 18, { location: '' }).result, 'success', 'no location is fine');
+});
+test('locations: with custom off, an old free-text location keeps saving when it is unchanged (drag a slot) but cannot be set anew', () => {
+  const made = addSlot(tutorA, 20, 16, { location: 'Rm 12' }); // before the list existed
+  savePol({ locations: ['Room 214'], allow_custom_location: false });
+  const id = made.slots[0].id;
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ id, start: iso(20, 17), end: iso(20, 18), location: 'Rm 12' }] }).result, 'success');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ id, start: iso(20, 17), end: iso(20, 18), location: 'Rm 13' }] }).error, 'invalid_location');
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: [{ id, start: iso(20, 17), end: iso(20, 18), location: 'Room 214' }] }).result, 'success');
+});
+test('locations: with no presets, custom off does nothing (there would be nothing to pick)', () => {
+  savePol({ allow_custom_location: false });
+  assert.equal(addSlot(tutorA, 20, 16, { location: 'Gym' }).result, 'success');
+});
+test('locations: events follow the same rule', () => {
+  savePol({ locations: ['Room 214'], allow_custom_location: false });
+  const ev = { title: 'Review', type: 'event', start_date: '2026-11-24' };
+  assert.equal(S(owner, { action: 'csSaveEvent', event: { ...ev, location: 'Gym' } }).error, 'invalid_location');
+  const ok = S(owner, { action: 'csSaveEvent', event: { ...ev, location: 'room 214' } });
+  assert.equal(ok.event.location, 'Room 214');
+  savePol({ allow_custom_location: true });
+  const old = S(owner, { action: 'csSaveEvent', event: { ...ev, title: 'Other', location: 'Gym' } }).event;
+  savePol({ allow_custom_location: false });
+  assert.equal(S(owner, { action: 'csSaveEvent', event: { ...old, title: 'Other (edited)' } }).result, 'success', 'unchanged old location still saves');
+});
+test('locations: students still see the slot location as saved', () => {
+  savePol({ locations: ['Room 214'] });
+  addSlot(tutorA, 20, 16, { location: 'Room 214' });
+  assert.deepEqual(S(stu, { action: 'csGetWeek' }).times[0].locations, ['Room 214']);
+});
+
+// ===== Booking window (#65) =====
+test('booking a time outside this Saturday-to-Friday window says so (outside_window), not "taken"', () => {
+  addSlot(tutorA, 28, 16); // the Saturday after this window
+  const r = S(stu, { action: 'csBook', start: iso(28, 16), end: iso(28, 17) });
+  assert.equal(r.error, 'outside_window');
+  assert.equal(r.window.from, '2026-11-14');
+  assert.equal(r.window.to, '2026-11-21');
+  assert.equal(S(stu, { action: 'csBook', start: iso(28, 16), end: iso(28, 18) }).error, 'slot_taken', 'a time that does not exist is just taken');
+});
+
+// ===== Daylight saving (#65): US change on Sun Mar 8 and Sun Nov 1 2026 =====
+test('daylight saving: sessions before and after the March change keep their local day, blocking and feed times', () => {
+  g.setTz('America/Los_Angeles');
+  g.setClock(Date.UTC(2026, 2, 9, 18, 0)); // Mon Mar 9, after the change
+  const slots = [
+    ['2026-03-06T23:30:00.000Z', '2026-03-07T00:15:00.000Z'], // Fri Mar 6, 3:30 PM PST (before the change)
+    ['2026-03-10T22:30:00.000Z', '2026-03-10T23:15:00.000Z'], // Tue Mar 10, 3:30 PM PDT (after)
+    ['2026-03-09T06:30:00.000Z', '2026-03-09T06:55:00.000Z'], // Sun Mar 8, 11:30 PM PDT: still the 8th
+    ['2026-03-09T07:30:00.000Z', '2026-03-09T08:15:00.000Z'], // Mon Mar 9, 12:30 AM PDT
+  ];
+  const saved = S(tutorA, { action: 'csSaveSlots', slots: slots.map(([start, end]) => ({ start, end })) });
+  assert.equal(saved.result, 'success');
+  S(owner, { action: 'csSaveEvent', event: { title: 'Change day off', type: 'holiday', start_date: '2026-03-08' } });
+  const out = S(owner, { action: 'csListAll' }).slots;
+  const blocked = Object.fromEntries(out.map((s) => [s.start, s.blocked]));
+  assert.equal(blocked['2026-03-09T06:30:00.000Z'], true);
+  assert.equal(blocked['2026-03-09T07:30:00.000Z'], false);
+  assert.equal(blocked['2026-03-10T22:30:00.000Z'], false);
+  // the student window is Sat Mar 7 to Fri Mar 13: the Tuesday session is in it, 3:30 PM local on both sides of the change
+  const week = S(stu, { action: 'csGetWeek' });
+  assert.equal(week.window.from, '2026-03-07');
+  assert.equal(week.times.some((t) => t.start === '2026-03-10T22:30:00.000Z'), true);
+  const b = S(stu, { action: 'csBook', start: '2026-03-10T22:30:00.000Z', end: '2026-03-10T23:15:00.000Z' });
+  assert.equal(b.result, 'success');
+  const tok = S(owner, { action: 'csFeed' }).token;
+  const ics = g.ctx.doGet({ parameter: { action: 'ical', k: tok } }).getContent();
+  assert.match(ics, /DTSTART:20260310T223000Z/); // feed times are exact UTC instants, so calendar apps show 3:30 PM in the viewer's zone
+  assert.match(ics, /DTEND:20260310T231500Z/);
+});
+test('daylight saving: the November change day blocks by local date, and a weekly 4 PM session stays at 4 PM', () => {
+  g.setTz('America/Los_Angeles');
+  g.setClock(Date.UTC(2026, 9, 28, 18, 0));
+  S(owner, { action: 'csSaveEvent', event: { title: 'Fall back', type: 'holiday', start_date: '2026-11-01' } });
+  const wk = [['2026-10-26T23:00:00.000Z', '2026-10-27T00:00:00.000Z'], ['2026-11-03T00:00:00.000Z', '2026-11-03T01:00:00.000Z'], // 4 PM PDT, 4 PM PST
+    ['2026-11-02T07:30:00.000Z', '2026-11-02T07:55:00.000Z'], ['2026-11-02T08:30:00.000Z', '2026-11-02T09:30:00.000Z']]; // 11:30 PM PST Nov 1; 12:30 AM PST Nov 2
+  S(tutorA, { action: 'csSaveSlots', slots: wk.map(([start, end]) => ({ start, end })) });
+  const blocked = Object.fromEntries(S(owner, { action: 'csListAll' }).slots.map((s) => [s.start, s.blocked]));
+  assert.equal(blocked['2026-11-02T07:30:00.000Z'], true);
+  assert.equal(blocked['2026-11-02T08:30:00.000Z'], false);
+  assert.equal(blocked['2026-11-03T00:00:00.000Z'], false);
+});
+
+// ===== Chem Scheduler against a 7.6.x backend (#67) =====
+// A 7.6.x Code.gs has no `me.picture`, no people pictures, no locations policies and no outside_window. The site must load,
+// book and cancel from these shapes; the backend side of the contract is what 8.x still returns for those fields.
+test('7.6.x shape: the data the site needs is all still returned (picture and locations are extras)', () => {
+  const all = S(owner, { action: 'csListAll' });
+  for (const k of ['me', 'window', 'slots', 'bookings', 'events', 'assignments', 'people', 'classes', 'policies']) assert.ok(k in all, k);
+  assert.ok(['studentCancel', 'cancelCutoffHours', 'revealHours', 'maxPerWindow'].every((k) => k in all.policies));
+  addSlot(tutorA, 20, 16);
+  const week = S(stu, { action: 'csGetWeek' });
+  assert.ok(week.times[0].locations && week.window && 'sessions' in week && 'policies' in week);
+  const b = S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) });
+  assert.equal(S(stu, { action: 'csCancel', bookingId: b.booking.id }).result, 'success');
+});
+
+// ===== Discord rate limits (#67) =====
+test('Discord: a long retry_after is not waited out (no sleep), the failure is logged once, and the booking still succeeds', () => {
+  hooks();
+  const slept = [];
+  g.ctx.Utilities.sleep = (ms) => slept.push(ms);
+  const realFetch = g.ctx.UrlFetchApp.fetch;
+  let calls = 0;
+  g.ctx.UrlFetchApp.fetch = (url, opts) => {
+    if (!String(url).startsWith('https://discord.test/')) return realFetch(url, opts);
+    calls++;
+    return { getResponseCode: () => 429, getContentText: () => JSON.stringify({ retry_after: 30.5 }), getHeaders: () => ({}) };
+  };
+  addSlot(tutorA, 20, 16);
+  assert.equal(calls, 1);
+  assert.deepEqual(slept, []);
+  const err = g.rows('Errors').find((r) => String(r[1]).includes('discord'));
+  assert.ok(err && /retry_after 30.5s/.test(String(err[2])));
+  assert.equal(S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
+});
+test('Discord: retries are bounded to three attempts, waiting each retry_after', () => {
+  hooks();
+  const slept = [];
+  g.ctx.Utilities.sleep = (ms) => slept.push(ms);
+  const realFetch = g.ctx.UrlFetchApp.fetch;
+  let calls = 0;
+  g.ctx.UrlFetchApp.fetch = (url, opts) => {
+    if (!String(url).startsWith('https://discord.test/')) return realFetch(url, opts);
+    calls++;
+    return { getResponseCode: () => 429, getContentText: () => JSON.stringify({ retry_after: 1.25 }), getHeaders: () => ({}) };
+  };
+  addSlot(tutorA, 20, 16);
+  assert.equal(calls, 3);
+  assert.deepEqual(slept, [1250, 1250]);
+});
+test('Discord: a Retry-After header is used when the body has none', () => {
+  hooks();
+  const slept = [];
+  g.ctx.Utilities.sleep = (ms) => slept.push(ms);
+  const realFetch = g.ctx.UrlFetchApp.fetch;
+  let calls = 0;
+  g.ctx.UrlFetchApp.fetch = (url, opts) => {
+    if (!String(url).startsWith('https://discord.test/')) return realFetch(url, opts);
+    calls++;
+    return calls === 1 ? { getResponseCode: () => 429, getContentText: () => '<html>rate limited</html>', getHeaders: () => ({ 'Retry-After': '2' }) } : { getResponseCode: () => 204, getContentText: () => '', getHeaders: () => ({}) };
+  };
+  addSlot(tutorA, 20, 16);
+  assert.equal(calls, 2);
+  assert.deepEqual(slept, [2000]);
+});
+test('Discord: the rate-limit wait happens after the script lock is released, so it never holds up other requests', () => {
+  hooks();
+  let lockHeldDuringSleep = null;
+  g.ctx.Utilities.sleep = () => { lockHeldDuringSleep = g.run('LOCK_DEPTH_') > 0; };
+  g.discordFail = 1; g.discordFailCode = 429;
+  addSlot(tutorA, 20, 16);
+  g.discordFailCode = 0;
+  assert.equal(lockHeldDuringSleep, false);
+});
+test('Discord: one save posts one message however many slots it changes, and a huge change list stays under the embed limit', () => {
+  hooks();
+  const before = g.discord.length;
+  const many = Array.from({ length: 40 }, (_, i) => ({ start: new Date(Date.UTC(2026, 11, 1 + (i % 25), 16, 0)).toISOString(), end: new Date(Date.UTC(2026, 11, 1 + (i % 25), 16, 30)).toISOString(), location: 'L'.repeat(120), title: 'T'.repeat(80) }));
+  assert.equal(S(tutorA, { action: 'csSaveSlots', slots: many }).result, 'success');
+  assert.equal(g.discord.length, before + 1);
+  const desc = g.discord.at(-1).body.embeds[0].description;
+  assert.ok(desc.length <= 4000, `description is ${desc.length}`);
+  assert.match(desc, /…and \d+ more$/);
+});
+test('Discord: posts made by one request on the same channel share a message (up to 10 embeds); pings stay separate', () => {
+  hooks();
+  g.run('CS_DISCORD_QUEUE_ = []');
+  g.run("csDiscord_('schedule', { embeds: [{ title: 'one' }] }); csDiscord_('schedule', { embeds: [{ title: 'two' }] }); csDiscord_('bookings', { content: '<@1>', embeds: [{ title: 'ping' }] }); csDiscord_('bookings', { content: '<@2>', embeds: [{ title: 'ping2' }] });");
+  const n = g.discord.length;
+  g.run('var q = CS_DISCORD_QUEUE_; CS_DISCORD_QUEUE_ = null; csFlushDiscord_(q);');
+  const posted = g.discord.slice(n).map((d) => d.body.embeds.map((e) => e.title));
+  assert.deepEqual(posted, [['one', 'two'], ['ping'], ['ping2']]);
 });
