@@ -42,3 +42,6 @@ import './orbital.js';
 import './graph.js';
 import './short.js';
 import './open.js';
+import './trend.js';
+import './polarity.js';
+import './imf.js';

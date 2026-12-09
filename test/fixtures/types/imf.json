@@ -1,0 +1,14 @@
+{
+  "question": {
+    "id": "imf-1",
+    "type": "imf",
+    "text": "What is the strongest intermolecular force in each substance? Ionic compounds are in water.",
+    "points": 4,
+    "mode": "strongest",
+    "substances": [{ "formula": "CH4" }, { "formula": "HCl" }, { "formula": "CH3OH" }, { "formula": "NaCl" }],
+    "explanation": "Nonpolar molecules have London forces, polar molecules add dipole-dipole forces, H bonded to N, O or F gives hydrogen bonding, and ions in water attract the polar water molecules."
+  },
+  "correct": { "imf": ["london", "dipole", "hbond", "iondipole"] },
+  "wrong": { "imf": ["hbond", "london", "iondipole", "dipole"] },
+  "partial": { "imf": ["london", "dipole", "iondipole", "dipole"] }
+}
