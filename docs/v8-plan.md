@@ -150,7 +150,7 @@ Then return to the original plan for Phases 4–9.
   "You · topic" blocks, skeleton loading, optimistic cancel with rollback); arrow-key day navigation in month;
   month rows grow instead of hiding badges; new e2e covering banners, pills, palette, Tutors view, arrows, block-off.
   Chem Scheduler v2 is complete. Next: Phase 4.
-- Phase 4: sign-in card with Student / Teacher / Tutor tabs, field-level sign-in errors, version + What's new link;
+- Phase 4: sign-in card with Student / Admin tabs, field-level sign-in errors, version + What's new link;
   first-run welcome on Home; home 7-day strip restyled like Scheduler v2; notifications keep read/unread state with
   Mark all read and per-item read; settings popover grouped (Display, Reading, Colour). Testing deferred to the end
   (user request: finish coding, then test everything).

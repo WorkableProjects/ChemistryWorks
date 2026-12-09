@@ -37,15 +37,14 @@ function signInCard(ctx, params) {
     body.push(h('div', { class: 'notice notice--error' }, icon('alert'), h('span', {}, 'Sign-in is not configured. Ask your teacher for help.')));
   }
 
-  // Role entry: students sign in here; teachers and tutors go to their own sign-in.
+  // Role entry: students sign in here; admins (teachers and tutors) go to the admin panel.
   const studentPane = h('div', { class: 'stack signin-pane', id: 'signin-pane-student', role: 'tabpanel', 'aria-labelledby': 'role-student' },
     h('p', { class: 'muted' }, 'Your name and email are attached to your work automatically.'), ...body, err);
   const otherPane = (id, text, href, label) => h('div', { class: 'stack signin-pane', id: `signin-pane-${id}`, role: 'tabpanel', 'aria-labelledby': `role-${id}`, hidden: true },
     h('p', { class: 'muted' }, text), h('a', { class: 'btn btn--primary btn--lg btn--block', href, dataset: { testid: `role-go-${id}` } }, label, icon('right', { size: 18 })));
   const panes = [studentPane,
-    otherPane('teacher', 'Build tests, assign work, grade and see class results.', '?admin=true', 'Open the teacher panel'),
-    otherPane('tutor', 'See your tutoring slots and who booked them in Chem Scheduler.', '?admin=true&app=cs', 'Open Chem Scheduler')];
-  const roles = [['student', 'Student'], ['teacher', 'Teacher'], ['tutor', 'Tutor']];
+    otherPane('admin', 'Teachers and tutors: build tests, grade, and manage Chem Scheduler from the admin panel.', '?admin=true', 'Open the admin panel')];
+  const roles = [['student', 'Student'], ['admin', 'Admin']];
   const roleTabs = h('div', { class: 'seg signin-roles', role: 'tablist', 'aria-label': 'I am a' }, ...roles.map(([id, label], i) => h('button', {
     type: 'button', class: 'seg__btn', role: 'tab', id: `role-${id}`, 'aria-selected': String(i === 0), 'aria-controls': `signin-pane-${id}`, tabindex: i === 0 ? '0' : '-1', dataset: { testid: `role-${id}` },
     on: {

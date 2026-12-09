@@ -10,10 +10,11 @@ test('unauthenticated visitor sees the sign-in card only', () => withSession(env
   await page.goto(url + '/');
   await page.locator(tid('signin-card')).waitFor();
   assert.equal(await page.locator(tid('home')).count(), 0);
-  assert.match(await page.locator(tid('signin-card')).textContent(), /Sign in.*Student.*Teacher.*Tutor/s);
-  // Teacher and tutor tabs point to their own sign-in; the student form is hidden meanwhile.
-  await page.locator(tid('role-tutor')).click();
-  assert.match(await page.locator(tid('role-go-tutor')).getAttribute('href'), /admin=true&app=cs/);
+  assert.match(await page.locator(tid('signin-card')).textContent(), /Sign in.*Student.*Admin/s);
+  // Only two roles: the Admin tab points to the admin panel; the student form is hidden meanwhile.
+  assert.equal(await page.locator('.signin-roles [role="tab"]').count(), 2);
+  await page.locator(tid('role-admin')).click();
+  assert.match(await page.locator(tid('role-go-admin')).getAttribute('href'), /\?admin=true$/);
   assert.equal(await page.locator(tid('demo-name')).isVisible(), false);
   await page.locator(tid('role-student')).click();
   assert.equal(await page.locator(tid('demo-name')).isVisible(), true);
