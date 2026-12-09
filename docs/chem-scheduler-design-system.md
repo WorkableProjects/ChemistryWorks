@@ -144,3 +144,16 @@ Students never see a tutor's name before the reveal time (see the plan, §10.3).
 | 4 px grid, including the calendar scale | Pass |
 | Works at 375 px | Pass (agenda view, stacked table) |
 | Template check: would this fit another product with the name swapped? | No. The clock molecule, the graduation tick and the timed week grid are specific to this product |
+
+## v2 (8.0)
+
+Layout: icon rail (88px) | content (Up-next strip, filter bar, calendar) | details panel (360px; overlays below 1280px).
+Rail becomes a slide-over drawer below 900px. Tokens added in `css/base.css`: `--ev-*-bg/ink` event pastels,
+`--grid-line`, `--grid-line-soft`, `--day-off-bg`, `--seg-track`, `--seg-active`. Shared components: `.seg`,
+`.toggle-pill`, `.ev-chip`, `.skel`, `.tip`, `.tnum`.
+
+- Slot badges: `5:00p · Jayden M.` (short names via `shortName()`); open = dashed + hollow dot, booked = solid + check.
+- Multi-day events: lane-packed `.csa-banner`s laid over each week row (month), in the sticky all-day row (week/day),
+  in the event row (Tutors view) and `.cs-week__banners` (student page).
+- Keyboard: T today, C create, D/W/M/A/U views, N/P or arrows step, arrows move between days in month, Ctrl+K palette,
+  Esc closes the details panel.
