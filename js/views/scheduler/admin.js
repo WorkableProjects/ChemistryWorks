@@ -104,7 +104,15 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     toasts.append(t);
     setTimeout(() => t.remove(), undo ? 7000 : 3500);
   }
-  const titleEl = h('h1', { class: 'csa-title', 'data-view-title': '', dataset: { testid: 'csa-title' } }, 'Chem Scheduler');
+  const titleText = h('span', {}, 'Chem Scheduler');
+  const titleBtn = h('button', { type: 'button', class: 'csa-titlebtn', 'aria-haspopup': 'dialog', title: 'Jump to a date', dataset: { testid: 'csa-jump' },
+    on: { click: (e) => {
+      if (page !== 'calendar') return;
+      if (pop && pop.anchor === e.currentTarget) { closePop(); return; }
+      miniMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+      openPop(h('div', { class: 'csa-jump' }, miniCal()), e.currentTarget, { below: true, label: 'Jump to a date', left: true });
+    } } }, titleText, h('span', { class: 'csa-titlebtn__caret', 'aria-hidden': 'true' }, icon('down', { size: 16 })));
+  const titleEl = h('h1', { class: 'csa-title', 'data-view-title': '', dataset: { testid: 'csa-title' } }, titleBtn);
   const searchIn = h('input', { class: 'cs-input csa-search', type: 'search', placeholder: 'Search students, tutors, or rooms...', 'aria-label': 'Search', dataset: { testid: 'csa-search' },
     on: { input: () => { query = searchIn.value.trim().toLowerCase(); paintBody(); } } });
   const viewBtns = h('div', { class: 'seg csa-views', role: 'group', 'aria-label': 'Calendar view' });
@@ -113,7 +121,13 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     h('span', { class: 'csa-stepper' },
       h('button', { type: 'button', class: 'csa-icon', 'aria-label': 'Previous', title: 'Previous (P)', dataset: { testid: 'csa-prev' }, on: { click: () => step(-1) } }, icon('left', { size: 18 })),
       h('button', { type: 'button', class: 'csa-icon', 'aria-label': 'Next', title: 'Next (N)', dataset: { testid: 'csa-next' }, on: { click: () => step(1) } }, icon('right', { size: 18 }))));
-  const side = h('aside', { class: 'csa-side', 'aria-label': 'Calendars and pages' });
+  // v2 frame: icon rail | content (Up-next strip, filter bar, calendar) | inspector.
+  const side = h('nav', { class: 'csa-rail', 'aria-label': 'Chem Scheduler pages' });
+  const strip = h('section', { class: 'csa-strip', 'aria-label': 'Up next and this week' });
+  const fbar = h('div', { class: 'csa-fbar', role: 'toolbar', 'aria-label': 'Filters' });
+  const insp = h('aside', { class: 'csa-insp', 'aria-label': 'Details', hidden: true });
+  const createBtn = h('button', { type: 'button', class: 'csa-create', dataset: { testid: 'csa-create' }, title: 'Create (C)', hidden: true,
+    on: { click: () => openCreate({ day: ymd(cursor) }) } }, icon('plus', { size: 18 }), h('span', { class: 'csa-create__label' }, 'Create'));
   const body = h('div', { class: 'csa-main' });
   const meLine = h('p', { class: 'cs-meta csa-me' });
   // Settings gear: a quick-switch menu (all apps, policies, feed link) instead of a bare Apps link.
@@ -130,12 +144,14 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   const lockup = h('span', { class: 'csa-brand' },
     h('img', { class: 'cs-page__lockup cs-lockup-light', src: 'assets/brand/cs/cs-lockup.svg', alt: 'Chem Scheduler', width: 160, height: 28 }),
     h('img', { class: 'cs-page__lockup cs-lockup-dark', src: 'assets/brand/cs/cs-lockup-dark.svg', alt: '', width: 160, height: 28 }));
-  const menuBtn = h('button', { type: 'button', class: 'csa-icon csa-menu', 'aria-label': 'Show the side panel', 'aria-expanded': 'false',
+  const menuBtn = h('button', { type: 'button', class: 'csa-icon csa-menu', 'aria-label': 'Show pages', 'aria-expanded': 'false',
     on: { click: () => { sideOpen = !sideOpen; root.classList.toggle('csa--side-open', sideOpen); menuBtn.setAttribute('aria-expanded', String(sideOpen)); } } }, icon('menu', { size: 20 }));
   const top = h('header', { class: 'csa-top' },
     h('div', { class: 'csa-top__left' }, menuBtn, lockup, h('div', { class: 'csa-datectl' }, navBtns, titleEl)),
-    h('div', { class: 'csa-top__right' }, searchIn, viewBtns, back));
-  const root = h('main', { class: ['cs', 'csa', 'csa-app'], dataset: { testid: 'csa-root' } }, top, h('div', { class: 'csa-layout' }, side, body), toasts);
+    h('div', { class: 'csa-top__right' }, viewBtns, searchIn, createBtn, back));
+  const scrim = h('div', { class: 'csa-scrim', 'aria-hidden': 'true', on: { click: () => menuBtn.click() } });
+  const root = h('main', { class: ['cs', 'csa', 'csa-app', 'csa-v2'], dataset: { testid: 'csa-root' } }, top,
+    h('div', { class: 'csa-layout' }, side, scrim, h('div', { class: 'csa-content' }, strip, fbar, body), insp), toasts);
   mount(host, root);
 
   // ----- data helpers -----
@@ -172,7 +188,11 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   const tutorsOf = (s) => (s.tutors && s.tutors.length ? s.tutors : [s.tutor_email]).filter(Boolean);
   const hasTutor = (s, email) => tutorsOf(s).some((t) => lc(t) === lc(email));
   const tutorNames = (s) => joinNames(tutorsOf(s).map(nameOf));
-  const whoShort = (s) => { const t = tutorsOf(s); return t.length > 1 ? `${nameOf(t[0])} +${t.length - 1}` : nameOf(t[0]); };
+  /** "Jayden Martinez" -> "Jayden M." (used on every badge so names never truncate). */
+  const shortName = (email) => { const w = nameOf(email).trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w.at(-1)[0]}.` : w[0]; };
+  /** "5:00 PM" -> "5:00p". */
+  const shortTime = (iso) => fmtTime(iso).replace(/\s?([AP])M$/i, (_, x) => x.toLowerCase());
+  const whoShort = (s) => { const t = tutorsOf(s); return t.length > 1 ? `${shortName(t[0])} +${t.length - 1}` : shortName(t[0]); };
   const studentsLabel = (list) => (list.length === 1 ? list[0].student_name || list[0].student_email : `${list.length} students`);
   /** "Ana", "Ana and Ben", "Ana, Ben and Cy". */
   const joinNames = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -249,19 +269,21 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   }
   function paintViews() {
     const onCal = page === 'calendar';
-    navBtns.hidden = !onCal; viewBtns.hidden = !onCal;
+    navBtns.hidden = !onCal; viewBtns.hidden = !onCal; strip.hidden = !onCal; fbar.hidden = !onCal;
+    titleBtn.disabled = !onCal;
+    if (canWrite()) createBtn.hidden = false; else createBtn.remove();
     mount(viewBtns, ...[['day', 'Day', 'D'], ['week', 'Week', 'W'], ['month', 'Month', 'M'], ['agenda', 'Schedule', 'A']].map(([id, label, key]) =>
       h('button', { type: 'button', class: 'seg__btn', 'aria-pressed': String(view === id), title: `${label} (${key})`, dataset: { testid: `csa-view-${id}` },
         on: { click: () => setView(id) } }, label)));
   }
   function paintTitle() {
-    if (page !== 'calendar') { titleEl.textContent = { bookings: 'Bookings', assignments: 'Assignments', people: 'People', policies: 'Policies', feed: 'Calendar feed' }[page]; return; }
-    if (view === 'day') titleEl.textContent = cursor.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    if (page !== 'calendar') { titleText.textContent = { bookings: 'Bookings', assignments: 'Assignments', people: 'People', policies: 'Policies', feed: 'Calendar feed' }[page]; return; }
+    if (view === 'day') titleText.textContent = cursor.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     else if (view === 'week') {
       const a = weekStart(cursor), b = addDays(a, 6);
-      titleEl.textContent = a.getMonth() === b.getMonth() ? `${MONTHS[a.getMonth()]} ${a.getFullYear()}`
+      titleText.textContent = a.getMonth() === b.getMonth() ? `${MONTHS[a.getMonth()]} ${a.getFullYear()}`
         : `${MONTHS[a.getMonth()].slice(0, 3)} – ${MONTHS[b.getMonth()].slice(0, 3)} ${b.getFullYear()}`;
-    } else titleEl.textContent = `${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`;
+    } else titleText.textContent = `${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`;
   }
   function paintBody() {
     if (!data) return;
@@ -300,36 +322,64 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     };
     // Filters are toggle pills; tutors are toggles with their colour, name and a weekly-hours bar (booked share of slot time).
     const pill = (key, label, cls) => h('button', { type: 'button', class: ['toggle-pill', 'csa-pill', cls], 'aria-pressed': String(show[key]), dataset: { testid: `csa-show-${key}` },
-      on: { click: (e) => { show[key] = !show[key]; e.currentTarget.setAttribute('aria-pressed', String(show[key])); paintBody(); } } }, h('span', { class: 'toggle-pill__dot', 'aria-hidden': 'true' }), label);
+      on: { click: (e) => { show[key] = !show[key]; e.currentTarget.setAttribute('aria-pressed', String(show[key])); paintStrip(); paintBody(); } } }, h('span', { class: 'toggle-pill__dot', 'aria-hidden': 'true' }), label);
     const pageBtn = (id, label, ic, badge) => h('button', { type: 'button', class: 'csa-nav', 'aria-current': page === id ? 'page' : null, dataset: { testid: `csa-tab-${id}` },
-      on: { click: () => setPage(id) } }, icon(ic, { size: 18 }), h('span', { class: 'csa-nav__label' }, label),
-    badge ? h('span', { class: 'csa-nav__badge cs-num', 'aria-label': `${badge} to check` }, String(badge)) : null);
-    const flagged = flaggedCount();
+      on: { click: () => setPage(id) } }, h('span', { class: 'csa-nav__icon' }, icon(ic, { size: 20 }),
+      badge ? h('span', { class: 'csa-nav__badge cs-num', 'aria-label': `${badge} to check` }, String(badge)) : null), h('span', { class: 'csa-nav__label' }, label));
     mount(side,
-      h('nav', { class: 'csa-group csa-primarynav', 'aria-label': 'Manage' },
-        pageBtn('calendar', 'Calendar', 'calendar'), pageBtn('bookings', 'Bookings', 'list', flagged),
-        isOwner() ? [pageBtn('assignments', 'Assignments', 'layers'), pageBtn('people', 'People', 'user')] : null),
-      canWrite() ? h('button', { type: 'button', class: 'csa-create', dataset: { testid: 'csa-create' }, title: 'Create (C)', on: { click: () => openCreate({ day: ymd(cursor) }) } },
-        icon('plus', { size: 18 }), 'Create') : null,
-      miniCal(),
-      h('div', { class: 'csa-group' }, h('h2', { class: 'csa-group__title' }, 'Show'),
-        h('div', { class: 'csa-pills', role: 'group', 'aria-label': 'Show on the calendar' },
-          pill('open', 'Open slots', 'csa-pill--open'), pill('booked', 'Booked', 'csa-pill--booked'), pill('off', 'Holidays', 'csa-pill--off'))),
-      tutors().length ? h('div', { class: 'csa-group' }, h('h2', { class: 'csa-group__title' }, 'Tutors', h('span', { class: 'cs-meta' }, 'this week')),
+      pageBtn('calendar', 'Calendar', 'calendar'), pageBtn('bookings', 'Bookings', 'list', flaggedCount()),
+      isOwner() ? [pageBtn('assignments', 'Assignments', 'layers'), pageBtn('people', 'People', 'user')] : null,
+      h('span', { class: 'csa-rail__spacer' }), meLine);
+    // Filter bar: toggle pills, then one chip per tutor (accent dot, short name, weekly hours ring). Click a chip to hide or show that tutor.
+    mount(fbar,
+      h('div', { class: 'csa-pills', role: 'group', 'aria-label': 'Show on the calendar' },
+        pill('open', 'Open', 'csa-pill--open'), pill('booked', 'Booked', 'csa-pill--booked'), pill('off', 'Holidays', 'csa-pill--off')),
+      tutors().length ? h('div', { class: 'csa-tutors', role: 'group', 'aria-label': 'Tutors this week' },
         ...tutors().map((p) => {
           const w = load7(p.email);
           const on = !hiddenTutors.has(lc(p.email));
           const pct = w.mins ? Math.round((w.bookedMins / w.mins) * 100) : 0;
           return h('button', { type: 'button', class: ['csa-tutor', colorOf(p.email)], 'aria-pressed': String(on), dataset: { testid: 'csa-tutor' },
+            title: `${p.name || p.email}: ${hours(w.mins)} of slots this week, ${w.booked} booked`,
             'aria-label': `${p.name || p.email}: ${hours(w.mins)} of slots this week, ${w.booked} booked. ${on ? 'Shown' : 'Hidden'} on the calendar.`,
             on: { click: () => { if (on) hiddenTutors.add(lc(p.email)); else hiddenTutors.delete(lc(p.email)); paintSide(); paintBody(); } } },
-          avatar(p.email),
-          h('span', { class: 'csa-tutor__text' },
-            h('span', { class: 'csa-tutor__name' }, p.name || p.email),
-            h('span', { class: 'csa-tutor__bar', 'aria-hidden': 'true' }, h('span', { style: `width: ${pct}%` }))),
+          h('span', { class: 'csa-tutor__ring', style: `--p: ${pct}`, 'aria-hidden': 'true' }, avatar(p.email)),
+          h('span', { class: 'csa-tutor__name' }, shortName(p.email)),
           h('span', { class: 'csa-tutor__load cs-num', 'aria-hidden': 'true' }, hours(w.mins)));
-        })) : null,
-      meLine);
+        })) : null);
+    paintStrip();
+  }
+  /** Up-next strip: the next three booked sessions, then this week's coverage (open, booked, hours). */
+  function paintStrip() {
+    const now = Date.now();
+    const next = data.slots.filter((x) => x.status !== 'cancelled' && new Date(x.end) > now && bookingsOf(x).length && !offForSlot(x))
+      .sort((a, b) => (a.start < b.start ? -1 : 1)).slice(0, 3);
+    const wk = weekStart(new Date()), wkEnd = addDays(wk, 7);
+    const week = data.slots.filter((x) => x.status !== 'cancelled' && new Date(x.start) >= wk && new Date(x.start) < wkEnd && !offForSlot(x));
+    const booked = week.filter((x) => bookingsOf(x).length).length;
+    const mins = week.reduce((n, x) => n + minutesBetween(x.start, x.end), 0);
+    const until = (iso) => {
+      const m = Math.round((new Date(iso) - now) / 60000);
+      if (m <= 0) return 'now';
+      if (m < 60) return `in ${m} min`;
+      if (m < 24 * 60) return `in ${Math.round(m / 60)} h`;
+      return fmtDay(localDate(iso));
+    };
+    mount(strip,
+      h('div', { class: 'csa-strip__next' },
+        h('h2', { class: 'csa-strip__title' }, 'Up next'),
+        next.length ? h('ol', { class: 'csa-upnext' }, ...next.map((x) => {
+          const list = bookingsOf(x);
+          return h('li', {}, h('button', { type: 'button', class: ['csa-upnext__card', colorOf(x.tutor_email)], style: slotColor(x) || null, dataset: { testid: 'csa-upnext' },
+            'aria-label': `Booked: ${studentsLabel(list)}, ${fmtWhen(x.start)}, with ${tutorNames(x)}${x.location ? `, ${x.location}` : ''}`,
+            on: { click: (e) => openPop(slotCard(x), e.currentTarget) } },
+          h('span', { class: 'csa-upnext__when cs-num' }, shortTime(x.start), h('small', {}, until(x.start))),
+          h('span', { class: 'csa-upnext__who' }, h('strong', {}, studentsLabel(list)), h('span', {}, `with ${whoShort(x)}${x.location ? ` · ${x.location}` : ''}`))));
+        })) : h('p', { class: 'cs-meta csa-upnext__none' }, 'No booked sessions coming up.')),
+      h('dl', { class: 'csa-stats' },
+        h('div', { class: 'csa-stat' }, h('dt', {}, 'Open this week'), h('dd', { class: 'cs-num' }, String(week.length - booked))),
+        h('div', { class: 'csa-stat' }, h('dt', {}, 'Booked'), h('dd', { class: 'cs-num' }, String(booked))),
+        h('div', { class: 'csa-stat' }, h('dt', {}, 'Tutor hours'), h('dd', { class: 'cs-num' }, hours(mins)))));
   }
   const flaggedCount = () => data.bookings.filter((b) => b.flagged && b.status === 'booked' && new Date(b.end) > Date.now()).length;
 
@@ -342,15 +392,15 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     return h('div', { class: 'csa-mini', dataset: { testid: 'csa-mini' } },
       h('div', { class: 'csa-mini__head' }, h('strong', {}, `${MONTHS[miniMonth.getMonth()]} ${miniMonth.getFullYear()}`),
         h('span', {},
-          h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Previous month', on: { click: () => { miniMonth = new Date(miniMonth.getFullYear(), miniMonth.getMonth() - 1, 1); paintSide(); } } }, icon('left', { size: 14 })),
-          h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Next month', on: { click: () => { miniMonth = new Date(miniMonth.getFullYear(), miniMonth.getMonth() + 1, 1); paintSide(); } } }, icon('right', { size: 14 })))),
+          h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Previous month', on: { click: (e) => { miniMonth = new Date(miniMonth.getFullYear(), miniMonth.getMonth() - 1, 1); e.currentTarget.closest('.csa-mini').replaceWith(miniCal()); } } }, icon('left', { size: 14 })),
+          h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Next month', on: { click: (e) => { miniMonth = new Date(miniMonth.getFullYear(), miniMonth.getMonth() + 1, 1); e.currentTarget.closest('.csa-mini').replaceWith(miniCal()); } } }, icon('right', { size: 14 })))),
       h('div', { class: 'csa-mini__grid' },
         ...WD.map((d) => h('span', { class: 'csa-mini__wd', 'aria-hidden': 'true' }, d[0])),
         ...cells.map((d) => {
           const k = ymd(d);
           return h('button', { type: 'button', class: ['csa-mini__day', d.getMonth() !== miniMonth.getMonth() ? 'is-out' : '', busy.has(k) ? 'has-items' : ''],
             'aria-label': d.toDateString(), 'aria-current': k === today ? 'date' : null, 'aria-pressed': String(k === sel),
-            on: { click: () => { cursor = d; if (view === 'agenda') view = 'day'; page = 'calendar'; paintViews(); paintSide(); paintBody(); } } }, String(d.getDate()));
+            on: { click: () => { closePop(); cursor = d; if (view === 'agenda') view = 'day'; page = 'calendar'; paintViews(); paintSide(); paintBody(); } } }, String(d.getDate()));
         })));
   }
 
@@ -360,20 +410,51 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     return { month: monthView, week: () => timeGrid(7), day: () => timeGrid(1), agenda: () => agendaView(false) }[view]();
   }
 
+  // Slot badge: "5:00p · Jayden M." Open = dashed outline + hollow dot; booked = solid fill + check + student and topic.
   const chipFor = (s) => {
     const list = bookingsOf(s);
     const blocked = !!offForSlot(s);
-    return h('button', { type: 'button', class: ['csa-chip', colorOf(s.tutor_email), list.length ? 'is-booked' : 'is-open', blocked ? 'is-blocked' : ''], dataset: { testid: 'csa-ev', id: s.id },
-      style: slotColor(s) || null,
-      'aria-label': `${list.length ? `Booked: ${studentsLabel(list)}` : 'Open slot'}${s.title ? ` (${s.title})` : ''}, ${fmtWhen(s.start)}, ${tutorNames(s)}`,
+    const booked = list.length > 0;
+    const topic = list.length === 1 && list[0].note ? ` · ${list[0].note}` : '';
+    const label = s.title || (booked ? `${studentsLabel(list)}${topic}` : whoShort(s));
+    return h('button', { type: 'button', class: ['csa-chip', colorOf(s.tutor_email), booked ? 'is-booked' : 'is-open', blocked ? 'is-blocked' : ''], dataset: { testid: 'csa-ev', id: s.id },
+      style: slotColor(s) || null, title: `${shortTime(s.start)} · ${label}`,
+      'aria-label': `${booked ? `Booked: ${studentsLabel(list)}${topic}` : 'Open slot'}${s.title ? ` (${s.title})` : ''}, ${fmtWhen(s.start)}, ${tutorNames(s)}${blocked ? ', on time off' : ''}`,
       on: { click: (e) => { e.stopPropagation(); openPop(slotCard(s), e.currentTarget); } } },
-    h('span', { class: 'csa-chip__dot' }), h('span', { class: 'csa-chip__time' }, fmtTime(s.start).replace(':00', '').replace(' ', '').toLowerCase()),
-    h('span', { class: 'csa-chip__text' }, s.title || (list.length ? studentsLabel(list) : whoShort(s))));
+    booked ? h('span', { class: 'csa-chip__icon', 'aria-hidden': 'true' }, icon('check', { size: 10 })) : h('span', { class: 'csa-chip__dot', 'aria-hidden': 'true' }),
+    h('span', { class: 'csa-chip__time' }, `${shortTime(s.start)} ·`),
+    h('span', { class: 'csa-chip__text' }, label));
   };
-  const barFor = (e, day) => h('button', { type: 'button', class: ['csa-bar', `csa-bar--${e.type}`, colorClass(e), day > e.start_date ? 'is-cont' : '', day < (e.end_date || e.start_date) ? 'is-more' : ''], style: evStyle(e),
-    dataset: { testid: 'csa-ev' }, 'aria-label': `${typeName[e.type] || 'Event'}: ${e.title}${e.tutor_email ? `, ${nameOf(e.tutor_email)}` : ''}`,
+  /** Pastel kind for an event: holidays and days off amber, exams/finals red, other events violet; a saved colour wins. */
+  const evKind = (e) => (e.type !== 'event' ? 'holiday' : /\b(final|finals|exam|exams|test|midterm)\b/i.test(e.title) ? 'exam' : 'event');
+  const barFor = (e, day) => h('button', { type: 'button', class: ['csa-bar', `csa-bar--${e.type}`, `csa-bar--${evKind(e)}`, colorClass(e), day > e.start_date ? 'is-cont' : '', day < (e.end_date || e.start_date) ? 'is-more' : ''], style: evStyle(e),
+    dataset: { testid: 'csa-ev' }, 'aria-label': `${typeName[e.type] || 'Event'}: ${e.title}${e.end_date && e.end_date !== e.start_date ? `, ${fmtDay(e.start_date)} to ${fmtDay(e.end_date)}` : ''}${e.tutor_email ? `, ${nameOf(e.tutor_email)}` : ''}`,
     on: { click: (ev) => { ev.stopPropagation(); openPop(eventCard(e), ev.currentTarget); } } },
-  e.start_time ? h('b', { class: 'csa-bar__time' }, `${e.start_time} `) : null, e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${nameOf(e.tutor_email)}`) : null);
+  e.start_time ? h('b', { class: 'csa-bar__time' }, `${e.start_time} `) : null, e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${shortName(e.tutor_email)}`) : null);
+
+  /** Multi-day (and one-day) events for a run of days as continuous banners: [{ e, from, to, lane }], lanes packed greedily. */
+  function bannersFor(keys) {
+    const first = keys[0], last = keys.at(-1);
+    const evs = data.events.filter((e) => eventVisible(e) && e.start_date <= last && (e.end_date || e.start_date) >= first)
+      .sort((x, y) => (x.start_date < y.start_date ? -1 : x.start_date > y.start_date ? 1 : (y.end_date || y.start_date).localeCompare(x.end_date || x.start_date)));
+    const lanes = [];
+    return evs.map((e) => {
+      const from = Math.max(0, keys.indexOf(e.start_date < first ? first : e.start_date));
+      const endK = (e.end_date || e.start_date) > last ? last : (e.end_date || e.start_date);
+      const to = keys.indexOf(endK) < 0 ? keys.length - 1 : keys.indexOf(endK);
+      let lane = lanes.findIndex((end) => end < from);
+      if (lane < 0) { lane = lanes.length; lanes.push(to); } else lanes[lane] = to;
+      return { e, from, to, lane };
+    });
+  }
+  const bannerEl = (b, keys) => {
+    const el = barFor(b.e, keys[b.from]);
+    el.classList.toggle('is-more', (b.e.end_date || b.e.start_date) > keys[b.to]);
+    el.classList.add('csa-banner');
+    el.style.gridColumn = `${b.from + 1} / ${b.to + 2}`;
+    el.style.gridRow = String(b.lane + 1);
+    return el;
+  };
 
   function monthView() {
     const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
@@ -383,28 +464,40 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const today = ymd(new Date());
     const now = new Date(); const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const cells = Array.from({ length: nRows * 7 }, (_, i) => addDays(start, i));
-    const LIMIT = 3;
     return h('div', { class: 'csa-month', style: `--rows: ${nRows}`, role: 'grid', 'aria-label': `${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`, dataset: { testid: 'csa-month' } },
-      h('div', { class: 'csa-month__head', role: 'row' }, ...WD.map((d) => h('div', { role: 'columnheader', class: 'csa-month__wd' }, d.toUpperCase()))),
-      ...Array.from({ length: nRows }, (_, r) => h('div', { class: 'csa-month__row', role: 'row' }, ...cells.slice(r * 7, r * 7 + 7).map((d) => {
-        const k = ymd(d);
-        const evs = eventsOn(k);
-        const sl = slotsOn(k);
-        const items = [...evs.map((e) => barFor(e, k)), ...sl.map(chipFor)];
-        const extra = items.length - LIMIT;
-        const shown = extra > 0 ? items.slice(0, LIMIT - 1) : items;
-        const past = d < todayDate;
-        const newHere = () => { if (canWrite()) openCreate({ day: k }); else { cursor = d; setView('day'); } };
-        return h('div', { class: ['csa-day', d.getMonth() !== cursor.getMonth() ? 'is-out' : '', past ? 'is-past' : '', evs.some((e) => e.type !== 'event' && !e.tutor_email) ? 'is-off' : ''],
-          role: 'gridcell', dataset: { testid: `csa-day-${k}`, date: k }, 'aria-current': k === today ? 'date' : null,
-          on: { click: (e) => { if (e.target === e.currentTarget || e.target.classList.contains('csa-day__items')) newHere(); } } },
-        h('div', { class: 'csa-day__top' },
-          h('button', { type: 'button', class: 'csa-day__num', 'aria-label': `${d.toDateString()}, open day view`,
-            on: { click: () => { cursor = d; setView('day'); } } }, d.getDate() === 1 ? `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : String(d.getDate())),
-          canWrite() ? h('button', { type: 'button', class: 'csa-day__add', 'aria-label': `Add on ${fmtDay(k)}`, on: { click: () => openCreate({ day: k }) } }, icon('plus', { size: 14 })) : null),
-        h('div', { class: 'csa-day__items' }, ...shown,
-          extra > 0 ? h('button', { type: 'button', class: 'csa-more', on: { click: () => { cursor = d; setView('day'); } } }, `${extra + 1} more`) : null));
-      }))));
+      h('div', { class: 'csa-month__head', role: 'row' }, ...WD.map((d) => h('div', { role: 'columnheader', class: 'csa-month__wd' }, d))),
+      ...Array.from({ length: nRows }, (_, r) => {
+        const days = cells.slice(r * 7, r * 7 + 7);
+        const keys = days.map(ymd);
+        const banners = bannersFor(keys);
+        const nLanes = banners.reduce((m, b) => Math.max(m, b.lane + 1), 0);
+        const lanesAt = keys.map((_, i) => banners.filter((b) => b.from <= i && b.to >= i).reduce((m, b) => Math.max(m, b.lane + 1), 0));
+        return h('div', { class: 'csa-month__row', role: 'row', style: `--lanes: ${nLanes}` },
+          ...days.map((d, i) => {
+            const k = keys[i];
+            const sl = slotsOn(k);
+            const limit = Math.max(1, 3 - lanesAt[i]);
+            const extra = sl.length - limit;
+            const shown = extra > 0 ? sl.slice(0, limit - 1) : sl;
+            const past = d < todayDate;
+            const off = data.events.some((e) => e.type !== 'event' && !e.tutor_email && k >= e.start_date && k <= (e.end_date || e.start_date));
+            const live = sl.filter((x) => !offForSlot(x));
+            const nBooked = live.filter((x) => bookingsOf(x).length).length;
+            const newHere = () => { if (canWrite()) openCreate({ day: k }); else { cursor = d; setView('day'); } };
+            return h('div', { class: ['csa-day', d.getMonth() !== cursor.getMonth() ? 'is-out' : '', past ? 'is-past' : '', off ? 'is-off' : ''],
+              role: 'gridcell', dataset: { testid: `csa-day-${k}`, date: k }, 'aria-current': k === today ? 'date' : null,
+              on: { click: (e) => { if (e.target === e.currentTarget || e.target.classList.contains('csa-day__items')) newHere(); } } },
+            h('div', { class: 'csa-day__top' },
+              h('button', { type: 'button', class: 'csa-day__num', 'aria-label': `${d.toDateString()}, open day view`,
+                on: { click: () => { cursor = d; setView('day'); } } }, d.getDate() === 1 ? `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : String(d.getDate())),
+              live.length ? h('span', { class: 'csa-day__meter', title: `${live.length - nBooked} open, ${nBooked} booked`, 'aria-hidden': 'true' },
+                h('span', { class: 'is-booked', style: `flex: ${nBooked}` }), h('span', { class: 'is-open', style: `flex: ${live.length - nBooked}` })) : null,
+              canWrite() ? h('button', { type: 'button', class: 'csa-day__add', 'aria-label': `Add on ${fmtDay(k)}`, on: { click: () => openCreate({ day: k }) } }, icon('plus', { size: 14 })) : null),
+            h('div', { class: 'csa-day__items', style: `--lanes-here: ${lanesAt[i]}` }, ...shown.map(chipFor),
+              extra > 0 ? h('button', { type: 'button', class: 'csa-more', on: { click: () => { cursor = d; setView('day'); } } }, `+${extra + 1} more`) : null));
+          }),
+          banners.length ? h('div', { class: 'csa-banners' }, ...banners.map((b) => bannerEl(b, keys))) : null);
+      }));
   }
 
   function timeGrid(n) {
@@ -416,8 +509,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     last = Math.min(24, Math.max(last, first + 1));
     const today = ymd(new Date());
     const nowMins = minsOf(new Date().toISOString());
-    const allday = keys.map((k) => eventsOn(k));
-    const anyAllDay = allday.some((l) => l.length);
+    const allBanners = bannersFor(keys);
+    const anyAllDay = allBanners.length > 0;
     const gridStyle = `--days: ${n}; --first: ${first}; --hours: ${last - first}; --hour: ${HOUR_PX}px`;
     const grid = h('div', { class: 'csa-tg', style: gridStyle, dataset: { testid: 'csa-timegrid' } },
       h('div', { class: 'csa-tg__corner' }),
@@ -425,7 +518,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('span', {}, WD[d.getDay()].toUpperCase()),
         h('button', { type: 'button', class: 'csa-tg__num', 'aria-label': `${d.toDateString()}, open day view`, on: { click: () => { cursor = d; setView('day'); } } }, String(d.getDate())))),
       anyAllDay ? h('div', { class: 'csa-tg__alllabel cs-meta' }, 'All day') : null,
-      ...(anyAllDay ? keys.map((k, i) => h('div', { class: 'csa-tg__allday' }, ...allday[i].map((e) => barFor(e, k)))) : []),
+      anyAllDay ? h('div', { class: 'csa-tg__allday', style: `--days: ${n}` }, ...allBanners.map((b) => bannerEl(b, keys))) : null,
       h('div', { class: 'csa-tg__hours', 'aria-hidden': 'true' }, ...Array.from({ length: last - first }, (_, i) => h('div', { class: 'csa-tg__hour' }, i ? fmtMins((first + i) * 60).replace(':00', '') : ''))),
       ...keys.map((k) => {
         const col = h('div', { class: ['csa-tg__col', k < today ? 'is-past' : '', offFor(k, '__nobody__') ? 'is-off' : ''], dataset: { date: k }, role: 'group', 'aria-label': fmtDay(k) });
@@ -568,9 +661,27 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   }
 
   // ----- quick-view card -----
-  function closePop() { if (pop) { const p = pop; pop = null; p.el.remove(); document.removeEventListener('pointerdown', p.outside, true); p.anchor?.isConnected && p.anchor.focus?.({ preventScroll: true }); } }
-  function openPop(content, anchor, { below = false, label = 'Details' } = {}) {
+  function closePop() {
+    if (!pop) return;
+    const p = pop; pop = null; p.el.remove();
+    if (p.outside) document.removeEventListener('pointerdown', p.outside, true);
+    if (p.docked) { insp.hidden = true; root.classList.remove('csa--insp-open'); root.querySelectorAll('.is-selected').forEach((x) => x.classList.remove('is-selected')); }
+    p.anchor?.isConnected && p.anchor.focus?.({ preventScroll: true });
+  }
+  function openPop(content, anchor, { below = false, label = 'Details', left: alignLeft = false } = {}) {
     closePop();
+    if (!below) { // details dock in the inspector panel
+      const el = h('div', { class: ['cs', 'csa-pop', 'csa-insp__card'], role: 'dialog', 'aria-modal': 'false', 'aria-label': label, tabindex: '-1', dataset: { testid: 'csa-pop' },
+        on: { keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } } } },
+      h('div', { class: 'csa-pop__bar' }, h('span', { class: 'csa-insp__label' }, 'Details'),
+        h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Close', on: { click: closePop } }, icon('x', { size: 16 }))),
+      content);
+      mount(insp, el); insp.hidden = false; root.classList.add('csa--insp-open');
+      anchor?.classList?.add('is-selected');
+      pop = { el, anchor, docked: true };
+      el.focus({ preventScroll: true });
+      return;
+    }
     const el = h('div', { class: ['cs', 'csa-pop', below ? 'csa-pop--menu' : ''], role: 'dialog', 'aria-modal': 'false', 'aria-label': label, tabindex: '-1', dataset: { testid: 'csa-pop' },
       on: { keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } } } },
     h('div', { class: 'csa-pop__bar' }, h('button', { type: 'button', class: 'csa-icon csa-icon--sm', 'aria-label': 'Close', on: { click: closePop } }, icon('x', { size: 16 }))),
@@ -578,7 +689,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     root.append(el);
     const r = anchor.getBoundingClientRect();
     const w = el.offsetWidth, hgt = el.offsetHeight;
-    let left = below ? Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) : r.right + 8; if (left + w > innerWidth - 8) left = Math.max(8, r.left - w - 8);
+    let left = below ? Math.max(8, Math.min(alignLeft ? r.left : r.right - w, innerWidth - w - 8)) : r.right + 8; if (left + w > innerWidth - 8) left = Math.max(8, r.left - w - 8);
     let topY = below ? r.bottom + 6 : Math.min(innerHeight - hgt - 8, Math.max(8, r.top));
     el.style.left = `${left}px`; el.style.top = `${topY}px`;
     const outside = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePop(); };

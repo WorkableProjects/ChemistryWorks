@@ -66,7 +66,8 @@ test('owner: month shows holiday and sessions; click a day to add weekly slots a
     // Tomorrow may be next month: step there.
     if (!(await s.page.locator(tid(cellId)).count())) await s.page.locator(tid('csa-next')).click();
     const cell = s.page.locator(tid(cellId));
-    assert.match(await cell.textContent(), /Staff day.*Sam Lee/s);
+    assert.match(await cell.textContent(), /Sam Lee/); // multi-day banners sit on the week row, not in the cell
+    assert.match(await cell.locator('xpath=..').textContent(), /Staff day/);
     // Quick card for the booking
     await cell.getByRole('button', { name: /Booked: Sam Lee/ }).click();
     const pop = s.page.locator(tid('csa-pop'));
@@ -118,6 +119,7 @@ test('week view: drag on the grid to draw a slot; drag an open slot to move it (
     const st = mock(s, 'owner');
     await openApp(s);
     const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    await s.page.locator(tid('csa-jump')).click();
     await s.page.locator(tid('csa-mini')).getByRole('button', { name: tomorrow.toDateString() }).first().click(); // day view
     await s.page.keyboard.press('w');
     await s.page.locator(tid('csa-timegrid')).waitFor();
