@@ -1,0 +1,42 @@
+{
+  "question": {
+    "id": "stoich-1",
+    "type": "stoich",
+    "text": "Hydrogen burns in oxygen to make water. How many grams of water form from 4.00 g of hydrogen?",
+    "points": 6,
+    "equation": "H2 + O2 -> H2O",
+    "mode": "mass-mass",
+    "given": { "species": "H2", "value": "4.00", "unit": "g" },
+    "target": "H2O",
+    "tolerance": 1,
+    "guide": true,
+    "explanation": "2 H2 + O2 → 2 H2O. 4.00 g ÷ 2.02 g/mol = 1.98 mol H2; the mole ratio H2O to H2 is 1; 1.98 mol × 18.02 g/mol = 35.7 g."
+  },
+  "correct": {
+    "coefficients": ["2", "1", "2"],
+    "molarMass": "2.02",
+    "moles": "1.9802",
+    "ratio": "1",
+    "molesTarget": "1.9802",
+    "molarMassTarget": "18.02",
+    "value": "35.68"
+  },
+  "wrong": {
+    "coefficients": ["1", "1", "1"],
+    "molarMass": "5",
+    "moles": "9",
+    "ratio": "7",
+    "molesTarget": "3",
+    "molarMassTarget": "2",
+    "value": "999"
+  },
+  "partial": {
+    "coefficients": ["2", "1", "2"],
+    "molarMass": "2.02",
+    "moles": "1.9802",
+    "ratio": "1",
+    "molesTarget": "1.9802",
+    "molarMassTarget": "18.02",
+    "value": "50"
+  }
+}

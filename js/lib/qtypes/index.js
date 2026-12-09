@@ -36,6 +36,8 @@ import './solubility.js';
 import './bohr.js';
 import './molbuild.js';
 import './gaslaw.js';
+import './stoich.js';
+import './empirical.js';
 import './lewis.js';
 import './structure.js';
 import './orbital.js';
