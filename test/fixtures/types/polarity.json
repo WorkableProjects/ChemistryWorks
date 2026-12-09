@@ -1,0 +1,17 @@
+{
+  "question": {
+    "id": "polarity-1",
+    "type": "polarity",
+    "text": "Classify each bond. For each polar bond, mark the atom that is partly negative.",
+    "points": 4,
+    "mode": "bond",
+    "pairs": [["H", "Cl"], ["C", "H"], ["Na", "Cl"], ["O", "H"]],
+    "marking": true,
+    "showValues": true,
+    "thresholds": { "nonpolar": 0.4, "ionic": 1.7 },
+    "explanation": "Compare the electronegativity difference: below 0.4 nonpolar covalent, 0.4 to 1.7 polar covalent, above 1.7 ionic."
+  },
+  "correct": { "classes": ["polar", "nonpolar", "ionic", "polar"], "poles": ["Cl", "", "", "O"] },
+  "wrong": { "classes": ["ionic", "polar", "nonpolar", "ionic"], "poles": ["H", "", "", "H"] },
+  "partial": { "classes": ["polar", "nonpolar", "ionic", "polar"], "poles": ["H", "", "", "H"] }
+}
