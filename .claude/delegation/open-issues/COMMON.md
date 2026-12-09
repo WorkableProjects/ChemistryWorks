@@ -4,6 +4,8 @@ You are implementing part of the ChemistryWorks 8.1.0 milestone (all open GitHub
 parallel, each in their own git worktree. Your task spec says which issues and files are yours.
 
 ## Setup
+0. Your worktree may start from an older commit. First run `git merge --no-edit claude/adoring-thompson-iq49xc`
+   (the integration branch, available locally) so you have the backend hook and all merged features.
 1. `npm ci` in your worktree (Chromium for Playwright is preinstalled; never run `playwright install`).
 2. Read `CLAUDE.md`, `docs/ARCHITECTURE.md` (contracts: views, TypeDef, api, backend) and `docs/DESIGN.md` (copy and visual rules).
    The full issue text for every issue is in `/home/user/ChemistryWorks/.claude/delegation/open-issues/issues.md`.
@@ -58,8 +60,7 @@ parallel, each in their own git worktree. Your task spec says which issues and f
 
 ## Finish
 1. Commit everything on your worktree branch (`git add -A && git commit -m "<area>: <summary> (#issue, …)"`). Do not push.
-2. Write your report to `/home/user/ChemistryWorks/.claude/delegation/open-issues/reports/<TASK>.md` (absolute path, outside your
-   worktree) with: Status (DONE / PARTIAL / BLOCKED), branch name and commit hash, files changed, commands run with results,
+2. Write your report to `.claude/delegation/open-issues/reports/<TASK>.md` **inside your worktree** and commit it with: Status (DONE / PARTIAL / BLOCKED), branch name and commit hash, files changed, commands run with results,
    what each issue bullet got (done / partial / not done + why), backend actions added (names, sheets, whether Code.gs redeploy is
    needed), suggested changelog bullets (teacher/student language), open questions.
 3. Final message: 3-line summary plus your branch name.
