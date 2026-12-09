@@ -777,3 +777,71 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-shadow-3: 0 12px 32px rgb(0 0 0 / 0.4);
 }
 
+
+/* ---------- v8 shared tokens (docs/v8-plan.md, Phase 0): event pastels, ultra-light grid, segmented control ---------- */
+:root {
+  /* Calendar events: soft pastel fill + high-contrast ink (asserted AA in test/unit/contrast-tokens.test.mjs). */
+  --ev-holiday-bg: #FEF3C7; --ev-holiday-ink: #92400E;
+  --ev-exam-bg: #FEE2E2;    --ev-exam-ink: #991B1B;
+  --ev-info-bg: #DBEAFE;    --ev-info-ink: #1E3A8A;
+  --ev-event-bg: #EDE9FE;   --ev-event-ink: #5B21B6;
+  --ev-done-bg: #DCFCE7;    --ev-done-ink: #166534;
+  --day-off-bg: #FFFBEB;    /* cream holiday / no-school cells */
+  /* Ultra-light dividers so content, not the grid, is the focus. */
+  --grid-line: #E2E8F0;
+  --grid-line-soft: #F1F5F9;
+  /* Segmented control: light gray track, white active card. */
+  --seg-track: #F1F5F9;
+  --seg-active: #FFFFFF;
+}
+:root[data-theme="dark"] {
+  --ev-holiday-bg: #3A2A0A; --ev-holiday-ink: #FCD34D;
+  --ev-exam-bg: #3D1518;    --ev-exam-ink: #FCA5A5;
+  --ev-info-bg: #172A4D;    --ev-info-ink: #BFD0FB;
+  --ev-event-bg: #2A1F4A;   --ev-event-ink: #DDD0FE;
+  --ev-done-bg: #10301C;    --ev-done-ink: #9AF0B8;
+  --day-off-bg: #1A1708;
+  --grid-line: #22314D;
+  --grid-line-soft: #17253C;
+  --seg-track: #08101D;
+  --seg-active: #22314D;
+}
+
+/* Tabular numbers: scores, timers, XP, dates, times, data tables. */
+.tnum, time, table td, .timer, .score, .xp { font-variant-numeric: tabular-nums; }
+
+/* Segmented control: <div class="seg" role="radiogroup|tablist"><button class="seg__btn" aria-pressed|aria-selected>… */
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-control); background: var(--seg-track); }
+.seg__btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: calc(var(--radius-control) - 3px); background: transparent; color: var(--text-muted); font-weight: 600; font-size: 14px; cursor: pointer; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+.seg__btn:hover { color: var(--text); }
+.seg__btn[aria-pressed="true"], .seg__btn[aria-selected="true"], .seg__btn[aria-checked="true"], .seg__btn.is-active { background: var(--seg-active); color: var(--text); box-shadow: var(--shadow-sm); }
+@media (pointer: coarse) { .seg__btn { min-height: var(--touch); } }
+
+/* Toggle pills (filters): <button class="toggle-pill" aria-pressed="true|false"><span class="toggle-pill__dot"></span>Label</button> */
+.toggle-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--bg-elev); color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.toggle-pill__dot { width: 8px; height: 8px; border-radius: 50%; border: 2px solid currentColor; flex-shrink: 0; }
+.toggle-pill[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); }
+.toggle-pill[aria-pressed="true"] .toggle-pill__dot { background: currentColor; }
+@media (pointer: coarse) { .toggle-pill { min-height: var(--touch); } }
+
+/* Primary create action: brand fill + white plus. */
+.btn--create { gap: 8px; padding-left: 14px; font-weight: 700; }
+.btn--create svg { width: 18px; height: 18px; }
+
+/* Event chips (pastel). Add a modifier: .ev-chip--holiday | --exam | --info | --event | --done */
+.ev-chip { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; line-height: 1.4; background: var(--ev-info-bg); color: var(--ev-info-ink); }
+.ev-chip--holiday { background: var(--ev-holiday-bg); color: var(--ev-holiday-ink); }
+.ev-chip--exam { background: var(--ev-exam-bg); color: var(--ev-exam-ink); }
+.ev-chip--event { background: var(--ev-event-bg); color: var(--ev-event-ink); }
+.ev-chip--done { background: var(--ev-done-bg); color: var(--ev-done-ink); }
+
+/* Skeleton variants (no layout shift: give them the final size). */
+.skel { display: block; border-radius: var(--radius-sm); background: var(--bg-sunken); animation: skeleton-pulse var(--dur-loop) var(--ease) infinite alternate; }
+.skel--line { height: 12px; }
+.skel--block { height: 100%; min-height: 48px; }
+@media (prefers-reduced-motion: reduce) { .skel, .skeleton__row { animation: none; } }
+:root[data-motion="reduce"] .skel, :root[data-motion="reduce"] .skeleton__row { animation: none; }
+
+/* Tooltip: <span class="tip" data-tip="Text">…</span> (decorative; the real label stays in aria-label). */
+.tip { position: relative; }
+.tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 8px; border-radius: var(--radius-sm); background: var(--toast-bg); color: var(--toast-fg); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; z-index: 50; }
