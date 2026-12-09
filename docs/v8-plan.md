@@ -16,7 +16,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 | R1 | CS v2 redesign: new frame (rail, command bar, Up-next strip, inspector) + month with spanning banners | done |
 | R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | todo |
 | R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | done |
-| 4 | App: landing, home, settings, notifications, What's new | todo |
+| 4 | App: landing, home, settings, notifications, What's new | done |
 | 5 | App: practice runner, question types, tools | todo |
 | 6 | App: game modes, results, print/export | todo |
 | 7 | App: admin/teacher tools | todo |
@@ -150,3 +150,7 @@ Then return to the original plan for Phases 4–9.
   "You · topic" blocks, skeleton loading, optimistic cancel with rollback); arrow-key day navigation in month;
   month rows grow instead of hiding badges; new e2e covering banners, pills, palette, Tutors view, arrows, block-off.
   Chem Scheduler v2 is complete. Next: Phase 4.
+- Phase 4: sign-in card with Student / Teacher / Tutor tabs, field-level sign-in errors, version + What's new link;
+  first-run welcome on Home; home 7-day strip restyled like Scheduler v2; notifications keep read/unread state with
+  Mark all read and per-item read; settings popover grouped (Display, Reading, Colour). Testing deferred to the end
+  (user request: finish coding, then test everything).

@@ -63,3 +63,8 @@
 
 /* v5: decoration removed — the page is the code field and the student's work. */
 .landing__pattern, .landing__bubbles { display: none; }
+/* v8: role entry (student / teacher / tutor) */
+.signin-roles { display: flex; width: 100%; }
+.signin-roles .seg__btn { flex: 1; min-height: var(--touch); }
+.signin-pane[hidden] { display: none; }
+.site-version { color: var(--text-faint); font-size: 13px; text-align: center; }

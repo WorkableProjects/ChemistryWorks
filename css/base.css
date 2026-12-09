@@ -845,3 +845,10 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 /* Tooltip: <span class="tip" data-tip="Text">…</span> (decorative; the real label stays in aria-label). */
 .tip { position: relative; }
 .tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 8px; border-radius: var(--radius-sm); background: var(--toast-bg); color: var(--toast-fg); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; z-index: 50; }
+
+/* Text-style button (inline actions like "What's new", "Mark all read"). */
+.link-btn { display: inline; padding: 0; border: 0; background: none; color: var(--primary-ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-btn:hover { text-decoration-thickness: 2px; }
+[aria-invalid="true"] { border-color: var(--danger) !important; }
+.theme-ctl__group { display: grid; gap: 6px; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.theme-ctl__group-title { font-size: 12px; font-weight: 700; color: var(--text-muted); letter-spacing: 0; }

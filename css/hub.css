@@ -9,14 +9,14 @@
 .hub-banner span { flex: 1; min-width: 0; }
 
 /* 7-day strip */
-.cal-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); overflow: hidden; }
+.cal-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--grid-line); border-radius: var(--radius); background: var(--bg-elev); overflow: hidden; }
 .cal-day { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); min-height: 72px; min-width: 0; }
-.cal-day + .cal-day { border-left: 1px solid var(--border); }
+.cal-day + .cal-day { border-left: 1px solid var(--grid-line); }
 .cal-day__name { font-size: 12px; color: var(--text-muted); }
 .cal-day__num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 500; color: var(--text); }
-.cal-day.is-today .cal-day__num { color: var(--primary); }
+.cal-day.is-today .cal-day__num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
 .cal-day__items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.cal-day__item { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 2px solid var(--primary); padding-left: var(--space-1); }
+.cal-day__item { font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--ev-info-bg); color: var(--ev-info-ink); overflow-wrap: anywhere; }
 @media (max-width: 639px) { .cal-day { padding: var(--space-2) var(--space-1); } .cal-day__items { display: none; } .cal-day.has-due .cal-day__num { color: var(--primary); } }
 
 /* Bell */
@@ -41,3 +41,11 @@
 .hub-class-head { grid-template-columns: 1fr; }
 
 /* ---- teacher (.hub-admin rules are added here by the teacher-side agent) ---- */
+.bell__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.bell__item { padding: 0; }
+.bell__itembtn { display: flex; align-items: flex-start; gap: var(--space-2); width: 100%; min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 0; background: transparent; text-align: left; cursor: pointer; }
+.bell__itembtn:hover { background: var(--hover-tint); }
+.bell__text { display: grid; gap: 2px; min-width: 0; }
+.bell__dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 2px solid var(--border-strong); }
+.bell__item.is-unread .bell__dot { background: var(--primary); border-color: var(--primary); }
+.bell__item.is-unread .bell__title { font-weight: 700; }
