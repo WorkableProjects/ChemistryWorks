@@ -48,7 +48,7 @@ New PRs are posted to Discord (title plus the start of the body), so make them d
 When asked to create issues, make each one ready to implement without more questions:
 
 - **Research first.** Read the relevant code, recent commits, CI runs and open issues before writing. Don't duplicate an open issue; add to it instead.
-- **Title:** the area, a colon, then a plain summary, e.g. `Chem Scheduler: preset locations setting for sessions`. Areas: `Chem Scheduler`, `Test console`, `Builder`, `Backend`, `CI`, `Tests`, `Docs`.
+- **Title:** `(<issue number>) <area>: <plain summary>`, e.g. `(58) Chem Scheduler: preset locations setting for sessions`. The number isn't known until the issue exists, so create it, then rename it with its number right away. Keep the prefix when editing a title. Areas: `Chem Scheduler`, `Test console`, `Builder`, `Backend`, `CI`, `Tests`, `Docs`.
 - **Body sections** (leave out ones that don't apply):
   - `## Goal` or `## Problem`: what's wrong or missing, and who notices (teachers, tutors, students).
   - `## Current behavior`: how it works now, with file paths and functions (e.g. `slotForm()` in `js/views/scheduler/admin.js`).
