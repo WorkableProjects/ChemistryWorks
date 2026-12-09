@@ -42,3 +42,21 @@ New PRs are posted to Discord (title plus the start of the body), so make them d
 - Title: version and a plain summary of what changed, e.g. `Chem Scheduler 7.6.0: group sessions, Me too, custom colors, Discord pings`.
 - Body: start with a `## What changed` heading, a one-line summary, then bullets that say what teachers, tutors and students will notice, with key terms in **bold**. Put the most important changes first, since Discord cuts the body off.
 - Mention if a backend redeploy (`apps-script/Code.gs`) is required.
+
+## GitHub issues
+
+When asked to create issues, make each one ready to implement without more questions:
+
+- **Research first.** Read the relevant code, recent commits, CI runs and open issues before writing. Don't duplicate an open issue; add to it instead.
+- **Title:** the area, a colon, then a plain summary, e.g. `Chem Scheduler: preset locations setting for sessions`. Areas: `Chem Scheduler`, `Test console`, `Builder`, `Backend`, `CI`, `Tests`, `Docs`.
+- **Body sections** (leave out ones that don't apply):
+  - `## Goal` or `## Problem`: what's wrong or missing, and who notices (teachers, tutors, students).
+  - `## Current behavior`: how it works now, with file paths and functions (e.g. `slotForm()` in `js/views/scheduler/admin.js`).
+  - `## Proposed changes` / `## To do`: concrete steps as `- [ ]` checkboxes, including edge cases and validation.
+  - `## Done when` / `## Acceptance criteria`: testable checks, including which unit/e2e tests to add.
+  - Say whether a **backend redeploy** (`apps-script/Code.gs`, `BACKEND_VERSION`) is needed, and the expected version bump (patch, minor or major).
+- **Screenshots:** if the user shares screenshots, describe exactly what's wrong in them. Never copy personal details (names, emails) from them into the issue.
+- **Labels:** one type label (`Bug`, `Feature`, `Design`, `Task`) plus area labels (`frontend`, `backend`, `ci/testing`, `docs`, `a11y`, `polish`).
+- **Milestone:** put polish and fixes in the next release's milestone (e.g. `8.1.0`); big features go in `Roadmap: big features`. Create a milestone if the target release doesn't have one.
+- **Big features:** say why it matters, what to build in user terms, which existing code to build on, and guardrails (privacy, teacher approval for anything AI-generated, quotas for Apps Script).
+- End every issue with the Claude Code footer. When finished, list the issues to the user with links, grouped by area.
