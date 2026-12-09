@@ -150,6 +150,7 @@ export function render(root, ctx, params = {}) {
   rt.cards.forEach((c) => c.refresh());
   rt.updateChrome();
   if (params.review && !preview) rt.openSubmit(); // "Review & submit" from a game mode
+  else if (Number.isInteger(params.index) && params.index >= 0) rt.goTo(params.index); // a missed question from a game summary
   const live = startLivePing(rt);
 
   return function cleanup() {

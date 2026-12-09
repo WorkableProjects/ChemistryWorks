@@ -18,7 +18,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 | R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | done |
 | 4 | App: landing, home, settings, notifications, What's new | done |
 | 5 | App: practice runner, question types, tools | done |
-| 6 | App: game modes, results, print/export | todo |
+| 6 | App: game modes, results, print/export | done |
 | 7 | App: admin/teacher tools | todo |
 | 8 | Platform: loading/errors/offline, PWA, SW, perf, a11y sweep, e2e | todo |
 | 9 | Release 8.0.0: version, changelog, docs, PR (#54, #55), deploy notes | todo |
@@ -157,3 +157,5 @@ Then return to the original plan for Phases 4–9.
 - Phase 5: calm timer (whole minutes until the last 5, then mm:ss + warning); save state always visible
   (Saving… / Saved / Offline — will sync). Audit: runner already had the `?` shortcuts overlay, navigator states with
   labels, and DnD question types already have keyboard/touch paths (move buttons, group menus, pointer drag).
+- Phase 6: end-of-round summary adds accuracy and a "Review N missed questions" list; each opens Study at that
+  question (runner accepts `index`). Results already had score, per-question review and the By-topic breakdown.
