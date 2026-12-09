@@ -192,6 +192,20 @@ No setup run is needed. The **Slots** tab gets `co_tutors`, `color`, `title` and
 
 **Rollback:** redeploy the previous Code.gs and revert the site commit. Sessions with more than one student keep all their bookings, but older code shows the slot as open.
 
+### Upgrading to 8.0 (Chem Scheduler 2)
+
+The 8.0 site asks for Code.gs **8.0.0**. The only backend change: `csListAll` returns the signed-in user's Google photo
+(`me.picture`), so it shows in Chem Scheduler right away. Everything else in 8.0 is site-only.
+
+1. Paste the new `apps-script/Code.gs` over the old one and **Save** (or run `npm run gas:push`).
+2. **Deploy > Manage deployments > Edit > Version: New version > Deploy** (same deployment, same URL).
+3. Check `YOUR_EXEC_URL?action=ping` reports `8.0.0`.
+
+No setup run, sheet change or Discord change is needed. Until you redeploy, the admin banner reminds you, and
+Chem Scheduler shows initials for tutors whose photo has not been saved yet.
+
+**Rollback:** redeploy the previous Code.gs and revert the site commit.
+
 ### Copy this deployment for a second teacher
 
 Make a copy of the Google Sheet (File → Make a copy: it copies the bound Apps Script too), set its script properties, deploy it as a Web App, and point a second copy of the site (`js/config.js` `GAS_WEB_APP_URL`, `SHEET_URL`) at it. Move tests across with **Settings → Platform → Download backup / Restore from backup**.

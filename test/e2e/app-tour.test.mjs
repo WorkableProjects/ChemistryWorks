@@ -40,12 +40,17 @@ test('landing: v4 brand, version label, settings popover, dark theme, no horizon
   assert.ok(await noHorizontalScroll(page), 'no horizontal scroll at 360 px');
 }));
 
-test('student flow: navy header, runner bar, navigator rail, submit, results ring + summary', () => withSession(env, {}, async (s) => {
+test('student flow: paper console header, split screen, question map, submit, results ring + summary', () => withSession(env, {}, async (s) => {
   const { page } = s;
   await startTest(s);
+  // 8.0 test console: a light "paper" status bar instead of the navy app bar.
   const headerBg = await page.locator('.app-header').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-  assert.equal(headerBg, 'rgb(0, 34, 79)', 'navy header');
-  await page.locator(tid('progress-bar')).waitFor();
+  assert.equal(headerBg, 'rgb(251, 248, 242)', 'paper header');
+  assert.equal(await page.locator(tid('qnav-btn')).textContent(), 'Question 1 of 7');
+  await page.locator(tid('qnav-btn')).click();
+  await page.locator(`${tid('navigator')}.is-open`).waitFor();
+  await page.locator(tid('qnav-btn')).click(); // closes the map again
+  await page.locator(`${tid('navigator')}.is-open`).waitFor({ state: 'detached' });
   await answerCHEM101(page);
   await submit(page);
   await page.locator(tid('results-summary')).waitFor();

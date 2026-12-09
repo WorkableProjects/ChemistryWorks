@@ -7,7 +7,7 @@ import * as home from './home/index.js';
 
 function signInCard(ctx, params) {
   const { config } = ctx;
-  const err = h('p', { class: 'field-error', role: 'alert', dataset: { testid: 'signin-error' } });
+  const err = h('p', { class: 'field-error', id: 'signin-error', role: 'alert', dataset: { testid: 'signin-error' } });
   const showError = (m) => { err.textContent = m; };
   const body = [];
 
@@ -21,7 +21,12 @@ function signInCard(ctx, params) {
     body.push(
       h('form', { class: 'stack', on: { submit: (e) => {
         e.preventDefault();
-        try { demoSignIn(name.value, email.value); } catch (ex) { showError(ex.message); }
+        name.removeAttribute('aria-invalid'); email.removeAttribute('aria-invalid');
+        try { demoSignIn(name.value, email.value); } catch (ex) {
+          const bad = /name/i.test(ex.message) ? name : email;
+          bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'signin-error'); bad.focus();
+          showError(ex.message);
+        }
       } } },
         h('div', { class: 'notice notice--info' }, icon('info'), h('span', {}, 'Demo sign-in: Google Sign-In is not configured on this site yet.')),
         name, email,
@@ -32,12 +37,31 @@ function signInCard(ctx, params) {
     body.push(h('div', { class: 'notice notice--error' }, icon('alert'), h('span', {}, 'Sign-in is not configured. Ask your teacher for help.')));
   }
 
+  // Role entry: students sign in here; admins (teachers and tutors) go to the admin panel.
+  const studentPane = h('div', { class: 'stack signin-pane', id: 'signin-pane-student', role: 'tabpanel', 'aria-labelledby': 'role-student' },
+    h('p', { class: 'muted' }, 'Your name and email are attached to your work automatically.'), ...body, err);
+  const otherPane = (id, text, href, label) => h('div', { class: 'stack signin-pane', id: `signin-pane-${id}`, role: 'tabpanel', 'aria-labelledby': `role-${id}`, hidden: true },
+    h('p', { class: 'muted' }, text), h('a', { class: 'btn btn--primary btn--lg btn--block', href, dataset: { testid: `role-go-${id}` } }, label, icon('right', { size: 18 })));
+  const panes = [studentPane,
+    otherPane('admin', 'Teachers and tutors: build tests, grade, and manage Chem Scheduler from the admin panel.', '?admin=true', 'Open the admin panel')];
+  const roles = [['student', 'Student'], ['admin', 'Admin']];
+  const roleTabs = h('div', { class: 'seg signin-roles', role: 'tablist', 'aria-label': 'I am a' }, ...roles.map(([id, label], i) => h('button', {
+    type: 'button', class: 'seg__btn', role: 'tab', id: `role-${id}`, 'aria-selected': String(i === 0), 'aria-controls': `signin-pane-${id}`, tabindex: i === 0 ? '0' : '-1', dataset: { testid: `role-${id}` },
+    on: {
+      click: (e) => pick(e.currentTarget),
+      keydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const tabs = [...roleTabs.children]; const n = tabs[(tabs.indexOf(e.currentTarget) + d + tabs.length) % tabs.length]; pick(n); n.focus(); },
+    } }, label)));
+  function pick(tab) {
+    [...roleTabs.children].forEach((t) => { const on = t === tab; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    panes.forEach((p) => { p.hidden = p.id !== tab.getAttribute('aria-controls'); });
+  }
+  const whatsNew = h('button', { type: 'button', class: 'link-btn', dataset: { testid: 'landing-whatsnew' },
+    on: { click: () => import('./changelog.js').then((m) => m.openChangelog()) } }, "What's new");
   return h('section', { class: 'card signin-card', dataset: { testid: 'signin-card' } },
-    h('h2', { class: 'card__title' }, params.code ? `Sign in to begin ${params.code}` : 'Sign in with Google'),
-    h('p', { class: 'muted' }, 'Your name and email are attached to your submission automatically.'),
-    ...body,
-    err,
-    h('p', { class: 'site-version', dataset: { testid: 'site-version' } }, `v${SITE_VERSION}`),
+    h('h2', { class: 'card__title' }, params.code ? `Sign in to begin ${params.code}` : 'Sign in'),
+    params.code ? null : roleTabs,
+    ...panes,
+    h('p', { class: 'site-version' }, h('span', { dataset: { testid: 'site-version' } }, `v${SITE_VERSION}`), ' · ', whatsNew),
   );
 }
 

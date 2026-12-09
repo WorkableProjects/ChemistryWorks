@@ -5,6 +5,7 @@ import { TYPE_LABELS, blankQuestion, nextQuestionId } from '../../../lib/schema.
 import { groupQuestions, orderQuestions } from '../../../lib/sections.js';
 import { withQuestionImage } from '../../question-image.js';
 import { typeEditor } from '../editors/core.js';
+import { correctAnswerText } from '../../../lib/grading.js';
 import { field, switchEl, debounce, iconButton } from '../common.js';
 import { S, clone, previewText, confirmDialog, extrasPanel, sectionSummary, sectionTitleOf, sectionKey } from './state.js';
 import { resolve, usedTagIds } from '../../../lib/tags.js';
@@ -64,6 +65,7 @@ function renumber(bc) {
 export function focusQuestion(bc, i) {
   const el = editors(bc)[i];
   if (!el) return;
+  bc.setActiveQ?.(S.test.questions[i]);
   S.open.add(S.test.questions[i]);
   el._sync();
   el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -178,6 +180,15 @@ export function addQuestion(bc, type) {
   setTimeout(() => { if (!el.contains(document.activeElement)) el.querySelector('[data-testid="q-text"]')?.focus({ preventScroll: true }); }, 80);
 }
 
+/** Colour family for a question type's accent: choice, numeric, written, or structure/diagram. */
+function typeFamily(t) {
+  if (['mcq', 'multi', 'truefalse', 'matching', 'ordering', 'categorize', 'dropdown', 'imagechoice'].includes(t)) return 'choice';
+  if (['numeric', 'formula', 'sigfigs', 'balance', 'dimensional', 'molarmass', 'gaslaw', 'estimate', 'isotopemass', 'titration', 'graph'].includes(t)) return 'calc';
+  if (['short', 'open', 'fillblank', 'naming'].includes(t)) return 'written';
+  if (t === 'multipart') return 'multi';
+  return 'diagram';
+}
+
 function buildEditor(bc, q, index) {
   const { changed } = bc;
   const uid = ++S.uid;
@@ -263,26 +274,60 @@ function buildEditor(bc, q, index) {
   };
   let imgRow = null;
 
+  // The open editor reads top to bottom in three blocks: the question, its answer, then feedback and extras.
+  const block = (title, ...kids) => h('section', { class: 'bld-block' }, h('h4', { class: 'bld-block__title' }, title), ...kids);
   const inner = h('div', { class: 'adm-q__inner' },
-    h('div', { class: 'adm-grid adm-grid--idsec' }, field('ID', idInput), field('Points', pts), field('Section', secSel)),
-    field('Question text', text),
-    tagPicker(bc, q),
-    (imgRow = h('div', { class: 'adm-grid adm-grid--idsec', hidden: q.type === 'hotspot' }, field('Image (optional)', imgUrl), field('Image description', imgAlt), field('Image position', imgPos))),
-    richPrev,
-    typeSection,
-    field('Explanation', expl),
-    extrasPanel(q, changed),
+    block('Question',
+      field('Question text', text),
+      richPrev,
+      (imgRow = h('div', { class: 'adm-grid adm-grid--idsec', hidden: q.type === 'hotspot' }, field('Image (optional)', imgUrl), field('Image description', imgAlt), field('Image position', imgPos)))),
+    block('Answer', typeSection),
+    block('Feedback and settings',
+      field('Explanation', expl),
+      h('div', { class: 'adm-grid adm-grid--idsec' }, field('ID', idInput), field('Points', pts), field('Section', secSel)),
+      tagPicker(bc, q),
+      extrasPanel(q, changed)),
     switchEl({ label: 'Required', hint: 'The student must answer this question before submitting (all questions are required when “All questions required” is on).',
       checked: !!q.required, testid: 'q-required',
       onChange: (v) => { if (v) q.required = true; else delete q.required; updateHead(); bc.changed(); } }));
   const collapse = h('div', { class: 'adm-q__collapse' }, inner);
 
-  const el = h('article', { class: 'adm-q', dataset: { testid: 'question-editor', index } }, head, collapse);
+  // Closed cards show the question the way a student reads it (text, then the options with the key marked).
+  const peek = h('div', { class: 'bld-peek', on: { click: () => { S.open.add(q); sync(); bc.setActiveQ?.(q); setTimeout(() => text.focus({ preventScroll: true }), 60); } } });
+  const drawPeek = () => {
+    if (S.open.has(q)) return;
+    const body = [richText(q.text || '', 'div', 'bld-peek__text')];
+    if ((q.type === 'mcq' || q.type === 'multi') && Array.isArray(q.options)) {
+      const correct = new Set([].concat(q.correctAnswer ?? q.correctAnswers ?? q.answer ?? []).map(String));
+      body.push(h('ol', { class: 'bld-peek__opts' }, ...q.options.slice(0, 6).map((o, k) => {
+        const id = String(o && typeof o === 'object' ? (o.id ?? k) : k);
+        const on = correct.has(id) || correct.has(String(k)) || (o && o.correct === true);
+        return h('li', { class: on ? 'is-key' : '' }, h('span', { class: 'bld-peek__letter' }, String.fromCharCode(65 + k)),
+          richText(String(o && typeof o === 'object' ? (o.text ?? '') : o), 'span'), on ? h('span', { class: 'bld-peek__key' }, icon('check', { size: 12 }), 'Answer') : null);
+      })));
+    } else if (q.type === 'multipart' && Array.isArray(q.parts)) {
+      const n = Number(el.dataset.index) + 1;
+      body.push(h('ol', { class: 'bld-peek__parts' }, ...q.parts.map((p, k) => h('li', {}, h('span', { class: 'bld-peek__part' }, `${n}${String(p.id || String.fromCharCode(97 + k)).toUpperCase()}`),
+        richText(p.text || '', 'span'), h('span', { class: 'bld-peek__type' }, TYPE_LABELS[p.type] || p.type)))));
+    } else {
+      let ans = '';
+      try { ans = correctAnswerText(q) || ''; } catch { ans = ''; }
+      if (ans) body.push(h('p', { class: 'bld-peek__ans' }, h('span', { class: 'bld-peek__key' }, icon('check', { size: 12 }), 'Answer'), ' ', String(ans).slice(0, 160)));
+    }
+    mount(peek, body);
+    renderMath(peek);
+  };
+  const drawPeekSoon = debounce(drawPeek, 250);
+  bc.cleanups.push(() => drawPeekSoon.cancel());
+  collapse.addEventListener('input', drawPeekSoon);
+  const el = h('article', { class: 'adm-q', dataset: { testid: 'question-editor', index, type: q.type, family: typeFamily(q.type) } }, head, peek, collapse);
   function sync() {
     const open = S.open.has(q);
     el.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', String(open));
     collapse.inert = !open;
+    peek.hidden = open;
+    if (!open) drawPeek();
   }
   el._sync = sync;
   el._setIndex = (k, total) => {

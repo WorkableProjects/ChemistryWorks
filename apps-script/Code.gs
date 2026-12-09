@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '7.6.2';
+var VERSION = '8.0.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -4060,7 +4060,7 @@ function csListAll_(auth) {
   var slots = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
   var slotById = {};
   slots.forEach(function (s) { slotById[s.id] = s; });
-  var res = { result: 'success', me: { email: auth.email, role: auth.role }, window: csWindow_(),
+  var res = { result: 'success', me: { email: auth.email, role: auth.role, picture: auth.picture || '' }, window: csWindow_(),
     slots: slots.map(function (s) { return csSlotOut_(s, events); }),
     bookings: csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).map(function (b) {
       var o = csPublic_(b); var s = slotById[b.slot_id] || {};

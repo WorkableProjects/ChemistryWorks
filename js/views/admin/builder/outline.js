@@ -67,6 +67,15 @@ export function drawOutline(bc) {
     h('span', { class: 'bld2-ol__text' }, previewText(q) || TYPE_LABELS[q.type] || q.type));
     li._q = q;
     items.push(li);
+    // Multipart: each part is its own row (3A, 3B, …) so the parts read as separate items.
+    if (q.type === 'multipart' && Array.isArray(q.parts)) {
+      q.parts.forEach((part, k) => items.push(h('li', { class: 'bld2-ol__part', role: 'presentation', dataset: { testid: 'outline-part' } },
+        h('button', { type: 'button', class: 'bld2-ol__partbtn', 'aria-label': `Part ${i + 1}${String(part.id || String.fromCharCode(97 + k)).toUpperCase()}: ${part.text || TYPE_LABELS[part.type] || ''}`,
+          on: { click: () => { focusQuestion(bc, qs.indexOf(q)); setTimeout(() => document.querySelector(`[data-testid="multipart-editor-part-${k}"]`)?.scrollIntoView({ block: 'center' }), 150); } } },
+        h('span', { class: 'bld2-ol__num' }, `${i + 1}${String(part.id || String.fromCharCode(97 + k)).toUpperCase()}`),
+        icon(TYPE_ICONS[part.type] || 'sparkle', { size: 14 }),
+        h('span', { class: 'bld2-ol__text' }, String(part.text || TYPE_LABELS[part.type] || '').replace(/\$[^$]*\$/g, '…').slice(0, 60))))));
+    }
   };
   if (secs.length) {
     for (const g of groupQuestions(S.test)) {

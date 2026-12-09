@@ -70,13 +70,24 @@ function wirePersistence(rt) {
     if (preview || state.done) return;
     if (debounce) attempt.save(); else rt.saveNow();
   };
+  // Save state stays visible: "Saving…" flashes on each save, then "Saved"; offline shows "Offline — will sync".
+  const label = rt.savedEl.querySelector('.runner-saved__text');
+  const show = (st) => {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const s2 = offline ? 'offline' : st;
+    rt.savedEl.dataset.state = s2;
+    if (label) label.textContent = { saving: 'Saving…', saved: 'Saved', offline: 'Offline — will sync' }[s2];
+  };
   const off = attempt.subscribe((ev) => {
     if (ev.type !== 'save') return;
     rt.savedEl.classList.add('is-visible');
+    show('saving');
     clearTimeout(savedT);
-    savedT = setTimeout(() => rt.savedEl.classList.remove('is-visible'), 1400);
+    savedT = setTimeout(() => show('saved'), 500);
   });
-  return () => { clearTimeout(savedT); off(); };
+  const net = () => { rt.savedEl.classList.add('is-visible'); show('saved'); };
+  window.addEventListener('online', net); window.addEventListener('offline', net);
+  return () => { clearTimeout(savedT); off(); window.removeEventListener('online', net); window.removeEventListener('offline', net); };
 }
 
 /** Builds the page element tree and mounts it. The reference pane is a sibling of the questions, so stage rerenders never reset it. */
@@ -94,7 +105,7 @@ function mountRunner(root, rt) {
     : null;
   const lateEl = test.instance?.late ? h('div', { class: 'notice notice--warning', role: 'note', dataset: { testid: 'late-notice' } }, icon('clock'),
     h('span', {}, 'This test is past its due date. Your teacher accepts late work, but a late penalty may apply.')) : null;
-  const mainEl = h('main', { class: 'runner-main' }, announceEl, lateEl, rt.stage, rt.actions, rt.announcer);
+  const mainEl = h('main', { class: 'runner-main' }, h('h1', { class: 'sr-only', tabindex: '-1', dataset: { viewTitle: '' } }, test.title), announceEl, lateEl, rt.stage, rt.announcer);
   rt.runnerEl = h('div', { class: ['runner', preview && 'runner--preview'], dataset: { testid: 'runner' } },
     h('div', { class: 'runner-top' }, rt.header, rt.runnerBar, rt.progressBar, rt.previewBanner, rt.netBanner?.el),
     rt.refPane ? h('div', { class: 'runner-split', dataset: { testid: 'runner-split' } }, mainEl, rt.refPane.el) : mainEl,
@@ -130,7 +141,7 @@ export function render(root, ctx, params = {}) {
   mountRunner(root, rt);
   const removeListeners = installListeners(rt);
 
-  if (rt.isRail() && load('navRail', null)?.open === true) rt.openDrawer({ restore: true });
+  // The question map is a pop-up from the bottom bar (exam console), so it starts closed.
   rt.applyMode();
   rt.tick(true);
   rt.startTimer();
@@ -139,6 +150,7 @@ export function render(root, ctx, params = {}) {
   rt.cards.forEach((c) => c.refresh());
   rt.updateChrome();
   if (params.review && !preview) rt.openSubmit(); // "Review & submit" from a game mode
+  else if (Number.isInteger(params.index) && params.index >= 0) rt.goTo(params.index); // a missed question from a game summary
   const live = startLivePing(rt);
 
   return function cleanup() {

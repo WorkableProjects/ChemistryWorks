@@ -15,6 +15,8 @@ import { createOutline, drawOutline } from './outline.js';
 import { createPublishPanel } from './publish.js';
 import { renderJson, applyJson, jsonHasEdits, guideButton } from './import.js';
 import { renderPreview } from './preview.js';
+import { createLivePreview } from './live.js';
+import { load, save } from '../../../lib/storage.js';
 
 // Public API of the builder, used by the admin shell, the library, the bank and the importer.
 export { getBuilderTest, setBuilderTest, newBuilderTest, builderIsDirty } from './state.js';
@@ -32,10 +34,21 @@ function renderVisual(bc) {
     all.forEach((q) => (anyClosed ? S.open.add(q) : S.open.delete(q)));
     editors(bc).forEach((e) => e._sync());
   };
+  // Test setup (settings, sections, references) folds away so the questions get the room. Open for a new test.
+  const setupSummary = h('span', { class: 'bld-setup__meta' });
+  const paintSetup = () => {
+    const t = S.test; const n = t.questions.length;
+    const pts = t.questions.reduce((a, q) => a + (Number(q.points) || 0), 0);
+    setupSummary.textContent = [t.code || 'No code yet', t.title || 'Untitled', `${n} question${n === 1 ? '' : 's'}`, `${pts} pts`, t.timeLimitMinutes ? `${t.timeLimitMinutes} min` : null].filter(Boolean).join(' · ');
+  };
+  const setup = h('details', { class: 'bld-setup', open: load('builderSetupOpen', true) !== false || !S.test.questions.length, dataset: { testid: 'builder-setup' } },
+    h('summary', { class: 'bld-setup__summary' }, h('span', { class: 'bld-setup__title' }, icon('settings', { size: 16 }), 'Test setup'), setupSummary,
+      h('span', { class: 'bld-setup__hint faint' }, 'Settings, sections and references')),
+    h('div', { class: 'stack bld-setup__body' }, settingsCard(bc), sectionsCard(bc), referencesCard(bc)));
+  setup.addEventListener('toggle', () => save('builderSetupOpen', setup.open));
+  bc.paintSetup = paintSetup; paintSetup();
   const wrap = h('div', { class: 'stack adm-visual' },
-    settingsCard(bc),
-    sectionsCard(bc),
-    referencesCard(bc),
+    setup,
     h('section', { class: 'adm-questions', 'aria-label': 'Questions' },
       h('div', { class: 'row' }, h('h3', { class: 'adm-h3' }, 'Questions'),
         h('span', { class: 'spacer' }),
@@ -43,6 +56,9 @@ function renderVisual(bc) {
       bc.emptyHint, bc.listEl,
       h('div', { class: 'adm-addrow' }, addMenu(bc))));
   renderList(bc);
+  // The live preview follows whichever question the teacher is working in.
+  bc.listEl.addEventListener('focusin', (e) => { const card = e.target.closest?.('.adm-q'); if (card) bc.setActiveQ?.(S.test.questions[Number(card.dataset.index)]); });
+  bc.listEl.addEventListener('click', (e) => { const card = e.target.closest?.('.adm-q'); if (card) bc.setActiveQ?.(S.test.questions[Number(card.dataset.index)]); });
   return wrap;
 }
 
@@ -78,7 +94,23 @@ function createToolbar(bc) {
     mount(bc.mainEl, S.mode === 'json' ? renderJson(bc) : renderVisual(bc));
     drawOutline(bc);
   };
-  bc.toolbar = h('div', { class: 'adm-toolbar' }, segEl, h('span', { class: 'spacer' }), previewBtn, guideButton());
+  // Title bar: the test as a document (code, name, totals), then the editing tools.
+  const tCode = h('span', { class: 'bld-title__code' });
+  const tName = h('h2', { class: 'bld-title__name' });
+  const tStats = h('div', { class: 'bld-title__stats' });
+  bc.paintTitle = () => {
+    const t = S.test; const n = t.questions.length;
+    const pts = t.questions.reduce((a, q) => a + (Number(q.points) || 0), 0);
+    tCode.textContent = t.code || 'NEW';
+    tName.textContent = t.title || 'Untitled test';
+    const chip = (ic, txt) => h('span', { class: 'bld-title__chip' }, icon(ic, { size: 14 }), txt);
+    tStats.replaceChildren(chip('list', `${n} question${n === 1 ? '' : 's'}`), chip('check', `${pts} pts`), chip('clock', t.timeLimitMinutes ? `${t.timeLimitMinutes} min` : 'Untimed'),
+      (t.sections || []).length ? chip('layers', `${t.sections.length} section${t.sections.length === 1 ? '' : 's'}`) : null);
+  };
+  bc.paintTitle();
+  bc.toolbar = h('div', { class: 'bld-titlebar' },
+    h('div', { class: 'bld-title' }, tCode, h('div', { class: 'bld-title__text' }, tName, tStats)),
+    h('div', { class: 'adm-toolbar' }, segEl, h('span', { class: 'spacer' }), previewBtn, guideButton()));
 }
 
 export function renderBuilder(root, ctx) {
@@ -96,11 +128,16 @@ export function renderBuilder(root, ctx) {
     bc.refreshValidation();
     updateSectionLabels(bc);
     drawOutline(bc);
+    bc.paintSetup?.();
+    bc.paintTitle?.();
+    bc.drawLive?.();
     document.dispatchEvent(new CustomEvent('cw:builder-change'));
   };
   createOutline(bc);
   createPublishPanel(bc);
   createToolbar(bc);
+  createLivePreview(bc);
+  bc.side.append(bc.liveEl);
 
   mount(root, h('div', { class: 'adm-builder bld2', dataset: { testid: 'builder' } },
     bc.outlineEl,

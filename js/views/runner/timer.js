@@ -20,7 +20,9 @@ export function createTimer(rt) {
     const elapsed = (Date.now() - state.startedAt) / 1000;
     if (!limitSec) { timerText.textContent = formatDuration(elapsed); return; }
     const rem = Math.ceil(limitSec - elapsed);
-    timerText.textContent = formatDuration(Math.max(0, rem));
+    // Calm until the last five minutes: whole minutes only, then a mm:ss countdown with a warning colour.
+    timerText.textContent = rem > 300 ? `${Math.ceil(rem / 60)} min left` : formatDuration(Math.max(0, rem));
+    timerEl.title = `${formatDuration(Math.max(0, rem))} remaining`;
     const remMin = Math.ceil(Math.max(0, rem) / 60);
     if (remMin !== lastAnnouncedMin) {
       lastAnnouncedMin = remMin;

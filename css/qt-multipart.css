@@ -1,10 +1,16 @@
-/* `multipart` question type. */
-.q-multipart { display: flex; flex-direction: column; gap: 18px; }
-.mp-stem { font-size: 18px; line-height: 1.6; color: var(--text); }
-.mp-part { border-left: 3px solid var(--primary-line); padding: 4px 0 4px 16px; }
-.mp-part__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.mp-part__label { font-family: var(--font-display); font-weight: 600; font-size: 17px; color: var(--primary-ink); }
-.mp-part .q-text { font-size: 18px; margin-bottom: 14px; }
-.mp-ed__part, .dropdown-ed__blank { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* `multipart` question type. Each part is its own card, numbered like the question (3A, 3B, …). */
+.q-multipart { display: flex; flex-direction: column; gap: 16px; }
+.mp-stem { font-size: 19px; line-height: 1.6; color: var(--text); max-width: 68ch; }
+.mp-part { padding: 20px 22px; border: 1px solid var(--grid-line); border-radius: var(--radius); background: var(--bg); min-width: 0; }
+.mp-part__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mp-part__label { display: inline-grid; place-items: center; min-width: 40px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); font-family: var(--font-display); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.mp-part .q-text { font-size: 18px; margin-bottom: 16px; }
+@media (max-width: 640px) { .mp-part { padding: 16px; } }
+
+/* Builder: each part is a separate card with its 3A-style tag. */
+.mp-ed__part, .dropdown-ed__blank { border: 1px solid var(--grid-line); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--bg-elev); box-shadow: var(--shadow-sm); }
+.mp-ed__part + .mp-ed__part { margin-top: 4px; }
 .mp-ed__part legend, .dropdown-ed__blank legend { padding: 0 6px; font-weight: 600; font-size: 14px; color: var(--text); }
+.mp-ed__legend { display: inline-flex; align-items: center; gap: 8px; }
+.mp-ed__tag { display: inline-grid; place-items: center; min-width: 40px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .mp-ed__actions, .mp-ed__add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

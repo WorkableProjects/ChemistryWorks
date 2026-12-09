@@ -45,6 +45,7 @@ test('teacher launcher opens ChemWorks or Chem Scheduler directly; the ChemWorks
     await s.page.locator(tid('app-cs')).click();
     await s.page.locator(tid('csa-month')).waitFor();
     assert.match(s.page.url(), /admin=true&app=cs/);
+    await s.page.locator(tid('csa-gear')).click();
     await s.page.locator(tid('csa-apps')).click();
     await s.page.locator(tid('app-cw')).click();
     await s.page.locator(tid('admin')).waitFor();
@@ -65,7 +66,8 @@ test('owner: month shows holiday and sessions; click a day to add weekly slots a
     // Tomorrow may be next month: step there.
     if (!(await s.page.locator(tid(cellId)).count())) await s.page.locator(tid('csa-next')).click();
     const cell = s.page.locator(tid(cellId));
-    assert.match(await cell.textContent(), /Staff day.*Sam Lee/s);
+    assert.match(await cell.textContent(), /Sam Lee/); // multi-day banners sit on the week row, not in the cell
+    assert.match(await cell.locator('xpath=..').textContent(), /Staff day/);
     // Quick card for the booking
     await cell.getByRole('button', { name: /Booked: Sam Lee/ }).click();
     const pop = s.page.locator(tid('csa-pop'));
@@ -94,7 +96,7 @@ test('owner: month shows holiday and sessions; click a day to add weekly slots a
 
     // Time off from a day cell's + button
     await cell.hover();
-    await cell.getByRole('button', { name: /^Add on/ }).click();
+    await cell.getByRole('button', { name: /^Add an open slot on/ }).click();
     await dlg.waitFor();
     await dlg.locator(tid('csa-create-off')).click();
     const ev = dlg.locator(tid('csa-event-form'));
@@ -117,16 +119,18 @@ test('week view: drag on the grid to draw a slot; drag an open slot to move it (
     const st = mock(s, 'owner');
     await openApp(s);
     const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    await s.page.locator(tid('csa-jump')).click();
     await s.page.locator(tid('csa-mini')).getByRole('button', { name: tomorrow.toDateString() }).first().click(); // day view
     await s.page.keyboard.press('w');
     await s.page.locator(tid('csa-timegrid')).waitFor();
+    await s.page.locator('.csa-tgwrap').evaluate((el) => { el.scrollTop = 0; });
     const col = s.page.locator(`.csa-tg__col[data-date="${ymd(tomorrow)}"]`);
     const box = await col.boundingBox();
     // 9:00 to 10:00 (grid starts at 7)
-    await s.page.mouse.move(box.x + 20, box.y + 2 * 48 + 2);
+    await s.page.mouse.move(box.x + 20, box.y + 2 * 64 + 2);
     await s.page.mouse.down();
-    await s.page.mouse.move(box.x + 20, box.y + 2.5 * 48, { steps: 4 });
-    await s.page.mouse.move(box.x + 20, box.y + 3 * 48 + 2, { steps: 4 });
+    await s.page.mouse.move(box.x + 20, box.y + 2.5 * 64, { steps: 4 });
+    await s.page.mouse.move(box.x + 20, box.y + 3 * 64 + 2, { steps: 4 });
     await s.page.mouse.up();
     const dlg = s.page.locator(tid('csa-create-dialog'));
     await dlg.waitFor();
@@ -135,11 +139,12 @@ test('week view: drag on the grid to draw a slot; drag an open slot to move it (
 
     // Move the open 5:00 PM slot down one hour
     const block = s.page.locator('.csa-block[data-id="sl2"]');
+    await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const b = await block.boundingBox();
     await s.page.mouse.move(b.x + 20, b.y + 8);
     await s.page.mouse.down();
     await s.page.mouse.move(b.x + 20, b.y + 30, { steps: 4 });
-    await s.page.mouse.move(b.x + 20, b.y + 8 + 48, { steps: 4 });
+    await s.page.mouse.move(b.x + 20, b.y + 8 + 64, { steps: 4 });
     await s.page.mouse.up();
     // Tomorrow is a holiday in the mock, so the move asks first.
     await s.page.getByRole('button', { name: 'Save anyway' }).click();
@@ -169,6 +174,7 @@ test('bookings filters, assignments, policies preview', async () => {
     await s.page.locator(tid('csa-assign')).locator('select').selectOption('ana@x.org');
     await s.page.waitForFunction(() => document.querySelector('.cs-toast'));
     assert.deepEqual(st.calls.filter((c) => c.action === 'csSaveAssignment').map((c) => [c.classId, c.tutorEmail]), [['c1', 'ana@x.org']]);
+    await s.page.locator(tid('csa-gear')).click();
     await s.page.locator(tid('csa-tab-policies')).click();
     const pol = s.page.locator(tid('csa-policies'));
     assert.match(await pol.textContent(), /Students can cancel up to 12 hours before/);
@@ -203,6 +209,7 @@ test('feed link and the at-risk students list in ChemWorks', async () => {
       return base(b);
     };
     await openApp(s);
+    await s.page.locator(tid('csa-gear')).click();
     await s.page.locator(tid('csa-tab-feed')).click();
     await s.page.waitForFunction(() => document.querySelector('[data-testid="csa-feed-url"]')?.value.endsWith('k=tok1'));
     await s.page.getByRole('button', { name: 'Make a new link' }).click();
@@ -304,6 +311,46 @@ test('"Me too" on another tutor\'s session; new slot with a name, max students a
     await dlg.getByRole('button', { name: 'Add to calendar' }).click();
     await s.page.waitForFunction(() => document.querySelectorAll('.cs-toast').length > 2);
     assert.equal(st.calls.filter((c) => c.action === 'csSaveEvent').at(-1).event.color, '#7e22ce');
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});
+
+test('v2: multi-day banners, filter pills, Tutors view, Ctrl+K palette, arrow keys, quick block-off', async () => {
+  const s = await newSession(env, { viewport: { width: 1280, height: 900 } });
+  try {
+    const st = mock(s, 'owner');
+    const a = new Date(); a.setDate(a.getDate() + 1); const b = new Date(a); b.setDate(b.getDate() + 3);
+    const base = s.onGas;
+    s.onGas = (q) => { const r = base(q); if (q.action === 'csListAll') r.events.push({ id: 'ev2', title: 'Finals Week', type: 'event', start_date: ymd(a), end_date: ymd(b), tutor_email: '' }); return r; };
+    await openApp(s);
+    // One banner per week row, not one per day.
+    const n = await s.page.locator('.csa-banner', { hasText: 'Finals Week' }).count();
+    assert.ok(n >= 1 && n <= 2, `banners: ${n}`);
+    // Pills toggle open slots off.
+    const open = () => s.page.locator('.csa-month .csa-chip.is-open').count();
+    assert.ok(await open() > 0);
+    await s.page.locator(tid('csa-show-open')).click();
+    assert.equal(await open(), 0);
+    assert.equal(await s.page.locator(tid('csa-show-open')).getAttribute('aria-pressed'), 'false');
+    await s.page.locator(tid('csa-show-open')).click();
+    // Arrow keys move between days.
+    const today = new Date();
+    await s.page.locator(tid(`csa-day-${ymd(today)}`)).locator('.csa-day__num').focus();
+    await s.page.keyboard.press('ArrowRight');
+    const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    assert.equal(await s.page.evaluate(() => document.activeElement.closest('.csa-day')?.dataset.date), ymd(tm));
+    // Ctrl+K palette switches to the Tutors view.
+    await s.page.keyboard.press('Control+k');
+    await s.page.locator(tid('csa-palette-input')).fill('tutors');
+    await s.page.keyboard.press('Enter');
+    await s.page.locator(tid('csa-lanes')).waitFor();
+    assert.match(await s.page.locator(tid('csa-lanes')).textContent(), /Ana/);
+    // Quick block-off from a month cell opens the time-off form.
+    await s.page.locator(tid('csa-view-month')).click();
+    await s.page.locator(tid(`csa-day-${ymd(today)}`)).hover();
+    await s.page.locator(tid(`csa-day-${ymd(today)}`)).locator(tid('csa-quick-off')).click();
+    assert.equal(await s.page.locator(tid('csa-create-off')).getAttribute('aria-selected'), 'true');
+    assert.ok(st.calls.length >= 1);
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });

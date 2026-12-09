@@ -43,12 +43,23 @@ export function renderLive(root, ctx, { goSettings } = {}) {
           h('td', {}, h('span', { class: ['pill', st.submitted ? 'pill--success' : st.idle ? 'pill--warning' : 'pill--primary'] }, st.submitted ? 'Submitted' : st.idle ? 'Idle' : 'Working')),
           h('td', {}, st.lastPing ? new Date(st.lastPing).toLocaleTimeString() : '—')))))));
   }
-  mount(root, h('div', { class: 'stack', dataset: { testid: 'live' } },
+  // Projector mode: large type, names only (no emails), full screen when the browser allows it.
+  const wrap = h('div', { class: 'stack adm-live', dataset: { testid: 'live' } });
+  const projBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', 'aria-pressed': 'false', dataset: { testid: 'live-projector' },
+    on: { click: () => {
+      const on = !wrap.classList.contains('is-projector');
+      wrap.classList.toggle('is-projector', on); projBtn.setAttribute('aria-pressed', String(on));
+      if (on) wrap.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    } } }, icon('monitor', { size: 14 }), 'Projector mode');
+  const onFs = () => { if (!document.fullscreenElement && wrap.classList.contains('is-projector')) { wrap.classList.remove('is-projector'); projBtn.setAttribute('aria-pressed', 'false'); } };
+  document.addEventListener('fullscreenchange', onFs);
+  wrap.append(
     h('div', { class: 'row row--wrap' }, h('h2', { class: 'adm-h2' }, 'Live monitor'), code,
-      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'live-refresh' }, on: { click: () => load() } }, icon('refresh', { size: 14 }), 'Refresh'), stamp),
+      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'live-refresh' }, on: { click: () => load() } }, icon('refresh', { size: 14 }), 'Refresh'), projBtn, stamp),
     h('p', { class: 'muted' }, 'Refreshes every 30 seconds while this page is open. Idle = no activity for 3 minutes.'),
-    body));
+    body);
+  mount(root, wrap);
   load();
   timer = setInterval(() => { if (document.visibilityState !== 'hidden') load(); }, 30000);
-  return () => { alive = false; clearInterval(timer); };
+  return () => { alive = false; clearInterval(timer); document.removeEventListener('fullscreenchange', onFs); };
 }

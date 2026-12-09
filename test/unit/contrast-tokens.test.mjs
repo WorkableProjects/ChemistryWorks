@@ -53,6 +53,16 @@ for (const [mode, { t, primary }] of Object.entries(modes)) {
       assert.ok(r >= 4.5, `${t[fg]} on ${t[bg]} = ${r.toFixed(2)}`);
     });
   }
+  for (const k of ['holiday', 'exam', 'info', 'event', 'done']) {
+    test(`${mode}: --ev-${k}-ink on --ev-${k}-bg >= 4.5:1 (calendar event pastels)`, () => {
+      const r = contrast(t[`--ev-${k}-ink`], t[`--ev-${k}-bg`]);
+      assert.ok(r >= 4.5, `${k}: ${r.toFixed(2)}`);
+    });
+  }
+  test(`${mode}: --text on --seg-active and --seg-track >= 4.5:1`, () => {
+    assert.ok(contrast(t['--text'], t['--seg-active']) >= 4.5);
+    assert.ok(contrast(t['--text-muted'], t['--seg-track']) >= 4.5);
+  });
   for (const name of accentNames) {
     const p = accent(name, mode);
     for (const bg of SURFACES) {

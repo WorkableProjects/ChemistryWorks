@@ -32,6 +32,7 @@ function makeUpdateChrome(rt) {
       if (i === state.index) t.setAttribute('aria-current', 'step'); else t.removeAttribute('aria-current');
       t.setAttribute('aria-label', `Question ${i + 1}: ${a ? 'answered' : 'unanswered'}${f ? ', flagged' : ''}`);
     });
+    if (rt.qnavLabel) rt.qnavLabel.textContent = `Question ${state.index + 1} of ${total}`;
     rt.prevBtn.disabled = state.index <= 0;
     const last = state.index >= total - 1;
     rt.nextLabel.textContent = last ? 'Review & submit' : 'Next';

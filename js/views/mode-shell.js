@@ -8,7 +8,7 @@ import { qSplit } from './q-split.js';
 import { openAttempt } from '../lib/attempt.js';
 import { correctAnswerText } from '../lib/grading.js';
 import { modeById } from '../lib/modes/index.js';
-import { isManual, loadModeBest, saveModeBest } from '../lib/modes/common.js';
+import { isManual, loadModeBest, saveModeBest, outcomeOf } from '../lib/modes/common.js';
 import { leaderboardOn, submitGameScore } from '../lib/leaderboard.js';
 import { getIdToken } from '../lib/auth.js';
 import { isSoundOn, playTone } from '../lib/games/sound.js';
@@ -41,9 +41,10 @@ export function renderModeShell(root, ctx, params = {}) {
   const live = h('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
   const announce = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
 
-  const goStudy = ({ review = false } = {}) => {
+  const goStudy = ({ review = false, index } = {}) => {
     attempt.save(true);
-    ctx.navigate('runner', { test, source, cleared: true, ...(review ? { review: true } : {}) });
+    if (index != null) attempt.setMode?.('study');
+    ctx.navigate('runner', { test, source, cleared: true, ...(review ? { review: true } : {}), ...(index != null ? { index } : {}) });
   };
 
   /* ---- chrome */
@@ -93,6 +94,19 @@ export function renderModeShell(root, ctx, params = {}) {
     return card;
   }
 
+  /** Questions answered wrong this attempt, with a link straight to each one in Study. */
+  function missedList(hidden) {
+    if (hidden) return null;
+    const missed = attempt.questions.map((q, i) => ({ q, i })).filter(({ q }) => outcomeOf(attempt, q) === 'wrong');
+    if (!missed.length) return h('p', { class: 'mode-card__note mode-missed__none', dataset: { testid: 'mode-missed' } }, 'No missed questions. Nice work.');
+    return h('section', { class: 'mode-missed', 'aria-label': 'Missed questions', dataset: { testid: 'mode-missed' } },
+      h('h2', { class: 'mode-missed__title' }, `Review ${missed.length} missed question${missed.length === 1 ? '' : 's'}`),
+      h('ul', { class: 'mode-missed__list' }, ...missed.slice(0, 8).map(({ q, i }) => h('li', {},
+        h('button', { type: 'button', class: 'mode-missed__item', on: { click: () => goStudy({ index: i }) } },
+          h('span', { class: 'mode-missed__n tnum' }, `Q${i + 1}`), richText(String(q.prompt || q.text || '').slice(0, 140), 'span', 'mode-missed__text'), icon('right', { size: 16 }))))),
+      missed.length > 8 ? h('p', { class: 'mode-card__note' }, `and ${missed.length - 8} more in Study`) : null);
+  }
+
   function onEnd(summary) {
     if (destroyed) return;
     attempt.save(true);
@@ -110,7 +124,9 @@ export function renderModeShell(root, ctx, params = {}) {
         stat(summary.score, 'score', true),
         stat(`${summary.answered} of ${summary.total}`, 'answered'),
         hidden ? null : stat(summary.correct, 'correct'),
+        hidden || !summary.answered ? null : stat(`${Math.round((Math.min(summary.correct, summary.answered) / summary.answered) * 100)}%`, 'accuracy'),
         stat(fmtDuration(summary.durationMs), 'time')),
+      missedList(hidden),
       h('p', { class: 'mode-card__note', dataset: { testid: 'mode-best' } }, isBest ? 'New best score for this practice' : `Best score ${best}`),
       hidden ? h('p', { class: 'mode-card__note' }, 'Saved. Scores here count completion and speed, not right answers') : null,
       manualDone ? h('p', { class: 'mode-card__note' }, `${manualDone} ${manualDone === 1 ? 'answer is' : 'answers are'} graded by your teacher`) : null,

@@ -82,7 +82,7 @@ function buildCard(rt, api, q, i) {
   const flagBtn = h('button', {
     type: 'button', class: 'q-flag', 'aria-pressed': 'false', title: 'Flag for review (G)',
     dataset: { testid: 'flag-btn' }, on: { click: () => rt.toggleFlag(q.id, { focusNote: true }) },
-  }, icon('flag', { size: 16 }), h('span', { class: 'q-flag__label' }, 'Flag'));
+  }, icon('flag', { size: 16 }), h('span', { class: 'q-flag__label' }, 'Mark for review'));
   const clearBtn = h('button', {
     type: 'button', class: 'q-clear', dataset: { testid: 'clear-answer' },
     on: { click: () => { delete state.answers[q.id]; delete state.confidence[q.id]; rt.refreshQuestion(q.id); card.el.focus({ preventScroll: true }); } },
@@ -105,20 +105,25 @@ function buildCard(rt, api, q, i) {
     dataset: { testid: 'question-card', questionId: q.id },
   },
     headerFor.has(q.id) ? sectionHeader(sectionOfQ(q)) : null,
-    h('div', { class: 'q-card__head' },
-      h('h2', { class: 'q-card__num' }, `Question ${i + 1} of ${total}`),
-      h('span', { class: 'pill pill--primary' }, TYPE_LABELS[q.type] || q.type),
-      h('span', { class: 'pill' }, pointsLabel(q.points ?? 1)),
-      isRequired(test, q) ? h('span', { class: 'pill pill--warning q-required-pill', dataset: { testid: 'required-pill' } }, 'Required') : null,
-      sectionOfQ(q) ? h('span', { class: 'pill q-section-pill', title: sectionOfQ(q).section.title, dataset: { testid: 'section-pill' } }, sectionPillText(sectionOfQ(q).section.title)) : null,
-      h('span', { class: 'spacer' }),
-      readAloud?.el,
-      flagBtn),
-    // a hotspot's image is the diagram inside the widget, so it is not repeated beside the question text
-    qSplit(q, withQuestionImage(q.type === 'hotspot' ? { ...q, image: undefined } : q, widget.textEl || richText(q.text, 'div', 'q-text')),
+    // Exam console: the prompt side carries the question number (an element-style tile) and the prompt;
+    // the answer side starts with Mark for review, then the answer area.
+    qSplit(q,
+      h('div', { class: 'q-prompt' },
+        h('div', { class: 'q-card__head' },
+          h('span', { class: 'q-card__badge', 'aria-hidden': 'true' }, h('small', {}, 'Q'), String(i + 1)),
+          h('div', { class: 'q-card__titles' },
+            h('h2', { class: 'q-card__num' }, h('span', { class: 'q-card__n' }, `Question ${i + 1}`), h('span', { class: 'q-card__of' }, ` of ${total}`)),
+            h('span', { class: 'q-card__meta' }, `${TYPE_LABELS[q.type] || q.type} · ${pointsLabel(q.points ?? 1)}`)),
+          isRequired(test, q) ? h('span', { class: 'pill pill--warning q-required-pill', dataset: { testid: 'required-pill' } }, 'Required') : null,
+          sectionOfQ(q) ? h('span', { class: 'pill q-section-pill', title: sectionOfQ(q).section.title, dataset: { testid: 'section-pill' } }, sectionPillText(sectionOfQ(q).section.title)) : null),
+        // a hotspot's image is the diagram inside the widget, so it is not repeated beside the question text
+        withQuestionImage(q.type === 'hotspot' ? { ...q, image: undefined } : q, widget.textEl || richText(q.text, 'div', 'q-text'))),
+      h('div', { class: 'q-answerbar' }, h('span', { class: 'q-answerbar__label' }, 'Your answer'), h('span', { class: 'spacer' }), readAloud?.el, flagBtn),
       widget.el, extras.el, clearSlot),
   );
   el.querySelector('.q-text').id = `qt-${q.id}`;
+  // Multipart parts are separate items numbered like the question: 3A, 3B, …
+  el.querySelectorAll('.mp-part__label').forEach((lab, k) => { lab.textContent = `${i + 1}${String(lab.dataset.letter || String.fromCharCode(97 + k)).toUpperCase()}`; });
   const marks = tools.highlighter ? marksBar({
     card: el, qid: q.id, getStruck: () => state.struck[q.id] || [],
     setStruck: (ids) => { if (ids.length) state.struck[q.id] = ids; else delete state.struck[q.id]; rt.persist(true); },

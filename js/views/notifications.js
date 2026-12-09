@@ -1,4 +1,4 @@
-// Student bell: unread count, panel of derived notifications; opening marks them read.
+// Student bell: unread count and a panel with read/unread state. Clicking an item, or Mark all read, marks them read.
 import { h, icon } from '../ui.js';
 import { CONFIG } from '../config.js';
 import { markNotificationsRead } from '../lib/api.js';
@@ -22,29 +22,38 @@ export function bell(ctx, getHub) {
   const unread = () => items().filter((n) => !n.read && !readIds.has(n.id));
   const setOpen = (v) => { open = v; panel.hidden = !v; btn.setAttribute('aria-expanded', String(v)); };
 
+  function markRead(ids) {
+    ids = ids.filter((id) => !readIds.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => readIds.add(id));
+    markNotificationsRead({ gasUrl: CONFIG.GAS_WEB_APP_URL, ids }).catch(() => {});
+    paint();
+  }
   function paint() {
     const u = unread().length;
     count.textContent = u > 0 ? String(u) : '';
     count.hidden = u === 0;
     btn.setAttribute('aria-label', u > 0 ? `Notifications, ${u} unread` : 'Notifications');
     const list = items().slice().sort((a, b) => (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0)).slice(0, 20);
-    panel.replaceChildren(list.length
-      ? h('ul', { class: 'bell__list' }, list.map((n) => h('li', { class: ['bell__item', n.read || readIds.has(n.id) ? '' : 'is-unread'], dataset: { testid: `notification-${n.id}` } },
-        h('span', { class: 'bell__title' }, n.title || LABEL[n.type] || 'Notification'),
-        h('span', { class: 'bell__meta' }, [LABEL[n.type], formatRelative(n.createdAt)].filter(Boolean).join(' · ')))))
-      : h('p', { class: 'empty' }, 'Nothing new'));
+    panel.replaceChildren(
+      h('div', { class: 'bell__head' }, h('strong', {}, 'Notifications'),
+        u ? h('button', { type: 'button', class: 'link-btn bell__markall', dataset: { testid: 'bell-mark-all' }, on: { click: () => markRead(unread().map((n) => n.id)) } }, 'Mark all read') : null),
+      list.length
+        ? h('ul', { class: 'bell__list' }, list.map((n) => {
+          const isUnread = !n.read && !readIds.has(n.id);
+          return h('li', { class: ['bell__item', isUnread ? 'is-unread' : ''], dataset: { testid: `notification-${n.id}` } },
+            h('button', { type: 'button', class: 'bell__itembtn', 'aria-label': `${isUnread ? 'Unread: ' : ''}${n.title || LABEL[n.type] || 'Notification'}`, on: { click: () => markRead([n.id]) } },
+              h('span', { class: 'bell__dot', 'aria-hidden': 'true' }),
+              h('span', { class: 'bell__text' },
+                h('span', { class: 'bell__title' }, n.title || LABEL[n.type] || 'Notification'),
+                h('span', { class: 'bell__meta' }, [LABEL[n.type], formatRelative(n.createdAt)].filter(Boolean).join(' · ')))));
+        }))
+        : h('p', { class: 'empty' }, "You're all caught up."));
   }
 
   function toggle() {
     setOpen(!open);
-    if (!open) return;
-    paint(); // unread styling shows once, then the items are marked read
-    const ids = unread().map((n) => n.id);
-    if (!ids.length) return;
-    ids.forEach((id) => readIds.add(id));
-    count.textContent = ''; count.hidden = true;
-    btn.setAttribute('aria-label', 'Notifications');
-    markNotificationsRead({ gasUrl: CONFIG.GAS_WEB_APP_URL, ids }).catch(() => {});
+    if (open) paint();
   }
   btn.addEventListener('click', toggle);
   document.addEventListener('click', (e) => { if (open && !wrap.contains(e.target)) setOpen(false); });

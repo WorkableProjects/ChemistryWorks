@@ -65,6 +65,7 @@ test('teacher assigns, student sees it in Up next and the bell, submits late, tr
     await waitText(sp.locator(tid('bell-count')), '1');
     await sp.locator(tid('bell')).click();
     await sp.locator(tid(`notification-new:${assignment.id}`)).waitFor();
+    await sp.locator(tid('bell-mark-all')).click();
     await poll(() => student.gas.some((b) => b.action === 'markNotificationsRead' && b.ids.includes(`new:${assignment.id}`)), { message: 'notification marked read' });
     await sp.locator(tid('bell-count')).waitFor({ state: 'hidden' });
     await sp.locator(tid('bell')).click(); // close the panel

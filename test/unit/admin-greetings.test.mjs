@@ -83,13 +83,14 @@ test('navLayout: full >= 1200, icons-only 768-1199, drawer below 768, remembered
 test('navGroups hides entries whose view is not registered yet, and shows them once it is', () => {
   const items = NAV_ITEMS.map((x) => ({ ...x }));
   let g = navGroups(items);
-  assert.deepEqual(g.map((x) => x.id), ['teaching', 'bottom']);
-  assert.deepEqual(g[0].items.map((x) => x.id), ['dashboard', 'library', 'builder', 'grading']);
-  assert.deepEqual(g[1].items.map((x) => x.id), ['settings']);
+  assert.deepEqual(g.map((x) => x.id), ['overview', 'content', 'assess', 'bottom']);
+  assert.deepEqual(g[1].items.map((x) => x.id), ['library', 'builder']);
+  assert.deepEqual(g[2].items.map((x) => x.id), ['grading']);
   registerNavItem({ id: 'bank', render: () => {} }, items);
-  registerNavItem({ id: 'live', label: 'Live', icon: 'play', group: 'tools', render: () => {} }, items);
+  registerNavItem({ id: 'live', label: 'Live', icon: 'play', render: () => {} }, items);
   g = navGroups(items);
-  assert.deepEqual(g[1].items.map((x) => x.id), ['bank', 'live']);
+  assert.deepEqual(g[1].items.map((x) => x.id), ['library', 'builder', 'bank']);
+  assert.deepEqual(g[2].items.map((x) => x.id), ['grading', 'live']);
   assert.equal(items.filter((x) => x.id === 'bank').length, 1);
 });
 

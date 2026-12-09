@@ -153,7 +153,19 @@ export function render(root, ctx, params = {}) {
     const shown = p.results.slice(0, 8);
     const released = p.results.filter((r) => r.released && r.percentage != null).slice(0, 10).reverse().map((r) => r.percentage);
     if (!shown.length) {
-      results.replaceChildren(section('Results', 'results', emptyState({ icon: 'list', title: 'Your results will show here after your first test', action: { label: 'Enter a test code', onClick: () => ctx.navigate('landing') } })));
+      // First run: a short welcome with the three things to do, instead of an empty list.
+      if (!p.inProgress.length && !(p.classes || []).length) {
+        const step = (n, title, text, action) => h('li', { class: 'welcome__step' }, h('span', { class: 'welcome__n', 'aria-hidden': 'true' }, String(n)),
+          h('div', {}, h('strong', {}, title), h('p', { class: 'muted' }, text), action));
+        results.replaceChildren(section('Welcome', 'results', h('div', { class: 'welcome', dataset: { testid: 'home-welcome' } },
+          h('p', {}, 'New here? Three ways to get started:'),
+          h('ol', { class: 'welcome__steps' },
+            step(1, 'Open a test', 'Type the code your teacher gave you in the box above.', h('button', { type: 'button', class: 'btn btn--subtle btn--sm', on: { click: () => input.focus() } }, 'Enter a code')),
+            step(2, 'Practice with games', 'Once a test is open, switch to Flashcards, Lightning or Boss mode.', null),
+            step(3, 'Book tutoring', 'Stuck? Pick a time with a peer tutor in Chem Scheduler.', h('a', { href: '?view=scheduler', class: 'btn btn--subtle btn--sm' }, 'Book a session'))))));
+        return;
+      }
+      results.replaceChildren(section('Results', 'results', emptyState({ icon: 'list', title: 'Your results will show here after your first test', action: { label: 'Enter a test code', onClick: () => input.focus() } })));
       return;
     }
     results.replaceChildren(section('Results', 'results', trendLine(released),
