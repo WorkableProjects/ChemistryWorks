@@ -15,7 +15,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 | 1 | Scheduler v2: shell refresh (superseded by R1–R3, kept as base) | done |
 | R1 | CS v2 redesign: new frame (rail, command bar, Up-next strip, inspector) + month with spanning banners | done |
 | R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | todo |
-| R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | todo |
+| R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | done |
 | 4 | App: landing, home, settings, notifications, What's new | todo |
 | 5 | App: practice runner, question types, tools | todo |
 | 6 | App: game modes, results, print/export | todo |
@@ -145,3 +145,8 @@ Then return to the original plan for Phases 4–9.
   Ctrl+K command palette (views, today, create, dates like "Dec 15", students, tutors; also in the profile menu),
   month quick actions (+ open slot, − block off day), taller week grid (64px/hour), sticky all-day banners,
   hatched open blocks. Next: R3.
+- R3: student page v2 ("Open times" / "My sessions" segmented tabs with upcoming count, "Your next session" card,
+  **Add to calendar (.ics)** on sessions, spanning event banners, dashed open slots with a Book pill, solid
+  "You · topic" blocks, skeleton loading, optimistic cancel with rollback); arrow-key day navigation in month;
+  month rows grow instead of hiding badges; new e2e covering banners, pills, palette, Tutors view, arrows, block-off.
+  Chem Scheduler v2 is complete. Next: Phase 4.

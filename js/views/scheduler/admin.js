@@ -488,7 +488,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           ...days.map((d, i) => {
             const k = keys[i];
             const sl = slotsOn(k);
-            const limit = Math.max(1, 3 - lanesAt[i]);
+            const limit = 3; // rows grow to fit banners + three badges
             const extra = sl.length - limit;
             const shown = extra > 0 ? sl.slice(0, limit - 1) : sl;
             const past = d < todayDate;
@@ -1268,6 +1268,16 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       t: goToday, c: () => openCreate({ day: ymd(cursor) }), d: () => setView('day'), w: () => setView('week'), m: () => setView('month'), a: () => setView('agenda'), u: () => setView('tutors'),
       n: () => step(1), j: () => step(1), arrowright: () => step(1), p: () => step(-1), k: () => step(-1), arrowleft: () => step(-1), '/': () => searchIn.focus(),
     };
+    // Month grid: arrow keys move between days (Enter opens the day, Esc closes details).
+    const cell = t && t.closest?.('.csa-month .csa-day');
+    if (cell && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
+      const all = [...root.querySelectorAll('.csa-month .csa-day')];
+      const i = all.indexOf(cell) + { arrowleft: -1, arrowright: 1, arrowup: -7, arrowdown: 7 }[k];
+      e.preventDefault();
+      if (all[i]) all[i].querySelector('.csa-day__num')?.focus();
+      else { step(i < 0 ? -1 : 1); requestAnimationFrame(() => { const nx = [...root.querySelectorAll('.csa-month .csa-day')]; (i < 0 ? nx.at(-1) : nx[0])?.querySelector('.csa-day__num')?.focus(); }); }
+      return;
+    }
     if (!map[k] || (page !== 'calendar' && !['/', 'c'].includes(k))) return;
     if (k.startsWith('arrow') && t && t.closest?.('.csa-mini, .cs-tabs')) return;
     e.preventDefault();

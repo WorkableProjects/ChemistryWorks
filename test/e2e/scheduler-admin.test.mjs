@@ -314,3 +314,43 @@ test('"Me too" on another tutor\'s session; new slot with a name, max students a
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });
+
+test('v2: multi-day banners, filter pills, Tutors view, Ctrl+K palette, arrow keys, quick block-off', async () => {
+  const s = await newSession(env, { viewport: { width: 1280, height: 900 } });
+  try {
+    const st = mock(s, 'owner');
+    const a = new Date(); a.setDate(a.getDate() + 1); const b = new Date(a); b.setDate(b.getDate() + 3);
+    const base = s.onGas;
+    s.onGas = (q) => { const r = base(q); if (q.action === 'csListAll') r.events.push({ id: 'ev2', title: 'Finals Week', type: 'event', start_date: ymd(a), end_date: ymd(b), tutor_email: '' }); return r; };
+    await openApp(s);
+    // One banner per week row, not one per day.
+    const n = await s.page.locator('.csa-banner', { hasText: 'Finals Week' }).count();
+    assert.ok(n >= 1 && n <= 2, `banners: ${n}`);
+    // Pills toggle open slots off.
+    const open = () => s.page.locator('.csa-month .csa-chip.is-open').count();
+    assert.ok(await open() > 0);
+    await s.page.locator(tid('csa-show-open')).click();
+    assert.equal(await open(), 0);
+    assert.equal(await s.page.locator(tid('csa-show-open')).getAttribute('aria-pressed'), 'false');
+    await s.page.locator(tid('csa-show-open')).click();
+    // Arrow keys move between days.
+    const today = new Date();
+    await s.page.locator(tid(`csa-day-${ymd(today)}`)).locator('.csa-day__num').focus();
+    await s.page.keyboard.press('ArrowRight');
+    const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    assert.equal(await s.page.evaluate(() => document.activeElement.closest('.csa-day')?.dataset.date), ymd(tm));
+    // Ctrl+K palette switches to the Tutors view.
+    await s.page.keyboard.press('Control+k');
+    await s.page.locator(tid('csa-palette-input')).fill('tutors');
+    await s.page.keyboard.press('Enter');
+    await s.page.locator(tid('csa-lanes')).waitFor();
+    assert.match(await s.page.locator(tid('csa-lanes')).textContent(), /Ana/);
+    // Quick block-off from a month cell opens the time-off form.
+    await s.page.locator(tid('csa-view-month')).click();
+    await s.page.locator(tid(`csa-day-${ymd(today)}`)).hover();
+    await s.page.locator(tid(`csa-day-${ymd(today)}`)).locator(tid('csa-quick-off')).click();
+    assert.equal(await s.page.locator(tid('csa-create-off')).getAttribute('aria-selected'), 'true');
+    assert.ok(st.calls.length >= 1);
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});

@@ -19,6 +19,25 @@ const errText = (res) => (res.error === 'limit_reached'
   ? `You can book ${res.data?.max || 1} session${(res.data?.max || 1) === 1 ? '' : 's'} per week.`
   : ERRORS[res.error] || 'Something went wrong. Try again in a moment.');
 
+/** A one-event .ics file for a booked session (client-side only; works with Google, Apple and Outlook calendars). */
+export function icsFor(sess) {
+  const stamp = (iso) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const esc = (t) => String(t || '').replace(/[\\,;]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ChemWorks//Chem Scheduler//EN', 'BEGIN:VEVENT',
+    `UID:${esc(sess.id || stamp(sess.start))}@chemscheduler`, `DTSTAMP:${stamp(new Date().toISOString())}`,
+    `DTSTART:${stamp(sess.start)}`, `DTEND:${stamp(sess.end)}`, `SUMMARY:${esc(sess.title || 'Chem tutoring')}`,
+    `LOCATION:${esc(sess.location)}`, `DESCRIPTION:${esc([sess.note, sess.tutor ? `Tutor: ${sess.tutor}` : ''].filter(Boolean).join('\n'))}`,
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+function downloadIcs(sess) {
+  const url = URL.createObjectURL(new Blob([icsFor(sess)], { type: 'text/calendar' }));
+  const a = h('a', { href: url, download: 'chem-tutoring.ics', hidden: true });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const icsBtn = (sess) => h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', dataset: { testid: 'cs-ics' }, 'aria-label': `Add the session on ${fmtWhen(sess.start)} to your calendar`,
+  on: { click: () => downloadIcs(sess) } }, icon('download', { size: 16 }), 'Add to calendar');
+
 export function render(root, ctx, params = {}) {
   let tab = params.tab === 'sessions' ? 'sessions' : 'week';
   let data = null;
@@ -33,9 +52,10 @@ export function render(root, ctx, params = {}) {
   };
 
   const body = h('div', { class: 'cs-page__body' });
-  const tabBtn = (id, label) => h('button', { type: 'button', class: 'cs-tab', role: 'tab', id: `cs-tab-${id}`, 'aria-selected': String(tab === id),
+  const tabBtn = (id, label) => h('button', { type: 'button', class: 'cs-tab seg__btn', role: 'tab', id: `cs-tab-${id}`, 'aria-selected': String(tab === id),
     dataset: { testid: `cs-tab-${id}` }, on: { click: () => { tab = id; history.replaceState(null, '', id === 'sessions' ? '#sessions' : location.pathname + location.search); paint(); } } }, label);
-  const tabs = h('div', { class: 'cs-tabs', role: 'tablist', 'aria-label': 'Chem Scheduler' }, tabBtn('week', 'Week'), tabBtn('sessions', 'My sessions'));
+  const tabs = h('div', { class: 'seg cs-segtabs', role: 'tablist', 'aria-label': 'Chem Scheduler' }, tabBtn('week', 'Open times'), tabBtn('sessions', 'My sessions'));
+  const nextHost = h('div', { class: 'cs-nexthost' });
   const lockup = (dark) => h('img', { class: `cs-page__lockup ${dark ? 'cs-lockup-dark' : 'cs-lockup-light'}`, src: `assets/brand/cs/cs-lockup${dark ? '-dark' : ''}.svg`, alt: dark ? '' : 'Chem Scheduler', width: 180, height: 32 });
 
   mount(root, h('main', { class: 'cs cs-page', dataset: { testid: 'cs-page' } },
@@ -47,12 +67,28 @@ export function render(root, ctx, params = {}) {
       h('div', { class: 'cs-page__head' },
         h('div', {}, h('h1', {}, 'Book tutoring'), h('p', { class: 'cs-meta' }, 'Pick an open time. A peer tutor will meet you there.')),
         tabs),
+      nextHost,
       body),
     toasts));
 
   function paint() {
     tabs.querySelectorAll('.cs-tab').forEach((b) => b.setAttribute('aria-selected', String(b.id === `cs-tab-${tab}`)));
-    if (!data) { mount(body, h('div', { class: 'cs-empty', 'aria-busy': 'true' }, 'Loading open times…')); return; }
+    if (!data) {
+      mount(nextHost);
+      mount(body, h('div', { class: 'cs-skelweek', 'aria-busy': 'true', 'aria-label': 'Loading open times' }, ...Array.from({ length: 21 }, () => h('span', { class: 'skel skel--block' }))));
+      return;
+    }
+    const upcoming = (data.sessions || []).filter((x) => x.status === 'booked' && x.start && new Date(x.end) > Date.now()).sort((a, b) => (a.start < b.start ? -1 : 1));
+    const n = upcoming.length;
+    const sb = tabs.querySelector('#cs-tab-sessions');
+    if (sb) mount(sb, 'My sessions', n ? h('span', { class: 'cs-segcount', 'aria-label': `, ${n} upcoming` }, String(n)) : null);
+    const nx = upcoming[0];
+    mount(nextHost, nx ? h('section', { class: 'cs-next', 'aria-label': 'Your next session', dataset: { testid: 'cs-next' } },
+      h('span', { class: 'cs-next__icon', 'aria-hidden': 'true' }, icon('check', { size: 18 })),
+      h('div', { class: 'cs-next__text' }, h('span', { class: 'cs-next__label' }, 'Your next session'),
+        h('strong', { class: 'cs-num' }, fmtWhen(nx.start)),
+        h('span', { class: 'cs-meta' }, [nx.location, nx.tutor ? `with ${nx.tutor}` : '', nx.note].filter(Boolean).join(' · '))),
+      icsBtn(nx)) : null);
     if (data.error) {
       mount(body, h('div', { class: 'cs-empty', dataset: { testid: 'cs-empty' } }, h('p', {}, data.error),
         h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', on: { click: load } }, 'Try again')));
@@ -61,8 +97,8 @@ export function render(root, ctx, params = {}) {
     mount(body, tab === 'week' ? weekView() : sessionsView());
   }
 
-  async function load() {
-    data = null; paint();
+  async function load({ quiet = false } = {}) {
+    if (!quiet || !data) { data = null; paint(); }
     const res = await call('csGetWeek');
     if (!alive) return;
     data = res.ok ? res.data : { error: errText(res) };
@@ -81,6 +117,20 @@ export function render(root, ctx, params = {}) {
     const notice = (e) => h('span', { class: ['cs-notice', COLORS.includes(e.color) ? `csa-ec--${e.color}` : hex(e.color) ? 'csa-ec--custom' : ''], style: hex(e.color) ? `--ec: ${e.color}; --cs-on-fill: ${inkFor(e.color)}` : null,
       title: [e.title, e.start_time ? `${e.start_time}${e.end_time ? `–${e.end_time}` : ''}` : '', e.location].filter(Boolean).join(' · ') },
     e.start_time ? h('b', {}, e.start_time) : null, e.title);
+    // Teacher events (finals, review weeks) as continuous banners across the week, lane-packed.
+    function bannerRow() {
+      const evs = (data.events || []).filter((e) => e.type === 'event' && e.start_date <= days.at(-1) && (e.end_date || e.start_date) >= days[0]);
+      if (!evs.length) return null;
+      const lanes = [];
+      return h('div', { class: 'cs-week__banners' }, ...evs.map((e) => {
+        const from = Math.max(0, days.indexOf(e.start_date < days[0] ? days[0] : e.start_date));
+        const endK = (e.end_date || e.start_date) > days.at(-1) ? days.at(-1) : (e.end_date || e.start_date);
+        const to = Math.max(from, days.indexOf(endK));
+        let lane = lanes.findIndex((x) => x < from); if (lane < 0) { lane = lanes.length; lanes.push(to); } else lanes[lane] = to;
+        const el = notice(e); el.style.gridColumn = `${from + 1} / ${to + 2}`; el.style.gridRow = String(lane + 1);
+        return el;
+      }));
+    }
     const byDay = {};
     for (const t of data.times) (byDay[localDate(t.start)] ||= []).push(t);
     if (!data.times.length && !mine.length) {
@@ -94,17 +144,19 @@ export function render(root, ctx, params = {}) {
       const p = placement(t, first);
       return h('button', { type: 'button', class: 'cs-slot cs-slot--open', style: `--start: ${p.start}; --dur: ${p.dur}`, 'aria-pressed': 'false',
         'aria-label': `Open: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}, ${p.dur} minutes`, dataset: { testid: 'cs-slot' }, on: { click: (e) => openBooking(t, e.currentTarget) } },
-      h('strong', {}, fmtTime(t.start)), (t.titles || []).length ? h('span', { class: 'cs-slot__title' }, t.titles.join(' / ')) : null, h('span', {}, t.locations.join(', ')));
+      h('strong', {}, fmtTime(t.start)), (t.titles || []).length ? h('span', { class: 'cs-slot__title' }, t.titles.join(' / ')) : null, h('span', {}, t.locations.join(', ')),
+      h('span', { class: 'cs-slot__book', 'aria-hidden': 'true' }, icon('plus', { size: 12 }), 'Book'));
     };
     const mineBlock = (s) => {
       const p = placement(s, first);
-      return h('div', { class: 'cs-slot cs-slot--mine', style: `--start: ${p.start}; --dur: ${p.dur}` }, h('strong', {}, fmtTime(s.start)), h('span', {}, 'Your session'));
+      return h('div', { class: 'cs-slot cs-slot--mine', style: `--start: ${p.start}; --dur: ${p.dur}` }, h('strong', {}, icon('check', { size: 12 }), fmtTime(s.start)), h('span', {}, s.note ? `You · ${s.note}` : 'Your session'));
     };
 
     const week = h('div', { class: 'cs-week', style: `--cs-hours: ${hours}`, dataset: { testid: 'cs-week' } },
       h('div', { class: 'cs-week__head', 'aria-hidden': 'true' }),
       ...days.map((d) => h('div', { class: 'cs-week__head', 'aria-current': d === today ? 'date' : null },
-        fmtDay(d).split(',')[0], h('b', {}, String(Number(d.slice(8)))), ...noticesOn(d).map(notice))),
+        fmtDay(d).split(',')[0], h('b', {}, String(Number(d.slice(8)))))),
+      bannerRow(),
       h('div', { class: 'cs-week__hours', 'aria-hidden': 'true' },
         ...Array.from({ length: hours }, (_, i) => h('div', { class: 'cs-week__hour' }, fmtTime(new Date(2000, 0, 1, first + i)).replace(':00', '')))),
       ...days.map((d) => {
@@ -192,15 +244,20 @@ export function render(root, ctx, params = {}) {
           h('span', { class: 'cs-meta' }, s.tutor ? `Tutor${s.tutor.includes(' and ') ? 's' : ''}: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : '')),
         h('div', { class: 'cs-session__actions' },
           h('span', { class: ['cs-tag', tag[0] ? `cs-tag--${tag[0]}` : ''] }, tag[1]),
+          !past && s.status === 'booked' ? icsBtn(s) : null,
           s.canCancel ? h('button', { type: 'button', class: 'cs-btn cs-btn--danger cs-btn--sm', on: { click: (e) => cancel(s, e.currentTarget) } }, 'Cancel session') : null));
     }));
   }
+  /** Optimistic cancel: the session shows as cancelled at once and rolls back if the server says no. */
   async function cancel(s, btn) {
     btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+    const before = { status: s.status, canCancel: s.canCancel };
+    s.status = 'cancelled'; s.canCancel = false; paint();
     const res = await call('csCancel', { bookingId: s.id });
-    if (!res.ok) { btn.removeAttribute('aria-busy'); btn.disabled = false; showToast(errText(res)); return; }
+    if (!alive) return;
+    if (!res.ok) { Object.assign(s, before); paint(); showToast(`Not cancelled: ${errText(res)}`); return; }
     showToast(`Cancelled your session on ${fmtWhen(s.start)}`);
-    load();
+    load({ quiet: true });
   }
 
   load();

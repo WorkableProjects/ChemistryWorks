@@ -770,3 +770,37 @@
 .csa-palette__hint { padding: var(--cs-s-2) var(--cs-s-4); border-top: 1px solid var(--grid-line); }
 .csa-v2 .csa-tg__head { height: 76px; box-sizing: border-box; align-content: center; }
 .csa-v2 .csa-tg__alllabel, .csa-v2 .csa-tg__allday { position: sticky; top: 76px; z-index: 3; background: var(--cs-surface); }
+
+/* ---------- Student booking page, v2 ---------- */
+.cs-segtabs { flex: none; }
+.cs-segtabs .cs-tab { border: 0; }
+.cs-segtabs .seg__btn[aria-selected="true"] { background: var(--seg-active); color: var(--cs-text); box-shadow: var(--shadow-sm); }
+.cs-segcount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--cs-teal-ink); color: var(--cs-on-fill); font-size: 11px; font-variant-numeric: tabular-nums; box-sizing: border-box; }
+.cs-next { display: flex; align-items: center; gap: var(--cs-s-4); padding: var(--cs-s-4) var(--cs-s-5); border: 1px solid var(--grid-line); border-left: 4px solid var(--cs-booked); border-radius: var(--cs-r-card); background: var(--cs-surface); }
+.cs-next__icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--cs-booked); color: var(--cs-on-primary); }
+.cs-next__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.cs-next__label { font-size: var(--cs-text-xs); font-weight: var(--cs-w-strong); color: var(--cs-text-2); }
+.cs-next strong { font-size: var(--cs-text-lg); }
+.cs-nexthost:empty { display: none; }
+.cs-week { border-color: var(--grid-line); border-radius: var(--cs-r-card); }
+.cs-week__head, .cs-week__hour { border-color: var(--grid-line); }
+.cs-week__col { border-right-color: var(--grid-line); background-image: linear-gradient(var(--grid-line-soft) 1px, transparent 1px); }
+.cs-week__col--off { background-color: var(--day-off-bg); }
+.cs-week__banners { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(var(--cs-days, 7), minmax(0, 1fr)); grid-auto-rows: 24px; gap: 2px 0; padding: 4px 2px; border-bottom: 1px solid var(--grid-line); }
+.cs-week__banners .cs-notice { margin: 0 2px; height: 22px; background: var(--ev-event-bg); color: var(--ev-event-ink); font-weight: var(--cs-w-strong); }
+.cs-week__banners .cs-notice[class*="csa-ec--"] { background: var(--ec, var(--cs-text-2)); color: var(--cs-on-fill); }
+.cs-slot--open { border: 1px dashed color-mix(in srgb, var(--cs-accent) 70%, transparent); background: color-mix(in srgb, var(--cs-accent) 7%, var(--cs-surface)); padding-right: 44px; }
+.cs-slot--open:hover, .cs-slot--open:focus-visible { border-style: solid; background: var(--cs-open-soft); }
+.cs-slot__book { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--cs-teal-ink); color: var(--cs-on-fill); font: var(--cs-w-strong) 11px/1 var(--cs-font-body); opacity: 0; transition: opacity var(--cs-fast) var(--cs-ease); }
+.cs-slot--open:hover .cs-slot__book, .cs-slot--open:focus-visible .cs-slot__book { opacity: 1; }
+@media (pointer: coarse) { .cs-slot__book { opacity: 1; } }
+.cs-slot--mine { background: var(--cs-booked); color: var(--cs-on-primary); border: 1px solid var(--cs-booked); }
+.cs-slot--mine strong { display: inline-flex; align-items: center; gap: 4px; }
+.cs-skelweek { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 72px; gap: 8px; }
+.cs-session__actions { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .cs-next { flex-wrap: wrap; padding: var(--cs-s-3); }
+  .cs-segtabs { width: 100%; }
+  .cs-segtabs .seg__btn { flex: 1; min-height: var(--touch); }
+  .cs-skelweek { grid-template-columns: 1fr; grid-auto-rows: 56px; }
+}
