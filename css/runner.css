@@ -652,3 +652,4 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
   .runner-footer__end { min-width: 0; gap: 6px; }
   .runner-qnav { padding: 0 10px; font-size: 13px; }
 }
+.runner-footer { z-index: 95; }

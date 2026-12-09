@@ -166,3 +166,7 @@ Then return to the original plan for Phases 4–9.
 - Phase 8: app-wide offline / back-online notices. Audit: the service worker already updates at once (skipWaiting
   + reload), works offline, and question-type CSS is lazy-loaded; PWA icons are fine (no maskable icon: the logo has
   no safe-zone padding). Full test run happens in Phase 9.
+- Follow-up (still 8.0.0): student test page rebuilt as an exam console with a lab-notebook layer (split screen,
+  paper prompt side, element-tile number, centred timer with Hide, bottom bar with the question map); builder canvas
+  (title bar, foldable setup, rendered question peeks with the key, three-block editor, live Student view, icon-rail
+  sidebar); multipart parts as 3A/3B. No backend change.
