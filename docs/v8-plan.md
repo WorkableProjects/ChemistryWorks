@@ -17,7 +17,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 | R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | todo |
 | R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | done |
 | 4 | App: landing, home, settings, notifications, What's new | done |
-| 5 | App: practice runner, question types, tools | todo |
+| 5 | App: practice runner, question types, tools | done |
 | 6 | App: game modes, results, print/export | todo |
 | 7 | App: admin/teacher tools | todo |
 | 8 | Platform: loading/errors/offline, PWA, SW, perf, a11y sweep, e2e | todo |
@@ -154,3 +154,6 @@ Then return to the original plan for Phases 4–9.
   first-run welcome on Home; home 7-day strip restyled like Scheduler v2; notifications keep read/unread state with
   Mark all read and per-item read; settings popover grouped (Display, Reading, Colour). Testing deferred to the end
   (user request: finish coding, then test everything).
+- Phase 5: calm timer (whole minutes until the last 5, then mm:ss + warning); save state always visible
+  (Saving… / Saved / Offline — will sync). Audit: runner already had the `?` shortcuts overlay, navigator states with
+  labels, and DnD question types already have keyboard/touch paths (move buttons, group menus, pointer drag).

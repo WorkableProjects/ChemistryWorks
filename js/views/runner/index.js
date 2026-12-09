@@ -70,13 +70,24 @@ function wirePersistence(rt) {
     if (preview || state.done) return;
     if (debounce) attempt.save(); else rt.saveNow();
   };
+  // Save state stays visible: "Saving…" flashes on each save, then "Saved"; offline shows "Offline — will sync".
+  const label = rt.savedEl.querySelector('.runner-saved__text');
+  const show = (st) => {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const s2 = offline ? 'offline' : st;
+    rt.savedEl.dataset.state = s2;
+    if (label) label.textContent = { saving: 'Saving…', saved: 'Saved', offline: 'Offline — will sync' }[s2];
+  };
   const off = attempt.subscribe((ev) => {
     if (ev.type !== 'save') return;
     rt.savedEl.classList.add('is-visible');
+    show('saving');
     clearTimeout(savedT);
-    savedT = setTimeout(() => rt.savedEl.classList.remove('is-visible'), 1400);
+    savedT = setTimeout(() => show('saved'), 500);
   });
-  return () => { clearTimeout(savedT); off(); };
+  const net = () => { rt.savedEl.classList.add('is-visible'); show('saved'); };
+  window.addEventListener('online', net); window.addEventListener('offline', net);
+  return () => { clearTimeout(savedT); off(); window.removeEventListener('online', net); window.removeEventListener('offline', net); };
 }
 
 /** Builds the page element tree and mounts it. The reference pane is a sibling of the questions, so stage rerenders never reset it. */

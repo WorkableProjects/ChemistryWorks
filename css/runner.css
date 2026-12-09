@@ -384,3 +384,8 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 /* Teacher announcement above the questions */
 .runner-announcement { margin-bottom: 12px; align-items: center; }
 .runner-announcement__text { flex: 1; }
+/* v8: save state stays visible once something has been saved. */
+.runner-saved[data-state="saving"] { color: var(--text-muted); }
+.runner-saved[data-state="offline"] { color: var(--warning-ink); }
+.runner-saved[data-state="offline"] .icon { display: none; }
+.runner-timer__text { font-variant-numeric: tabular-nums; }

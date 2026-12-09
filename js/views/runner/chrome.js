@@ -68,7 +68,7 @@ function buildBottom(rt) {
   const actions = h('div', { class: 'runner-actions' }, prevBtn, reviewBtn, nextBtn);
 
   const progressText = h('span', { class: 'runner-footer__progress', dataset: { testid: 'progress-text' } });
-  const savedEl = h('span', { class: 'runner-saved', 'aria-hidden': 'true', dataset: { testid: 'saved-tick' } }, icon('check', { size: 14 }), 'Saved');
+  const savedEl = h('span', { class: 'runner-saved', 'aria-hidden': 'true', dataset: { testid: 'saved-tick', state: 'saved' } }, icon('check', { size: 14 }), h('span', { class: 'runner-saved__text' }, 'Saved'));
   const submitBtn = h('button', { type: 'button', class: 'btn btn--primary', dataset: { testid: 'submit-btn' }, on: { click: () => rt.openSubmit() } }, icon('check', { size: 16 }), 'Submit test');
   const footer = h('footer', { class: 'runner-footer' },
     h('div', { class: 'runner-footer__inner' },
