@@ -19,7 +19,7 @@ To continue: "Continue v8, Phase N" (see the status column).
 | 4 | App: landing, home, settings, notifications, What's new | done |
 | 5 | App: practice runner, question types, tools | done |
 | 6 | App: game modes, results, print/export | done |
-| 7 | App: admin/teacher tools | todo |
+| 7 | App: admin/teacher tools | done |
 | 8 | Platform: loading/errors/offline, PWA, SW, perf, a11y sweep, e2e | todo |
 | 9 | Release 8.0.0: version, changelog, docs, PR (#54, #55), deploy notes | todo |
 
@@ -159,3 +159,7 @@ Then return to the original plan for Phases 4–9.
   labels, and DnD question types already have keyboard/touch paths (move buttons, group menus, pointer drag).
 - Phase 6: end-of-round summary adds accuracy and a "Review N missed questions" list; each opens Study at that
   question (runner accepts `index`). Results already had score, per-question review and the By-topic breakdown.
+- Phase 7: admin sidebar regrouped (Dashboard · Classes: Classes, Accommodations, At-risk · Library and builder:
+  Library, Builder, Question bank, Tags, Import · Grading and live: Grading, Live monitor · Settings); Live monitor
+  **Projector mode** (large type, full screen, student emails hidden). Builder preview, grading flow, undo/confirm
+  dialogs already existed and were left as they are.

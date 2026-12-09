@@ -14,23 +14,26 @@ import { THEMES, getThemePref, setThemePref, onThemeChange, prefersReducedMotion
 /* ------------------------------------------------------------------ nav model (pure) */
 
 export const NAV_GROUPS = [
-  { id: 'teaching', label: 'Teaching' },
-  { id: 'tools', label: 'Tools' },
+  { id: 'overview', label: '' },
+  { id: 'classes', label: 'Classes' },
+  { id: 'content', label: 'Library and builder' },
+  { id: 'assess', label: 'Grading and live' },
+  { id: 'tools', label: 'More' },
   { id: 'bottom', label: '' },
 ];
 
 /** `builtin: true` = admin.js renders it. Others appear once a `render` function is registered. */
 export const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'home', group: 'teaching', builtin: true },
-  { id: 'library', label: 'Library', icon: 'list', group: 'teaching', builtin: true },
-  { id: 'builder', label: 'Builder', icon: 'grid', group: 'teaching', builtin: true },
-  { id: 'grading', label: 'Grading', icon: 'pen', group: 'teaching', builtin: true },
-  { id: 'bank', label: 'Question bank', icon: 'layers', group: 'tools' },     // render registered in js/views/admin.js
-  { id: 'classes', label: 'Classes', icon: 'user', group: 'tools' },
-  { id: 'accommodations', label: 'Accommodations', icon: 'user', group: 'tools' },
-  { id: 'live', label: 'Live monitor', icon: 'clock', group: 'tools' },
-  { id: 'tags', label: 'Tags', icon: 'flag', group: 'tools' },
-  { id: 'import', label: 'Import & templates', icon: 'upload', group: 'tools' },
+  { id: 'dashboard', label: 'Dashboard', icon: 'home', group: 'overview', builtin: true },
+  { id: 'classes', label: 'Classes', icon: 'user', group: 'classes' },
+  { id: 'accommodations', label: 'Accommodations', icon: 'user', group: 'classes' },
+  { id: 'library', label: 'Library', icon: 'list', group: 'content', builtin: true },
+  { id: 'builder', label: 'Builder', icon: 'grid', group: 'content', builtin: true },
+  { id: 'bank', label: 'Question bank', icon: 'layers', group: 'content' },     // render registered in js/views/admin.js
+  { id: 'tags', label: 'Tags', icon: 'flag', group: 'content' },
+  { id: 'import', label: 'Import & templates', icon: 'upload', group: 'content' },
+  { id: 'grading', label: 'Grading', icon: 'pen', group: 'assess', builtin: true },
+  { id: 'live', label: 'Live monitor', icon: 'clock', group: 'assess' },
   { id: 'settings', label: 'Settings', icon: 'key', group: 'bottom', builtin: true },
 ];
 
@@ -186,9 +189,9 @@ export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNa
     for (const g of groups) {
       const list = g.items.map(itemBtn);
       nodes.push(h('div', { class: `ash-group ash-group--${g.id}` }, g.label ? h('p', { class: 'ash-group__label' }, g.label) : null, ...list));
-      if (g.id === 'tools') nodes.push(recentWrap);
+      if (g.id === 'content') nodes.push(recentWrap);
     }
-    if (!groups.some((g) => g.id === 'tools')) nodes.push(recentWrap);
+    if (!groups.some((g) => g.id === 'content')) nodes.push(recentWrap);
     navBody.replaceChildren(pill, ...nodes);
     markActive();
   }

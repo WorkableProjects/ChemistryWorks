@@ -377,3 +377,10 @@
 .adm-vars__line { margin: 0; font-size: 14px; }
 .adm-vars__errors { margin: 0; padding-left: 18px; color: var(--danger-ink); font-size: 14px; }
 
+/* v8: Live monitor projector mode (large, readable from the back of the room; emails hidden). */
+.adm-live.is-projector { padding: var(--space-6); background: var(--bg); font-size: 22px; overflow: auto; }
+.adm-live.is-projector .adm-table td, .adm-live.is-projector .adm-table th { padding: 14px 18px; font-size: 22px; }
+.adm-live.is-projector .faint, .adm-live.is-projector p.muted, .adm-live.is-projector [data-testid="live-code"] { display: none; }
+.adm-live.is-projector .pill { height: 36px; font-size: 18px; padding: 0 16px; }
+.adm-live.is-projector .adm-h2 { font-size: 32px; }
+.adm-live.is-projector .adm-live-bar { width: 220px; height: 14px; }
