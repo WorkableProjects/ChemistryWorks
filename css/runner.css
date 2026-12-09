@@ -643,3 +643,12 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 .runner-footer [data-testid="submit-btn"] { background: transparent; color: var(--paper-ink); border: 1.5px solid var(--paper-ink); }
 .runner-footer [data-testid="submit-btn"]:hover { background: var(--paper-2); }
 @media (max-width: 900px) { .runner-footer [data-testid="submit-btn"] .icon { display: none; } .runner-footer [data-testid="prev-btn"] { display: none; } }
+/* Wide widgets (tables, matching, ordering) scroll inside the answer side, never the page. */
+.q-split__answer { min-width: 0; overflow-x: auto; }
+.q-split__answer > * { min-width: 0; max-width: 100%; }
+@media (max-width: 480px) {
+  .runner-footer [data-testid="next-btn"].btn--success > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .runner-footer__inner { grid-template-columns: minmax(0, 1fr) auto; }
+  .runner-footer__end { min-width: 0; gap: 6px; }
+  .runner-qnav { padding: 0 10px; font-size: 13px; }
+}

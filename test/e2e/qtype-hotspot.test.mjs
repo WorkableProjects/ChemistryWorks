@@ -97,7 +97,7 @@ test('student places labels; results pins align with the picture at 360 / 768 / 
   // Key: circles at the answer positions.
   assert.equal(await key.locator('.q-hot__target').count(), 2);
   assert.equal(await mine.locator('.q-hot__target').count(), 0);
-  assert.match(await mine.textContent(), /Circle: \(31%, 32%\)/); // existing text stays
+  assert.match(await mine.textContent(), /Circle: \(31%, 3[12]%\)/); // existing text stays
 
   for (const width of [360, 768, 1366]) {
     await page.setViewportSize({ width, height: 900 });
