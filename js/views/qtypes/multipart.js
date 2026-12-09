@@ -32,7 +32,7 @@ function widget(q, api) {
     const pts = part.points ?? 1;
     const el = h('section', { class: 'mp-part', 'aria-labelledby': `qt-${pid}`, dataset: { testid: `multipart-part-${part.id}`, partId: part.id } },
       h('div', { class: 'mp-part__head' },
-        h('span', { class: 'mp-part__label' }, `(${label})`),
+        h('span', { class: 'mp-part__label', dataset: { letter: label } }, `(${label})`),
         h('span', { class: 'pill' }, `${pts} ${Number(pts) === 1 ? 'pt' : 'pts'}`)),
       h('div', { class: 'mp-part__body' }, textEl, w.el));
     return { part, w, el };
@@ -53,6 +53,9 @@ function editor(q, redraw, changed, uid) {
   q.parts = Array.isArray(q.parts) ? q.parts : [];
   const addTypes = QUESTION_TYPES.filter((t) => isAutoPartType({ type: t }));
   const root = h('div', { class: 'stack mp-ed' });
+  // Each part is its own card, numbered like the student sees it (3A, 3B, …).
+  const qNum = () => { const card = root.closest('[data-testid="question-editor"]'); const n = card ? Number(card.dataset.index) + 1 : 0; return n ? String(n) : ''; };
+  requestAnimationFrame(() => root.querySelectorAll('.mp-ed__tag').forEach((t, k) => { t.textContent = `${qNum()}${String(partLabel(q.parts[k] || {}, k)).toUpperCase()}`; }));
   const syncPoints = () => {
     q.points = partsPoints(q);
     const input = root.closest('[data-testid="question-editor"]')?.querySelector('[data-testid="q-points"]');
@@ -71,7 +74,7 @@ function editor(q, redraw, changed, uid) {
     txt.addEventListener('input', () => { part.text = txt.value; changed(); });
     const btn = (label, fn, testid, disabled) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', disabled, dataset: { testid }, 'aria-label': `${label} part ${i + 1}`, on: { click: fn } }, label);
     return h('fieldset', { class: 'mp-ed__part', dataset: { testid: `multipart-editor-part-${i}` } },
-      h('legend', {}, `Part (${partLabel(part, i)}) — ${TYPE_LABELS[part.type] || part.type}`),
+      h('legend', { class: 'mp-ed__legend' }, h('span', { class: 'mp-ed__tag' }, `${qNum()}${String(partLabel(part, i)).toUpperCase()}`), ` ${TYPE_LABELS[part.type] || part.type}`),
       h('div', { class: 'adm-grid adm-grid--2' }, field('Part id', idIn), field('Points', ptsIn)),
       field('Part text', txt),
       typeEditor(part, redraw, changed, `${uid}-${i}`),

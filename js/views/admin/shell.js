@@ -280,7 +280,8 @@ export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNa
 
   /* ---- layout state ---- */
   function applyLayout() {
-    const lay = navLayout(window.innerWidth, st.pref, st.drawer);
+    // The builder needs the width: its sidebar starts as the icon rail unless the teacher chose otherwise.
+    const lay = navLayout(window.innerWidth, st.pref ?? (st.section === 'builder' ? true : null), st.drawer);
     el.dataset.nav = lay.mode;
     el.classList.toggle('is-drawer-open', lay.mode === 'drawer' && lay.open);
     const visible = lay.mode !== 'drawer' || lay.open;
@@ -291,7 +292,7 @@ export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNa
     requestAnimationFrame(() => { placePill(); placeTabIndicator(); });
   }
   function toggleNav() {
-    const lay = navLayout(window.innerWidth, st.pref, st.drawer);
+    const lay = navLayout(window.innerWidth, st.pref ?? (st.section === 'builder' ? true : null), st.drawer);
     if (lay.mode === 'drawer') { st.drawer = !st.drawer; } else { st.pref = lay.mode === 'full'; save('adminNav', { collapsed: st.pref }); }
     applyLayout();
     trackPill();
@@ -411,6 +412,7 @@ export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNa
       st.testTab = testTab;
       markActive();
       refreshTabs();
+      if (st.pref == null) applyLayout(); // the builder opens with the rail, other pages with the full sidebar
     },
     setRecent,
     refreshTabs,

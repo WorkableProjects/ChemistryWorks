@@ -205,6 +205,7 @@ self.CW_SW = {
     "js/views/admin/bank.js",
     "js/views/admin/builder/import.js",
     "js/views/admin/builder/index.js",
+    "js/views/admin/builder/live.js",
     "js/views/admin/builder/menu.js",
     "js/views/admin/builder/outline.js",
     "js/views/admin/builder/preview.js",

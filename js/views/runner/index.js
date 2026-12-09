@@ -105,7 +105,7 @@ function mountRunner(root, rt) {
     : null;
   const lateEl = test.instance?.late ? h('div', { class: 'notice notice--warning', role: 'note', dataset: { testid: 'late-notice' } }, icon('clock'),
     h('span', {}, 'This test is past its due date. Your teacher accepts late work, but a late penalty may apply.')) : null;
-  const mainEl = h('main', { class: 'runner-main' }, announceEl, lateEl, rt.stage, rt.actions, rt.announcer);
+  const mainEl = h('main', { class: 'runner-main' }, announceEl, lateEl, rt.stage, rt.announcer);
   rt.runnerEl = h('div', { class: ['runner', preview && 'runner--preview'], dataset: { testid: 'runner' } },
     h('div', { class: 'runner-top' }, rt.header, rt.runnerBar, rt.progressBar, rt.previewBanner, rt.netBanner?.el),
     rt.refPane ? h('div', { class: 'runner-split', dataset: { testid: 'runner-split' } }, mainEl, rt.refPane.el) : mainEl,
@@ -141,7 +141,7 @@ export function render(root, ctx, params = {}) {
   mountRunner(root, rt);
   const removeListeners = installListeners(rt);
 
-  if (rt.isRail() && load('navRail', null)?.open === true) rt.openDrawer({ restore: true });
+  // The question map is a pop-up from the bottom bar (exam console), so it starts closed.
   rt.applyMode();
   rt.tick(true);
   rt.startTimer();

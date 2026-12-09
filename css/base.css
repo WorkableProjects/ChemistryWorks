@@ -852,3 +852,19 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 [aria-invalid="true"] { border-color: var(--danger) !important; }
 .theme-ctl__group { display: grid; gap: 6px; padding-top: var(--space-2); border-top: 1px solid var(--border); }
 .theme-ctl__group-title { font-size: 12px; font-weight: 700; color: var(--text-muted); letter-spacing: 0; }
+
+/* Light header (test page): an exam-style white bar instead of the navy shell bar. */
+.runner { --header-bg: #FFFFFF; --header-fg: #0B1F3A; --header-fg-muted: #3A4D68; --header-line: #E2E8F0; --brand-teal-on-header: #00797D; }
+:root[data-theme="dark"] .runner { --header-bg: #0F1A2E; --header-fg: #E7EDF7; --header-fg-muted: #B3C0D6; --header-line: #22314D; --brand-teal-on-header: #2CC5C9; }
+.runner .app-header { box-shadow: none; }
+.runner .app-header .brand, .runner .app-header .brand__text, .runner .app-header > .app-header__right > :not(.theme-ctl), .runner .app-header .theme-ctl__btn {
+  --bg-elev: var(--header-bg); --bg-sunken: color-mix(in srgb, var(--header-fg) 7%, var(--header-bg)); --border-strong: color-mix(in srgb, var(--header-fg) 30%, var(--header-bg));
+  --primary-soft: color-mix(in srgb, var(--brand-teal-on-header) 14%, var(--header-bg)); --primary-line: color-mix(in srgb, var(--brand-teal-on-header) 40%, var(--header-bg));
+  --brand-navy: var(--header-fg);
+}
+
+/* Test console paper (lab-notebook layer of the 8.0 test page). */
+.runner { --paper: #FBF8F2; --paper-2: #F4EFE4; --paper-rule: #ECE4D3; --paper-margin: #E7B9B3; --paper-ink: #17202E; --font-serif: 'Iowan Old Style', 'Charter', 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif; }
+:root[data-theme="dark"] .runner { --paper: #111A28; --paper-2: #0C1420; --paper-rule: #1C2738; --paper-margin: #5B3236; --paper-ink: #E9EEF6; }
+.runner { --header-bg: #FBF8F2; --header-line: #E4DCCB; }
+:root[data-theme="dark"] .runner { --header-bg: #0C1420; --header-line: #1C2738; }
