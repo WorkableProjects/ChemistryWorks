@@ -6,7 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const source = fs.readFileSync(path.join(here, '../../../apps-script/Code.gs'), 'utf8');
+const gasDir = path.join(here, '../../../apps-script');
+// Code.gs first, then every other .gs file (feature modules), as Apps Script loads one shared global scope.
+export const source = ['Code.gs', ...fs.readdirSync(gasDir).filter((f) => f.endsWith('.gs') && f !== 'Code.gs').sort()]
+  .map((f) => fs.readFileSync(path.join(gasDir, f), 'utf8')).join('\n');
 
 export const plain = (v) => JSON.parse(JSON.stringify(v)); // vm-realm values -> this realm
 

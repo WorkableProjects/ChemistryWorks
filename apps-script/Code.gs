@@ -108,6 +108,12 @@ function doPost(e) {
     if (!body || typeof body !== 'object') return json_({ result: 'error', error: 'invalid_json' });
     action = String(body.action || '');
     if (/^cs[A-Z]/.test(action)) return json_(csHandle_(body));
+    // Feature modules (other apps-script/*.gs files, or sections further down) add actions without touching these
+    // switches: a global `apiAdmin_<action>(body, auth)` is an admin action (checked by handleAdmin_), a global
+    // `apiPublic_<action>(body)` is a public/student action that checks its own token (studentFromToken_).
+    if (extHandler_('apiAdmin_', action)) return json_(handleAdmin_(body));
+    var pub = extHandler_('apiPublic_', action);
+    if (pub) return json_(pub(body));
 
     switch (body.action) {
       case 'publishTest':
@@ -849,7 +855,18 @@ function dispatchAdminRaw_(body, auth) {
     case 'previewGradeSync': return previewGradeSync_(body);
     case 'syncGrades': return syncGrades_(body, auth);
   }
+  var ext = extHandler_('apiAdmin_', body.action);
+  if (ext) return ext(body, auth);
   return { result: 'error', error: 'unknown_action' };
+}
+
+// The feature handler `<prefix><action>` when one is defined, else null. Only plain action names are looked up.
+function extHandler_(prefix, action) {
+  var name = String(action || '');
+  if (!/^[a-zA-Z][a-zA-Z0-9]{0,63}$/.test(name)) return null;
+  var g = typeof globalThis !== 'undefined' ? globalThis : this;
+  var fn = g[prefix + name];
+  return typeof fn === 'function' ? fn : null;
 }
 
 // Any admin. A key caller reports role 'owner' only while no owner exists (the bootstrap case), else 'admin'.
