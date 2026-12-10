@@ -90,6 +90,8 @@ export function render(root, ctx, params = {}) {
   const topbar = h('div', { class: 'home-topbar' },
     h('a', { href: '?view=profile', class: 'btn btn--subtle btn--sm', dataset: { testid: 'profile-link' },
       on: { click: (e) => { e.preventDefault(); ctx.navigate('profile'); } } }, icon('user', { size: 16 }), 'Profile'),
+    h('a', { href: '?view=explorer', class: 'btn btn--subtle btn--sm', dataset: { testid: 'explorer-link' }, title: 'Molecule and periodic table explorer',
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('explorer'); } } }, icon('flask', { size: 16 }), 'Explorer'),
     h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
     hubOn ? bellEl : null, themeControl());
 

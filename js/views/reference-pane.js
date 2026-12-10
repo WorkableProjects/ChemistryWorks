@@ -11,6 +11,7 @@ import { h, icon, richText, renderMath } from '../ui.js';
 import { load, save } from '../lib/storage.js';
 import { referenceTitle, safeImageUrl } from '../lib/sections.js';
 import { ELEMENTS, GROUP_LABELS, STAIRCASE_RIGHT, formatMass } from '../lib/elements.js';
+import { ensureCss } from '../lib/css-loader.js';
 
 const MIN_W = 20;
 const MAX_W = 60;
@@ -118,8 +119,21 @@ export function resourcesTable(ref, { testid = 'ref-resources' } = {}) {
       h('td', {}, richText(it.unit || '', 'span'))))));
 }
 
+/**
+ * Molecule / periodic table explorer reference (#81). The explorer module and its stylesheet load on first use, so a test
+ * without one pays nothing. { molecule?, element?, prompts?: [string] }.
+ */
+export function explorerContent(ref) {
+  const box = h('div', { class: 'ref-explorer', dataset: { testid: 'ref-explorer' } }, h('p', { class: 'muted' }, 'Loading the explorer…'));
+  Promise.all([ensureCss('explorer'), import('./explorer.js')]).then(([, m]) => {
+    box.replaceChildren(m.explorerPanel({ molecule: ref.molecule, element: ref.element, prompts: ref.prompts }));
+  }).catch(() => { box.replaceChildren(h('p', { class: 'muted' }, 'The explorer is not available right now. Check your connection and try again.')); });
+  return box;
+}
+
 function panelContent(ref) {
   if (ref.type === 'periodic-table') return periodicTable();
+  if (ref.type === 'explorer') return explorerContent(ref);
   if (ref.type === 'text') return richText(ref.content, 'div', 'ref-text');
   if (ref.type === 'resources') return resourcesTable(ref);
   if (ref.type === 'image') {
