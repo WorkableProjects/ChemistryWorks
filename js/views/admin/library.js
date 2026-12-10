@@ -236,9 +236,16 @@ export function renderLibrary(root, ctx, { openInBuilder, goSettings, goGrading 
     drawV2({ bundled, drafts, pubItems, publishedContent });
   }
 
-  async function loadMeta() {
+  // Folders and archive flags: cached like the other library data, so switching sections and back makes no request.
+  const metaRes = resource('testMeta', { fetch: async () => {
     const r = await getTestMeta({ gasUrl: gasForMeta() });
-    if (alive && r.ok) { meta = r.data.meta; paintStore(); }
+    if (!r.ok) throw new Error(r.error || 'unknown_error');
+    return r.data.meta;
+  } });
+  const setMeta = (m) => { meta = m; metaRes.patch(() => m); };
+  async function loadMeta() {
+    const m = await metaRes.get().catch(() => null);
+    if (alive && m) { meta = m; paintStore(); }
   }
 
   async function refresh() {
@@ -411,7 +418,7 @@ export function renderLibrary(root, ctx, { openInBuilder, goSettings, goGrading 
         const folder = input.value.trim();
         const r = await saveTestMeta(codesOf(sel), { folder }, { gasUrl: gasForMeta() });
         if (!r.ok) { toast(`Could not move: ${r.error}`, { type: 'error' }); return; }
-        meta = r.data.meta; close();
+        setMeta(r.data.meta); close();
         toast(folder ? `Moved ${plural(sel.length, 'test', 'tests')} to ${folder}` : `Took ${plural(sel.length, 'test', 'tests')} out of their folder`, { type: 'success' });
         paintStore();
       } }],
@@ -424,9 +431,9 @@ export function renderLibrary(root, ctx, { openInBuilder, goSettings, goGrading 
     const codes = codesOf(sel);
     const r = await saveTestMeta(codes, { archived: on }, { gasUrl: gasForMeta() });
     if (!r.ok) { toast(`Could not ${on ? 'archive' : 'unarchive'}: ${r.error}`, { type: 'error' }); return; }
-    meta = r.data.meta;
+    setMeta(r.data.meta);
     toast(`${on ? 'Archived' : 'Unarchived'} ${plural(codes.length, 'test', 'tests')}`, { type: 'success', timeout: 6000,
-      action: { label: 'Undo', onClick: async () => { const u = await saveTestMeta(codes, { archived: !on }, { gasUrl: gasForMeta() }); if (u.ok) { meta = u.data.meta; paintStore(); } } } });
+      action: { label: 'Undo', onClick: async () => { const u = await saveTestMeta(codes, { archived: !on }, { gasUrl: gasForMeta() }); if (u.ok) { setMeta(u.data.meta); paintStore(); } } } });
     paintStore();
   }
 

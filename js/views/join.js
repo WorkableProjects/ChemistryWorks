@@ -35,6 +35,14 @@ export function render(root, ctx, params = {}) {
   let sendTimer = null;
   let sending = false;
   const recorded = new Set(); // question indexes already graded on this device
+  let current = null; // { index, q, s }: the question on screen, recorded when the session moves on even if this device missed its reveal
+  // Polling every few seconds can skip a short "revealed" phase. Record the question being left (or the last one at the end) so the
+  // student's score and skills never miss an answered question.
+  function recordLeaving(nextIndex) {
+    if (!current || recorded.has(current.index) || nextIndex === current.index) return;
+    recorded.add(current.index);
+    try { recordLiveResult({ email: user.email, sessionId: current.s.id || current.s.code, mode: current.s.mode, index: current.index, question: current.q, answer, at: Date.now() }); } catch { /* ignore */ }
+  }
 
   const live = h('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite', dataset: { testid: 'join-status' } });
   const offline = h('p', { class: 'notice notice--warning ls-offline', role: 'alert', hidden: true, dataset: { testid: 'join-offline' } }, icon('alert'), h('span', {}, 'Connection lost. Trying again.'));
@@ -97,7 +105,7 @@ export function render(root, ctx, params = {}) {
     if (!alive) return;
     if (!r.ok) {
       if (r.error === 'not_joined') { await join(); return; } // the backend lost us (cache cleared): quietly rejoin
-      if (r.error === 'session_ended') { state = { ...state, session: { ...state.session, phase: 'ended', status: 'ended' } }; setOffline(false); paintEnded(); return; }
+      if (r.error === 'session_ended') { recordLeaving(-1); state = { ...state, session: { ...state.session, phase: 'ended', status: 'ended' } }; setOffline(false); paintEnded(); return; }
       if (FINAL.has(r.error)) { paintEnter(liveErrorText(r.error)); return; }
       failures += 1;
       setOffline(true, isNetworkFailure(r) ? 'Connection lost. Trying again.' : liveErrorText(r.error));
@@ -112,8 +120,9 @@ export function render(root, ctx, params = {}) {
 
   /* ---------------------------------------------------------------- state -> screen */
   function apply(data) {
-    state = data;
     const s = data.session;
+    recordLeaving(s.phase === 'ended' || s.status === 'ended' ? -1 : s.index);
+    state = data;
     if (s.phase === 'ended' || s.status === 'ended') { paintEnded(); return; }
     if (s.phase === 'lobby') {
       if (shown !== `lobby:${s.rev}`) { shown = `lobby:${s.rev}`; paintLobby(); }
@@ -157,6 +166,7 @@ export function render(root, ctx, params = {}) {
     if (!keepAnswer) answer = state.myAnswer === null || state.myAnswer === undefined ? undefined : state.myAnswer;
     else if (state.myAnswer !== null && state.myAnswer !== undefined && answer === undefined) answer = state.myAnswer;
     const open = s.phase === 'question';
+    current = { index: s.index, q, s };
     let widget;
     const api = {
       get: () => answer,
@@ -185,7 +195,7 @@ export function render(root, ctx, params = {}) {
 
   function resultEl(q, s) {
     const g = recordLiveResult({ email: user.email, sessionId: s.id || s.code, mode: s.mode, index: s.index, question: q, answer, at: Date.now() });
-    recorded.add(s.index);
+    recorded.add(s.index); // recordLiveResult overwrites by index, so a later reveal repaint is safe
     const answered = !!(g && g.answered);
     const outcome = !answered ? 'blank' : g.correct ? 'correct' : g.fraction > 0 ? 'partial' : 'wrong';
     const text = outcome === 'blank' ? 'You did not answer this one' : outcome === 'correct' ? 'Correct' : outcome === 'partial' ? 'Partly right' : 'Not quite';

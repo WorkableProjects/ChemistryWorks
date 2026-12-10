@@ -241,10 +241,14 @@ test('student palette: Ctrl+K, finds pages, assignments and topics; "?" and G H 
     await page.locator(tid('shortcuts-modal')).waitFor();
     assert.ok(!(await page.locator(tid('shortcuts-modal')).textContent()).includes('Open Grading'), 'teacher shortcuts are not listed for a student');
     await page.keyboard.press('Escape');
-    await page.evaluate(() => document.activeElement?.blur()); // the explorer focuses its search box; keys in a field are left alone
-    await page.keyboard.press('g');
-    await page.keyboard.press('h');
-    await page.locator(tid('home-code-input')).waitFor();
+    await page.locator(tid('shortcuts-modal')).waitFor({ state: 'hidden' }); // shortcuts stay quiet while a dialog is open
+    // The explorer focuses its search box (keys in a field are left alone); under load that can land after a single blur.
+    await poll(async () => {
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('g');
+      await page.keyboard.press('h');
+      return (await page.locator(tid('home-code-input')).count()) > 0;
+    }, { timeout: 10000, message: 'G then H opens home' });
   });
 });
 
