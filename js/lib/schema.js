@@ -4,6 +4,8 @@ import { FORMAT_HELP_MODES } from './hints.js';
 import { orderQuestions, REFERENCE_TYPES, safeImageUrl } from './sections.js';
 import { typeDef, registeredTypes } from './qtypes/registry.js';
 import { cleanGameOptions, validateGameOptions } from './games/options.js';
+import { resolveMolecule } from './molecule3d.js';
+import { findElement } from './ptable-explorer.js';
 import './qtypes/index.js'; // registers every question type definition
 
 export const QUESTION_TYPES = ['mcq', 'multi', 'numeric', 'formula', 'truefalse', 'matching', 'ordering', 'fillblank', 'lewis', 'structure', 'orbital', 'short', 'open', 'balance', 'econfig', 'ptable', 'sigfigs', 'categorize', 'hotspot', 'graph'];
@@ -170,6 +172,11 @@ export function normalizeTest(raw) {
     const out = { ...src, id: str(src.id).trim(), type: type === 'constants' ? 'resources' : type, title: str(src.title) };
     if (out.type === 'text') out.content = str(src.content);
     if (out.type === 'image') { out.url = str(src.url).trim(); out.alt = str(src.alt); }
+    if (out.type === 'explorer') {
+      out.molecule = str(src.molecule).trim();
+      out.element = str(src.element).trim();
+      out.prompts = (Array.isArray(src.prompts) ? src.prompts : []).map((p) => str(p).trim()).filter(Boolean);
+    }
     if (out.type === 'resources') {
       out.items = (Array.isArray(src.items) ? src.items : []).map((it) => {
         const c = isObj(it) ? it : {};
@@ -289,6 +296,13 @@ export function validateTest(test, { knownTagIds } = {}) {
       else ref.items.forEach((it, k) => {
         if (!isObj(it) || !nonEmptyStr(it.name) || !nonEmptyStr(it.value)) errors.push(`${where}: resource ${k + 1} needs a name and a value.`);
       });
+    }
+    if (ref.type === 'explorer') {
+      if (ref.molecule !== undefined && typeof ref.molecule !== 'string') errors.push(`${where}: molecule must be text such as "H2O" or "AX2E2".`);
+      else if (nonEmptyStr(ref.molecule) && !resolveMolecule(ref.molecule)) errors.push(`${where}: molecule "${ref.molecule}" is not one the explorer can show. Use a formula such as H2O or a shape such as AX2E2.`);
+      if (ref.element !== undefined && typeof ref.element !== 'string') errors.push(`${where}: element must be an element symbol such as "Fe".`);
+      else if (nonEmptyStr(ref.element) && !findElement(ref.element)) errors.push(`${where}: element "${ref.element}" is not in the periodic table.`);
+      if (ref.prompts !== undefined && (!Array.isArray(ref.prompts) || ref.prompts.some((p) => typeof p !== 'string'))) errors.push(`${where}: prompts must be a list of questions.`);
     }
     if (ref.type === 'image') {
       if (!safeImageUrl(ref.url)) errors.push(`${where}: image url must start with https://, be a path on this site, or be an uploaded picture.`);

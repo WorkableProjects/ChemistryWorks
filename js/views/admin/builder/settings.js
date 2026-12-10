@@ -173,6 +173,18 @@ export function referencesCard(bc) {
         extra = h('div', { class: 'stack' }, rows, h('div', { class: 'row row--wrap' }, addRow,
           h('span', { class: 'field__hint' }, 'Use the exact values your class uses. LaTeX works in every column, like question text: $…$ for math, $\\ce{…}$ for chemistry.')),
           h('span', { class: 'field__label' }, 'Preview'), prev);
+      } else if (r.type === 'explorer') {
+        r.prompts = Array.isArray(r.prompts) ? r.prompts : [];
+        const mol = h('input', { class: 'input', value: r.molecule || '', placeholder: 'e.g. H2O or AX2E2', 'aria-label': `Reference ${i + 1} starting molecule`, dataset: { testid: `ref-molecule-${i}` },
+          on: { input: () => { r.molecule = mol.value; changed(); } } });
+        const el = h('input', { class: 'input', value: r.element || '', placeholder: 'e.g. Fe', 'aria-label': `Reference ${i + 1} starting element`, dataset: { testid: `ref-element-${i}` },
+          on: { input: () => { r.element = el.value; changed(); } } });
+        const prompts = h('textarea', { class: 'textarea', rows: 3, placeholder: 'One guiding question per line', 'aria-label': `Reference ${i + 1} guiding questions`, dataset: { testid: `ref-prompts-${i}` },
+          on: { input: () => { r.prompts = prompts.value.split('\n').map((x) => x.trim()).filter(Boolean); changed(); } } });
+        prompts.value = r.prompts.join('\n');
+        extra = h('div', { class: 'stack' },
+          h('div', { class: 'adm-grid' }, field('Starting molecule', mol, 'Optional: a formula such as NH3 or a shape such as AX3E'), field('Starting element', el, 'Optional: opens the periodic table on this element')),
+          field('Guiding questions', prompts, 'Listed above the explorer for students, one per line.'));
       } else if (r.type === 'image') {
         const prev = h('div', { class: 'adm-refprev' });
         const drawPrev = () => {
@@ -210,6 +222,7 @@ export function referencesCard(bc) {
     if (type === 'text') ref.content = '';
     if (type === 'resources') { ref.title = 'Resources'; ref.items = DEFAULT_RESOURCES.map((c) => ({ ...c })); }
     if (type === 'image') { ref.url = ''; ref.alt = ''; }
+    if (type === 'explorer') { ref.title = 'Molecule explorer'; ref.molecule = ''; ref.element = ''; ref.prompts = []; }
     refs.push(ref);
     draw(); changed();
     body.querySelector(`[data-testid="ref-title-${refs.length - 1}"]`)?.focus();
@@ -219,7 +232,7 @@ export function referencesCard(bc) {
     addBtns[type] = b;
     return b;
   };
-  const buttons = REFERENCE_TYPES.map((t) => addBtn(t, { 'periodic-table': 'Periodic table', resources: 'Resources', text: 'Text', image: 'Image' }[t]));
+  const buttons = REFERENCE_TYPES.map((t) => addBtn(t, { 'periodic-table': 'Periodic table', resources: 'Resources', text: 'Text', image: 'Image', explorer: 'Molecule explorer' }[t]));
   S.test.references = Array.isArray(S.test.references) ? S.test.references : [];
   const card = h('section', { class: 'card adm-settings', 'aria-label': 'References', dataset: { testid: 'references-editor' } },
     h('div', { class: 'row row--wrap' }, h('h3', { class: 'adm-h3' }, 'References'), h('span', { class: 'spacer' }), h('div', { class: 'row row--wrap' }, buttons)),

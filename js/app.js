@@ -49,6 +49,7 @@ const VIEWS = {
   csadmin: () => import('./views/scheduler/admin.js'),
   apps: () => import('./views/apps.js'),
   skills: () => import('./views/skills.js'),
+  explorer: () => import('./views/explorer.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -102,6 +103,7 @@ function navigate(view, params = {}) {
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'skills') setUrl({ view: 'skills' });
+  else if (view === 'explorer') setUrl({ view: 'explorer', tab: params.tab || null, molecule: params.molecule || null, element: params.element || null });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
   else if (view === 'csadmin') setUrl({ view: 'csadmin' });
   else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
@@ -333,6 +335,7 @@ function start() {
 
   if (params.get('admin') === 'true') return adminGate();
 
+  if (params.get('view') === 'explorer') return navigate('explorer', { tab: params.get('tab') || '', molecule: params.get('molecule') || '', element: params.get('element') || '' });
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
   if (params.get('view') === 'skills' && getUser()) return navigate('skills');
