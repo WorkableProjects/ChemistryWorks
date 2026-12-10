@@ -79,7 +79,7 @@ export function render(root, ctx, params = {}) {
     h('div', { class: 'home-header__text' },
       h('h1', { class: 'home-greeting' }, greeting),
       h('div', { class: 'home-meta-row' }, metaEl, chip),
-      h('div', { class: 'home-header__code' }, form, err)),
+      h('div', { class: 'home-header__code' }, form, err, h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'home-open-lab' }, on: { click: () => ctx.navigate('lab', {}) } }, 'Open a lab notebook'))),
     ringSlot);
 
   const hubOn = !killed('classHub');

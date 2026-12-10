@@ -47,6 +47,8 @@ registerNavItem({ id: 'mastery', label: 'Skills heat map', icon: 'chart', group:
 registerNavItem({ id: 'guardians', label: 'Guardian updates', icon: 'send', group: 'classes', render: (host, ctx, o) => renderGuardians(host, ctx, o) });
 registerNavItem({ id: 'livesession', label: 'Live session', icon: 'monitor', group: 'assess',
   render: (host, ctx, o) => { let stop; import('./admin/live-session.js').then((m) => { if (host.isConnected) stop = m.renderLiveSession(host, ctx, o); }); return () => stop?.(); } });
+registerNavItem({ id: 'labs', label: 'Labs', icon: 'flask', group: 'content',
+  render: (host, ctx, o) => { let stop; import('./admin/lab-builder.js').then((m) => { if (host.isConnected) stop = m.renderLabs(host, ctx, o); }); return () => stop?.(); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
 
 /* ---------------------------------------------------------------------------------------------------------------

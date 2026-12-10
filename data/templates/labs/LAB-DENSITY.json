@@ -1,0 +1,278 @@
+{
+  "code": "LAB-DENSITY",
+  "title": "Density of metals",
+  "description": "Measure the mass and volume of several pieces of one metal, graph mass against volume and find the density from the slope.",
+  "groups": true,
+  "maxGroupSize": 3,
+  "simulatedData": {
+    "enabled": true,
+    "noisePct": 1.5
+  },
+  "sections": [
+    {
+      "id": "purpose",
+      "kind": "purpose",
+      "title": "Purpose",
+      "text": "Find the density of an unknown metal and decide which metal it is."
+    },
+    {
+      "id": "prelab",
+      "kind": "prelab",
+      "title": "Pre-lab questions",
+      "questions": [
+        {
+          "id": "pre1",
+          "type": "numeric",
+          "text": "A metal has a mass of 27.0 g and a volume of 10.0 mL. What is its density?",
+          "points": 1,
+          "correctAnswer": 2.7,
+          "tolerance": 0.05,
+          "toleranceType": "absolute",
+          "unit": "g/mL",
+          "explanation": "27.0 g / 10.0 mL = 2.70 g/mL."
+        },
+        {
+          "id": "pre2",
+          "type": "mcq",
+          "text": "A solid sinks in water and pushes the water level up by 4.0 mL. What is the volume of the solid?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "4.0 mL"
+            },
+            {
+              "id": "b",
+              "text": "8.0 mL"
+            },
+            {
+              "id": "c",
+              "text": "It cannot be found"
+            },
+            {
+              "id": "d",
+              "text": "The starting volume"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Displaced water equals the volume of the object."
+        }
+      ]
+    },
+    {
+      "id": "safety",
+      "kind": "safety",
+      "title": "Safety check",
+      "questions": [
+        {
+          "id": "saf1",
+          "type": "mcq",
+          "text": "What must you wear for the whole lab?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Splash goggles"
+            },
+            {
+              "id": "b",
+              "text": "Sunglasses"
+            },
+            {
+              "id": "c",
+              "text": "Nothing special"
+            },
+            {
+              "id": "d",
+              "text": "Contact lenses only"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Splash goggles protect your eyes from spills and spatter."
+        },
+        {
+          "id": "saf2",
+          "type": "truefalse",
+          "text": "You may taste a chemical to find out what it is.",
+          "points": 1,
+          "correctAnswer": false,
+          "explanation": "Never taste anything in the lab."
+        },
+        {
+          "id": "saf3",
+          "type": "mcq",
+          "text": "Your sleeves are loose and your hair is long. What do you do?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Nothing, it is fine"
+            },
+            {
+              "id": "b",
+              "text": "Tie hair back and secure sleeves"
+            },
+            {
+              "id": "c",
+              "text": "Wear a hat"
+            },
+            {
+              "id": "d",
+              "text": "Ask a friend to hold it"
+            }
+          ],
+          "correctAnswer": "b",
+          "explanation": "Loose hair and clothing can catch fire or knock over glassware."
+        },
+        {
+          "id": "saf4",
+          "type": "mcq",
+          "text": "You put a metal sample into the graduated cylinder. How?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Slide it in with the cylinder tilted"
+            },
+            {
+              "id": "b",
+              "text": "Drop it from above"
+            },
+            {
+              "id": "c",
+              "text": "Throw it in"
+            },
+            {
+              "id": "d",
+              "text": "Push it with a pencil"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Tilt the cylinder so the metal slides down and cannot crack the glass."
+        }
+      ]
+    },
+    {
+      "id": "procedure",
+      "kind": "procedure",
+      "title": "Procedure",
+      "steps": [
+        "Find the mass of each metal sample on the balance.",
+        "Put 20.0 mL of water in a graduated cylinder and read the level.",
+        "Slide one sample in and read the new level. The volume is the difference.",
+        "Repeat with each sample, using more pieces each time."
+      ]
+    },
+    {
+      "id": "data",
+      "kind": "data",
+      "title": "Data",
+      "trials": 5,
+      "rowLabel": "Sample",
+      "photos": true,
+      "columns": [
+        {
+          "id": "mass",
+          "label": "Mass of metal",
+          "unit": "g",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 5.4,
+            "step": 5.4,
+            "noisePct": 1
+          }
+        },
+        {
+          "id": "volume",
+          "label": "Volume of metal",
+          "unit": "mL",
+          "type": "number",
+          "decimals": 1,
+          "sim": {
+            "base": 2,
+            "step": 2,
+            "noisePct": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "graph",
+      "kind": "graph",
+      "title": "Graph",
+      "xColumn": "volume",
+      "yColumn": "mass",
+      "bestFit": true,
+      "text": "The slope of the line is the density in g/mL."
+    },
+    {
+      "id": "calculations",
+      "kind": "calculations",
+      "title": "Calculations",
+      "steps": [
+        {
+          "id": "density",
+          "label": "Density of each sample",
+          "formula": "mass / volume",
+          "unit": "g/mL",
+          "tolerance": 2,
+          "perTrial": true,
+          "sigFigs": 2,
+          "reference": 2.7
+        },
+        {
+          "id": "avg_density",
+          "label": "Average density from the averages of mass and volume",
+          "formula": "mass / volume",
+          "unit": "g/mL",
+          "tolerance": 2,
+          "perTrial": false,
+          "reference": 2.7
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "kind": "conclusion",
+      "title": "Conclusion and error analysis",
+      "prompts": [
+        {
+          "id": "c1",
+          "text": "Which metal is it? Use your density and the table in your textbook, and calculate your percent error."
+        },
+        {
+          "id": "c2",
+          "text": "Explain how an air bubble stuck to a sample would change your density."
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "data",
+      "label": "Data: complete, with units and the right precision",
+      "points": 4
+    },
+    {
+      "id": "calc",
+      "label": "Calculations: setup and units",
+      "points": 4
+    },
+    {
+      "id": "graph",
+      "label": "Graph and analysis",
+      "points": 3
+    },
+    {
+      "id": "error",
+      "label": "Error analysis",
+      "points": 4
+    },
+    {
+      "id": "concl",
+      "label": "Conclusion supported by data",
+      "points": 3
+    }
+  ]
+}
