@@ -3738,8 +3738,11 @@ var CS_EVENT_COLORS = ['', 'slate', 'red', 'orange', 'amber', 'green', 'teal', '
 var CS_ROLES = ['owner', 'tutor', 'viewer'];
 var CS_EVENT_TYPES = ['holiday', 'dayoff', 'event'];
 var CS_POLICY_DEFAULTS = { studentCancel: true, cancelCutoffHours: 12, revealHours: 24, maxPerWindow: 1, atRiskCount: 2, atRiskWindow: 5,
-  reminderHour: 12, atRiskDiscord: false };
+  reminderHour: 12, atRiskDiscord: false, locations: [], allow_custom_location: true, default_location: '' };
+var CS_MIN_SLOT_MS = 5 * 60000; // sessions run 5 minutes to 4 hours (js/lib/cs-time.js SLOT_MIN / SLOT_MAX)
 var CS_MAX_SLOT_MS = 4 * 3600000;
+var CS_MAX_LOCATIONS = 30;
+var CS_MAX_LOCATION_LEN = 120;
 var CS_MAX_BULK = 60;
 var CS_MAX_TUTORS = 10; // lead + up to 9 co-tutors per session
 var CS_MAX_CAPACITY = 500;
@@ -3773,7 +3776,16 @@ var DATE_RE_ = /^\d{4}-\d{2}-\d{2}$/;
 
 var CS_STUDENT_ACTIONS_ = { csGetWeek: 1, csBook: 1, csCancel: 1, csMySessions: 1, csMyAtRisk: 1 };
 
+// Discord posts made while handling a request are queued and sent after the handler (and its script lock) is done,
+// so a rate-limit wait never holds the lock that every other booking needs.
+var CS_DISCORD_QUEUE_ = null;
 function csHandle_(body) {
+  CS_DISCORD_QUEUE_ = [];
+  var res;
+  try { res = csHandleInner_(body); } finally { var q = CS_DISCORD_QUEUE_; CS_DISCORD_QUEUE_ = null; csFlushDiscord_(q); }
+  return res;
+}
+function csHandleInner_(body) {
   var a = String(body.action);
   if (CS_STUDENT_ACTIONS_[a]) {
     var who = studentFromToken_(body);
@@ -3898,7 +3910,35 @@ function csPolicies_() {
   var raw = parseJson_(PropertiesService.getScriptProperties().getProperty('CS_POLICIES'), {}) || {};
   var p = {};
   for (var k in CS_POLICY_DEFAULTS) p[k] = raw[k] === undefined ? CS_POLICY_DEFAULTS[k] : raw[k];
+  p.locations = csCleanLocations_(p.locations);
+  p.allow_custom_location = p.allow_custom_location !== false;
+  p.default_location = csLocationCanon_(p.default_location, p.locations);
+  if (p.locations.indexOf(p.default_location) < 0) p.default_location = '';
   return p;
+}
+// Preset locations: trimmed, at most CS_MAX_LOCATION_LEN characters, no blanks, no case-insensitive duplicates, at most CS_MAX_LOCATIONS.
+function csCleanLocations_(list) {
+  var out = [], seen = {};
+  (Array.isArray(list) ? list : []).forEach(function (v) {
+    var t = text_(String(v == null ? '' : v).trim().slice(0, CS_MAX_LOCATION_LEN));
+    var k = t.toLowerCase();
+    if (!t || seen[k] || out.length >= CS_MAX_LOCATIONS) return;
+    seen[k] = true; out.push(t);
+  });
+  return out;
+}
+// A location typed in any case becomes the preset's own spelling; anything else is kept as typed.
+function csLocationCanon_(loc, presets) {
+  var t = text_(String(loc == null ? '' : loc).trim().slice(0, CS_MAX_LOCATION_LEN));
+  var k = t.toLowerCase();
+  for (var i = 0; i < presets.length; i++) if (presets[i].toLowerCase() === k) return presets[i];
+  return t;
+}
+// May this location be saved? Always, unless custom locations are off and presets exist; then only a preset, or the
+// value the session or event already had (so old free-text rooms still save when something else is edited).
+function csLocationOk_(loc, pol, was) {
+  if (!loc || pol.allow_custom_location !== false || !pol.locations.length) return true;
+  return pol.locations.indexOf(loc) >= 0 || (was != null && String(was) === loc);
 }
 function csSavePolicies_(body) {
   var inP = body.policies || {};
@@ -3912,8 +3952,13 @@ function csSavePolicies_(body) {
     atRiskCount: clampInt(inP.atRiskCount, 1, 10, cur.atRiskCount),
     atRiskWindow: clampInt(inP.atRiskWindow, 1, 20, cur.atRiskWindow),
     reminderHour: clampInt(inP.reminderHour, 0, 23, cur.reminderHour),
-    atRiskDiscord: inP.atRiskDiscord === undefined ? cur.atRiskDiscord : inP.atRiskDiscord === true
+    atRiskDiscord: inP.atRiskDiscord === undefined ? cur.atRiskDiscord : inP.atRiskDiscord === true,
+    locations: inP.locations === undefined ? cur.locations : csCleanLocations_(inP.locations),
+    allow_custom_location: inP.allow_custom_location === undefined ? cur.allow_custom_location : inP.allow_custom_location !== false,
+    default_location: ''
   };
+  p.default_location = csLocationCanon_(inP.default_location === undefined ? cur.default_location : inP.default_location, p.locations);
+  if (p.locations.indexOf(p.default_location) < 0) p.default_location = '';
   PropertiesService.getScriptProperties().setProperty('CS_POLICIES', JSON.stringify(p));
   return { result: 'success', policies: p };
 }
@@ -4038,7 +4083,15 @@ function csBook_(body, who) {
     var all = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
     var counts = csCounts_(all);
     var candidates = csBookable_(slots, events, win, counts).filter(function (s) { return s.start === start && s.end === end; });
-    if (!candidates.length) return { result: 'error', error: 'slot_taken' };
+    if (!candidates.length) {
+      // A time that exists but falls outside this Saturday-to-Friday window (e.g. a week-old tab) gets its own, clearer error.
+      var outside = slots.some(function (s) {
+        if (s.status === 'cancelled' || s.start !== start || s.end !== end) return false;
+        var d = csLocalDate_(s.start);
+        return d < win.from || d >= win.to;
+      });
+      return { result: 'error', error: outside ? 'outside_window' : 'slot_taken', window: win };
+    }
     var p = csPolicies_();
     var byId = {};
     slots.forEach(function (s) { byId[s.id] = s; });
@@ -4099,11 +4152,13 @@ function csSaveSlots_(body, auth) {
   if (!list.length || list.length > CS_MAX_BULK) return { result: 'error', error: 'invalid_slots' };
   var people = {};
   csPeople_().forEach(function (p) { people[normEmail_(p.email)] = String(p.role); });
+  var pol = csPolicies_();
   var clean = [];
   for (var i = 0; i < list.length; i++) {
     var s = list[i] || {};
     var st = new Date(s.start), en = new Date(s.end);
-    if (isNaN(st) || isNaN(en) || en <= st || en - st > CS_MAX_SLOT_MS) return { result: 'error', error: 'invalid_time', index: i };
+    // 5 minutes to 4 hours, ending the same local day (exactly midnight counts as that day's end).
+    if (isNaN(st) || isNaN(en) || en <= st || en - st < CS_MIN_SLOT_MS || en - st > CS_MAX_SLOT_MS || csLocalDate_(new Date(en - 1).toISOString()) !== csLocalDate_(st.toISOString())) return { result: 'error', error: 'invalid_time', index: i };
     var tutor = auth.role === 'owner' && s.tutor_email ? normEmail_(s.tutor_email) : auth.email;
     if (!people[tutor] || people[tutor] === 'viewer') return { result: 'error', error: 'invalid_tutor', index: i };
     var co = csTutorsOf_({ tutor_email: tutor, co_tutors: Array.isArray(s.co_tutors) ? s.co_tutors.join(',') : s.co_tutors }).slice(1);
@@ -4114,13 +4169,18 @@ function csSaveSlots_(body, auth) {
     var cap = s.capacity === undefined ? null : (s.capacity === '' || s.capacity === null ? '' : Math.floor(num_(s.capacity, 0)));
     if (cap !== null && cap !== '' && (cap < 1 || cap > CS_MAX_CAPACITY)) return { result: 'error', error: 'invalid_capacity', index: i };
     clean.push({ id: s.id ? String(s.id) : '', tutor_email: tutor, co_tutors: s.co_tutors === undefined ? null : co.join(','), start: st.toISOString(), end: en.toISOString(),
-      location: text_(String(s.location || '').trim().slice(0, 120)), color: s.color === undefined ? null : csColor_(s.color),
+      location: csLocationCanon_(s.location, pol.locations), color: s.color === undefined ? null : csColor_(s.color),
       title: s.title === undefined ? null : text_(String(s.title || '').trim().slice(0, 80)), capacity: cap });
   }
   return withLock_(function () {
     var rows = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
     var counts = csCounts_(csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS));
     var saved = [], changes = [];
+    // Check every location first so a rejected save changes nothing.
+    for (var q = 0; q < clean.length; q++) {
+      var was = clean[q].id ? rows.filter(function (r) { return r.id === clean[q].id; })[0] : null;
+      if (!csLocationOk_(clean[q].location, pol, was ? was.location : null)) return { result: 'error', error: 'invalid_location', index: q };
+    }
     for (var j = 0; j < clean.length; j++) {
       var c = clean[j];
       var cur = c.id ? rows.filter(function (r) { return r.id === c.id; })[0] : null;
@@ -4245,7 +4305,10 @@ function csSaveEvent_(body, auth) {
     var o = cur || { id: newId_('ev'), created_by: auth.email };
     o.title = title; o.type = type; o.start_date = sd; o.end_date = ed; o.tutor_email = tutor; o.note = text_(String(e.note || '').slice(0, 300));
     o.color = csColor_(e.color);
-    o.location = text_(String(e.location || '').trim().slice(0, 120));
+    var pol = csPolicies_();
+    var loc = csLocationCanon_(e.location, pol.locations);
+    if (!csLocationOk_(loc, pol, cur ? cur.location : null)) return { result: 'error', error: 'invalid_location' };
+    o.location = loc;
     var url = String(e.url || '').trim();
     o.url = /^https:\/\/[^\s"'<>]{1,500}$/i.test(url) ? url : '';
     var st = String(e.start_time || ''), et = String(e.end_time || '');
@@ -4378,7 +4441,25 @@ function csIcal_(p) {
 var CS_DISCORD_COLORS = { booked: 109998, moved: 13208082, cancelled: 11805475, atrisk: 12079114, schedule: 4872300, reminder: 8783 };
 var CS_DISCORD_PROPS = { bookings: 'DISCORD_WEBHOOK_BOOKINGS', schedule: 'DISCORD_WEBHOOK_SCHEDULE', reminders: 'DISCORD_WEBHOOK_REMINDERS' };
 // Posts one message to a channel webhook. Retries once; failures are logged and never thrown (bookings never wait on Discord).
-function csDiscord_(channel, payload) {
+// Send queued posts. Neighbours on the same channel without pings share one message (Discord allows 10 embeds each).
+var CS_DISCORD_MAX_WAIT_ = 5;
+function csFlushDiscord_(queue) {
+  var q = queue || [];
+  for (var i = 0; i < q.length; i++) {
+    var cur = q[i], payload = cur.payload;
+    while (i + 1 < q.length && q[i + 1].channel === cur.channel && !payload.content && !q[i + 1].payload.content
+      && payload.embeds && q[i + 1].payload.embeds && payload.embeds.length + q[i + 1].payload.embeds.length <= 10) {
+      payload = { embeds: payload.embeds.concat(q[i + 1].payload.embeds) }; i++;
+    }
+    csDiscord_(cur.channel, payload, true);
+  }
+}
+function csDiscord_(channel, payload, now) {
+  if (CS_DISCORD_QUEUE_ && !now) {
+    if (!PropertiesService.getScriptProperties().getProperty(CS_DISCORD_PROPS[channel])) return false;
+    CS_DISCORD_QUEUE_.push({ channel: channel, payload: payload });
+    return true;
+  }
   var url = PropertiesService.getScriptProperties().getProperty(CS_DISCORD_PROPS[channel]);
   if (!url) return false;
   payload.username = 'Chem Scheduler';
@@ -4390,12 +4471,15 @@ function csDiscord_(channel, payload) {
       if (code >= 200 && code < 300) return true;
       last = 'HTTP ' + code + ' ' + String(res.getContentText() || '').slice(0, 300);
       if (code !== 429 && code < 500) break;
-      // Rate limited: wait as long as Discord asks (capped so a booking never hangs).
-      var wait = 1;
+      // Rate limited: wait as long as Discord asks, but never more than CS_DISCORD_MAX_WAIT_ s: a longer wait is
+      // not worth holding the request for, so give up (the error is logged) instead of retrying into another 429.
+      var wait = 0;
       try { wait = Number(JSON.parse(res.getContentText()).retry_after) || 0; } catch (e) { /* not JSON (Cloudflare page) */ }
       var hdr = (res.getHeaders() || {})['Retry-After'] || (res.getHeaders() || {})['retry-after'];
-      if (!wait && hdr) wait = Number(hdr) || 1;
-      if (attempt < 2) Utilities.sleep(Math.min(Math.max(wait, 0.5), 5) * 1000);
+      if (!wait && hdr) wait = Number(hdr) || 0;
+      if (!wait) wait = 1;
+      if (wait > CS_DISCORD_MAX_WAIT_) { last += ' (retry_after ' + wait + 's, not waited)'; break; }
+      if (attempt < 2) Utilities.sleep(Math.max(wait, 0.5) * 1000);
     } catch (err) { last = String(err); }
   }
   try { getSheet_(ERRORS_SHEET, ERROR_HEADERS).appendRow([new Date(), 'backend:discord:' + channel, text_(('Error: ' + last).slice(0, 400)), '', 'apps-script']); } catch (e) { /* never throws */ }
@@ -4488,7 +4572,10 @@ function csNotifySlots_(lines, tutorEmail, actor) {
   if (!lines.length) return;
   var who = tutorEmail;
   csPeople_().forEach(function (x) { if (normEmail_(x.email) === normEmail_(tutorEmail)) who = x.name || x.email; });
-  var desc = lines.slice(0, 20).join('\n') + (lines.length > 20 ? '\n…and ' + (lines.length - 20) + ' more' : '');
+  // Discord rejects an embed description over 4096 characters: keep whole lines up to ~3800 and say how many were left out.
+  var shown = [], used = 0;
+  for (var i = 0; i < lines.length && i < 20; i++) { if (used + lines[i].length + 1 > 3800 && shown.length) break; shown.push(lines[i]); used += lines[i].length + 1; }
+  var desc = shown.join('\n') + (lines.length > shown.length ? '\n…and ' + (lines.length - shown.length) + ' more' : '');
   csDiscord_('schedule', { embeds: [{ title: 'Tutoring slots · ' + who, color: CS_DISCORD_COLORS.schedule, description: desc,
     footer: { text: 'Changed by ' + csNameOf_(actor || tutorEmail) + ' · ' + lines.length + ' change' + (lines.length === 1 ? '' : 's') }, timestamp: new Date().toISOString() }] });
 }
