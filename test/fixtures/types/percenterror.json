@@ -1,0 +1,18 @@
+{
+  "question": {
+    "id": "percenterror-1",
+    "type": "percenterror",
+    "text": "A student measures the acceleration due to gravity as 9.52 m/s². The accepted value is 9.81 m/s². What is the percent error?",
+    "points": 3,
+    "experimental": "9.52",
+    "accepted": "9.81",
+    "unit": "m/s²",
+    "signed": false,
+    "tolerance": 1,
+    "sigFigs": 2,
+    "explanation": "|9.52 − 9.81| / 9.81 × 100 = 3.0 %."
+  },
+  "correct": "3.0",
+  "wrong": "50",
+  "partial": "2.96"
+}

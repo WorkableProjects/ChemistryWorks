@@ -1,0 +1,26 @@
+/* `trend` question type (periodic trends). Tokens only. */
+.qtr-root { display: grid; gap: var(--space-4); }
+.qtr-because { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.qtr-because__label { color: var(--text-muted); font-weight: 500; }
+.qtr-reason { min-height: var(--touch, 44px); max-width: 100%; }
+.qtr-scroll { overflow-x: auto; }
+.qtr-grid { border-collapse: separate; border-spacing: 2px; margin-inline: auto; }
+.qtr-head { font-size: 11px; font-weight: 500; color: var(--text-faint); padding: 0 var(--space-1); text-align: center; }
+.qtr-cell, .qtr-gap { min-width: 30px; height: 28px; padding: 0; text-align: center; font-size: 11px; border-radius: 4px; }
+.qtr-cell { background: var(--bg-elev); border: 1px solid var(--border); color: var(--text-muted); }
+.qtr-cell.is-marked { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-hover); font-weight: 700; }
+.qtr-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); }
+.qtr-pick { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); min-width: 0; }
+.qtr-pick__legend { font-weight: 600; color: var(--text); padding: 0; }
+.qtr-pick__hint { margin: 0; color: var(--text-muted); }
+.qtr-pick__opts { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.qtr-pick__card { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch, 44px); padding: 0 var(--space-4); border: 1.5px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-elev); color: var(--text); cursor: pointer; }
+.qtr-pick__card:hover { border-color: var(--border-strong); }
+.qtr-pick__card:has(:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.qtr-pick__card:has(:focus-visible) { box-shadow: 0 0 0 4px var(--primary-ring); }
+.qtr-pick__radio { accent-color: var(--primary); }
+.qtr-pick__arrow { font-size: 20px; line-height: 1; }
+.qtr-review { display: grid; gap: var(--space-1); }
+.qtr-review__text { font-variant-numeric: tabular-nums; color: var(--text); }
+.qtr-review__note { font-size: 13px; color: var(--text-muted); }

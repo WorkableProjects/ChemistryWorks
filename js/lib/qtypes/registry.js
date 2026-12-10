@@ -103,6 +103,15 @@ const UI_LOADERS = {
   bohr: () => import('../../views/qtypes/bohr.js'),
   molbuild: () => import('../../views/qtypes/molbuild.js'),
   gaslaw: () => import('../../views/qtypes/gaslaw.js'),
+  trend: () => import('../../views/qtypes/trend.js'),
+  polarity: () => import('../../views/qtypes/polarity.js'),
+  imf: () => import('../../views/qtypes/imf.js'),
+  stoich: () => import('../../views/qtypes/stoich.js'),
+  empirical: () => import('../../views/qtypes/empirical.js'),
+  instrument: () => import('../../views/qtypes/instrument.js'),
+  density: () => import('../../views/qtypes/density.js'),
+  percenterror: () => import('../../views/qtypes/percenterror.js'),
+  precision: () => import('../../views/qtypes/precision.js'),
 };
 
 const EDITOR_LOADERS = {
@@ -126,6 +135,15 @@ const EDITOR_LOADERS = {
   graph: () => import('../../views/admin/editors/graph.js'),
   short: () => import('../../views/admin/editors/short.js'),
   open: () => import('../../views/admin/editors/open.js'),
+  trend: () => import('../../views/admin/editors/trend.js'),
+  polarity: () => import('../../views/admin/editors/polarity.js'),
+  imf: () => import('../../views/admin/editors/imf.js'),
+  stoich: () => import('../../views/admin/editors/stoich.js'),
+  empirical: () => import('../../views/admin/editors/empirical.js'),
+  instrument: () => import('../../views/admin/editors/instrument.js'),
+  density: () => import('../../views/admin/editors/density.js'),
+  percenterror: () => import('../../views/admin/editors/percenterror.js'),
+  precision: () => import('../../views/admin/editors/precision.js'),
 };
 
 /* ------------------------------------------------------------------ stylesheets */
@@ -133,9 +151,10 @@ const EDITOR_LOADERS = {
 // Types that have their own css/qt-<type>.css. A unit test keeps this list in step with the css folder.
 export const QT_SHEETS = [
   'balance', 'bohr', 'categorize', 'datatable', 'dimensional', 'dropdown', 'econfig', 'estimate', 'fillblank', 'formula',
-  'gaslaw', 'heatcurve', 'hotspot', 'imagechoice', 'ionbuilder', 'ionicformula', 'isotopemass', 'matching', 'molarmass',
-  'molbuild', 'multipart', 'naming', 'nuclear', 'ordering', 'oxidation', 'particles', 'ptable', 'reaction', 'solubility',
-  'titration', 'truefalse', 'vsepr',
+  'density', 'empirical', 'gaslaw', 'heatcurve', 'hotspot', 'imagechoice', 'imf', 'instrument', 'ionbuilder', 'ionicformula',
+  'isotopemass', 'matching', 'molarmass', 'molbuild', 'multipart', 'naming', 'nuclear', 'ordering', 'oxidation', 'particles',
+  'percenterror', 'polarity', 'precision', 'ptable', 'reaction', 'solubility', 'stoich', 'titration', 'trend', 'truefalse',
+  'vsepr',
 ];
 const DIAGRAM_TYPES = new Set(['lewis', 'structure', 'orbital']);
 
