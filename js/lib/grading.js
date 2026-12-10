@@ -4,6 +4,7 @@ import { isManualQuestion } from './schema.js';
 export { rubricText } from './qtypes/open.js';
 import { typeDef } from './qtypes/registry.js';
 import './qtypes/index.js'; // registers every question type definition
+import { workKey, answerHasContent } from './sketch-strokes.js';
 
 const SUP_MAP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-' };
 const DASH = '—';
@@ -189,6 +190,8 @@ export function gradeTest(test, answers, opts = {}) {
       ...(g.hintUsed ? { hintUsed: true, hintCost: g.hintCost } : {}),
       ...(q.confidence && g.answered && Number.isInteger(c) && c >= 1 && c <= 3 ? { confidence: c } : {}),
       ...(typeDef(q.type)?.resultExtras ? typeDef(q.type).resultExtras(q) : {}),
+      // "Show your work": the optional drawing is kept on the result for the teacher, never graded.
+      ...(q.showWork && answerHasContent(given[workKey(q.id)]) ? { work: given[workKey(q.id)] } : {}),
     };
   });
 

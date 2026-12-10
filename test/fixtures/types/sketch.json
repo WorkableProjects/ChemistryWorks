@@ -1,0 +1,52 @@
+{
+  "question": {
+    "type": "sketch",
+    "text": "Draw a water molecule and label it.",
+    "points": 4,
+    "background": "grid",
+    "axes": {
+      "xLabel": "x",
+      "yLabel": "y",
+      "xMax": 10,
+      "yMax": 10
+    },
+    "tools": [
+      "pen",
+      "highlighter",
+      "eraser",
+      "line",
+      "arrow",
+      "rect",
+      "ellipse",
+      "text"
+    ],
+    "sampleNote": "Bent shape, two hydrogens on one oxygen.",
+    "rubric": [
+      {
+        "text": "Shows two hydrogens bonded to one oxygen",
+        "points": 2
+      },
+      {
+        "text": "Bent shape and label",
+        "points": 2
+      }
+    ],
+    "id": "sketch-1"
+  },
+  "correct": {
+    "v": 1,
+    "w": 800,
+    "h": 500,
+    "strokes": "e15:5k,5k,4g,3c;p05:b4,b4,3c,1o,28,c;a25:go,5k,5k,0",
+    "texts": [
+      {
+        "x": 120,
+        "y": 260,
+        "s": "H2O",
+        "c": 0
+      }
+    ],
+    "alt": "A circle with an arrow"
+  },
+  "wrong": null
+}

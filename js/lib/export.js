@@ -1,5 +1,6 @@
 // Printable export of one reviewed submission (V2-08). Pure functions, no DOM.
 import { groupQuestions } from './sections.js';
+import { readAnnotation } from './sketch-strokes.js';
 
 const round1 = (x) => Math.round(x * 10) / 10;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -44,6 +45,8 @@ function itemFor(res, number, question, includeComments, comments) {
     pointsPossible: Number(res.pointsPossible) || 0,
     needsGrading: !!res.needsGrading,
     comment: typeof c === 'string' ? c : '',
+    annotation: includeComments ? readAnnotation(comments, qid) : '', // the teacher's red marks on a drawing
+    work: res.work ?? null, // "Show your work" drawing
   };
 }
 

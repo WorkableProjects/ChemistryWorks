@@ -21,6 +21,7 @@ import { tagStats, withNames, studentTag, rememberTagIndex, recalledTagIndex } f
 import { tagSummary } from './tag-summary.js';
 import { missedHelpCard, mistakesBySkill } from './feedback-plus.js';
 import { instantiateTest } from '../lib/instantiate.js';
+import { preloadQuestionTypes } from './qtypes/registry.js';
 
 function fmtWhen(iso) {
   const d = new Date(iso);
@@ -179,8 +180,8 @@ export function render(root, ctx, params = {}) {
   }
 
   async function ensureTest() {
-    if (test || !code) return test;
-    try { test = (await loadTest(code, { config: ctx.config })).test; } catch { test = null; }
+    if (!test && code) { try { test = (await loadTest(code, { config: ctx.config })).test; } catch { test = null; } }
+    if (test) { try { await preloadQuestionTypes(test.questions); } catch { /* answers show as text */ } } // drawings need their type view
     return test;
   }
 

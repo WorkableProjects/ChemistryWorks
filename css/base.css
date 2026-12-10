@@ -872,3 +872,8 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 :root[data-theme="dark"] .runner { --paper: #111A28; --paper-2: #0C1420; --paper-rule: #1F2B3F; --paper-margin: #5B3236; --paper-ink: #E9EEF6; }
 .runner { --header-bg: #FBF8F2; --header-line: #E4DCCB; }
 :root[data-theme="dark"] .runner { --header-bg: #111A28; --header-line: #22314D; }
+
+/* Drawing questions (sketch, Show your work, teacher marks): the canvas is always a light page, in light and dark mode, so a drawing
+   looks the same on screen, in grading and in the exported PDF. Read by js/views/widgets/sketch-canvas.js. */
+:root { --sketch-paper: #FFFFFF; --sketch-grid: #D6DEE8; --sketch-axis: #3A4D68; --sketch-note: #C42B2B;
+  --sketch-ink-0: #111827; --sketch-ink-1: #1D4ED8; --sketch-ink-2: #B91C1C; --sketch-ink-3: #15803D; --sketch-ink-4: #C2410C; --sketch-ink-5: #7E22CE; }

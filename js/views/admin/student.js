@@ -17,6 +17,7 @@ import { assignmentsRes, statusRes, STATUS, studentHref } from './hub/data.js';
 import { resultsResource } from './data.js';
 import { normalizeRow, STATUS as SUB } from './stats.js';
 import { commentBody } from '../comment-view.js';
+import { isInkKey } from '../../lib/sketch-strokes.js';
 import { tagSummary } from '../tag-summary.js';
 
 const emailParam = () => (new URLSearchParams(location.search).get('email') || '').trim().toLowerCase();
@@ -87,13 +88,13 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
 
   // Teacher feedback from the submissions: comments per question (with the question) and private notes.
   function feedbackCard(rows, tests) {
-    const items = rows.filter((r) => Object.values(r.comments || {}).some((c) => String(c || '').trim()) || String(r.teacher_note || '').trim());
+    const items = rows.filter((r) => Object.entries(r.comments || {}).some(([k, c]) => !isInkKey(k) && String(c || '').trim()) || String(r.teacher_note || '').trim());
     if (!items.length) return section('Feedback', 'student-feedback', h('p', { class: 'muted' }, 'No comments or notes yet.'));
     return section('Feedback', 'student-feedback', h('ul', { class: 'as-fb' }, items.map((r) => {
       const qs = (r.auto_responses || []);
       const test = tests.get(r.test_code);
       const order = test ? test.questions.map((q) => String(q.id)) : qs.map((x) => String(x.questionId));
-      const comments = Object.entries(r.comments || {}).filter(([, c]) => String(c || '').trim())
+      const comments = Object.entries(r.comments || {}).filter(([k, c]) => !isInkKey(k) && String(c || '').trim())
         .sort(([a], [b]) => order.indexOf(String(a)) - order.indexOf(String(b)));
       return h('li', { class: 'as-fb__item', dataset: { testid: 'student-feedback-item' } },
         h('div', { class: 'as-fb__head' }, h('span', { class: 'as-tile' }, r.test_code), h('strong', {}, r.test_title || ''),

@@ -11,7 +11,7 @@ import { orbitalDiagram } from '../orbital-view.js';
 import { structureDiagram } from '../structure-view.js';
 import { lewisDiagram } from '../lewis-view.js';
 import { hotspotDiagram } from '../widgets/hotspot-stage.js';
-import { typeUI } from '../qtypes/registry.js';
+import { typeUI, preloadQuestionTypes } from '../qtypes/registry.js';
 import { gradeQuestion, formatAnswer, correctAnswerText, displayQuestionText, isAnswered } from '../../lib/grading.js';
 import { partLabel } from '../../lib/qtypes/multipart.js';
 import { commentBankPicker } from '../comment-view.js';
@@ -21,6 +21,8 @@ import { unverifiedMark } from './identity-mark.js';
 import { adminTagOptions, adminTagStats, tagIds } from '../../lib/tag-stats.js';
 import { tagSummary } from '../tag-summary.js';
 import { studentHref } from './hub/data.js';
+import { sketchImage } from '../widgets/sketch-canvas.js';
+import { readAnnotation, withAnnotation, decodeAnnotation, rubricTotal } from '../../lib/sketch-strokes.js';
 
 /** Diagram of a student's drawing-type answer (orbital / Lewis structure / Lewis dots / hotspot), or null. */
 export function answerDiagram(q, res, size = 'sm') {
@@ -103,7 +105,7 @@ export function questionsOf(rows) {
   return [...out.values()];
 }
 
-const state = { testCode: '', questionId: '', onlyPending: true, tag: '' };
+const state = { testCode: '', questionId: '', onlyPending: true, tag: '', view: 'list', focusSub: '' };
 
 /**
  * ctx: { gasUrl, adminKey(), getRows() -> normalized rows, getTest(code) -> Promise<test|null>, onSaved(id, patch),
@@ -125,6 +127,7 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
     const codes = [...new Set(all.map((r) => r.test_code).filter(Boolean))].sort();
     if (!codes.includes(state.testCode)) { state.testCode = codes[0] || ''; state.questionId = ''; }
     const test = state.testCode ? await getTest(state.testCode) : null;
+    if (test) await preloadQuestionTypes(test.questions); // drawing views
     if (!alive || mine !== seq) return;
     const rows = rowsFor(state.testCode);
     const tagOptions = adminTagOptions(test ? [test] : []);
@@ -166,7 +169,24 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
     if (state.onlyPending) list = list.filter(({ r, res }) => res.needsGrading && !(r.grades && Object.prototype.hasOwnProperty.call(r.grades, q.id)));
     const possible = Number((list[0] || { res: {} }).res.pointsPossible) || Number((rowsFor(state.testCode)[0] && findRes(rowsFor(state.testCode)[0], q.id) || {}).pointsPossible) || 0;
 
-    const cards = list.map(({ r, res }, i) => buildCard(r, res, i));
+    // Drawing questions can also be shown as a grid of everyone's drawings, click one to grade it.
+    const drawing = !!(qDef && typeUI(qDef.type)?.annotate);
+    if (!drawing) state.view = 'list';
+    const viewToggle = drawing ? h('div', { class: 'adm-seg', role: 'tablist', 'aria-label': 'Show answers as', dataset: { testid: 'gbq-view' } },
+      [['list', 'List'], ['grid', 'Grid of drawings']].map(([v, label]) => h('button', {
+        class: 'adm-seg__btn', type: 'button', role: 'tab', 'aria-selected': String(state.view === v), dataset: { testid: `gbq-view-${v}` },
+        on: { click: () => { if (state.view !== v) { state.view = v; draw(); } } },
+      }, label))) : null;
+    const gridEl = drawing && state.view === 'grid' ? h('ul', { class: 'sk-grid', dataset: { testid: 'gbq-grid' } }, list.map(({ r, res }) => {
+      const who = r.student_name || r.student_email || 'Student';
+      const pic = res.answered ? typeUI(qDef.type).review(qDef, res.givenAnswer, { key: false, size: 'sm', annotation: decodeAnnotation(readAnnotation(r.comments, q.id)) }) : null;
+      return h('li', { class: 'sk-grid__item', dataset: { testid: 'gbq-grid-item', submission: r.submission_id } },
+        h('span', { class: 'sk-grid__name' }, who),
+        pic ? h('button', { class: 'sk-grid__open', type: 'button', 'aria-label': `Open ${who}'s drawing to grade it`, dataset: { testid: 'gbq-grid-open' },
+          on: { click: () => { state.view = 'list'; state.focusSub = r.submission_id; draw(); } } }, pic) : h('span', { class: 'faint' }, 'Not answered'),
+        res.needsGrading && !(r.grades && Object.prototype.hasOwnProperty.call(r.grades, q.id)) ? h('span', { class: 'pill pill--warning' }, 'To grade') : h('span', { class: 'pill pill--success' }, 'Graded'));
+    })) : null;
+    const cards = gridEl ? [] : list.map(({ r, res }, i) => buildCard(r, res, i));
     const cardEls = cards.map((c) => c.el);
     const focusCard = (i) => { const c = cards[stepIndex(i, 0, cards.length)]; if (c) { c.el.focus(); c.el.scrollIntoView({ block: 'nearest' }); } };
 
@@ -194,14 +214,19 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
           h('h3', { class: 'adm-h3' }, `Q${q.number}`),
           h('span', { class: 'faint' }, TYPE_LABELS[q.type] || q.type),
           h('span', { class: 'pill' }, `${round2(possible)} pt${round2(possible) === 1 ? '' : 's'}`),
-          h('span', { class: 'spacer' }), h('span', { class: 'faint', dataset: { testid: 'gbq-count' } }, `${list.length} of ${totalCount} shown`)),
+          h('span', { class: 'spacer' }), viewToggle, h('span', { class: 'faint', dataset: { testid: 'gbq-count' } }, `${list.length} of ${totalCount} shown`)),
         withQuestionImage(qDef, richText(q.text, 'div', 'adm-resp__q')),
         legend),
       list.length
-        ? h('ol', { class: 'adm-resps adm-gbq__list', dataset: { testid: 'gbq-list' }, on: { keydown: onKey } }, cardEls)
+        ? (gridEl || h('ol', { class: 'adm-resps adm-gbq__list', dataset: { testid: 'gbq-list' }, on: { keydown: onKey } }, cardEls))
         : h('div', { class: 'card' }, emptyState('check', 'All caught up', state.onlyPending ? 'No ungraded answers for this question. Untick the box above to see every student.' : 'No answers.', 'gbq-empty')));
     renderMath(host);
     if (cards[0]) cards[0].el.tabIndex = 0;
+    if (state.focusSub) {
+      const target = cardEls.find((el) => el.dataset.submission === state.focusSub);
+      state.focusSub = '';
+      if (target) { target.tabIndex = 0; target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'start' }); }
+    }
 
     function buildCard(r0, res0, i) {
       const possibleQ = Number(res0.pointsPossible) || 0;
@@ -215,6 +240,7 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
       const ta = h('textarea', { class: 'textarea', rows: 2, maxlength: String(MAX_COMMENT_CHARS), placeholder: 'Optional comment the student will see after release',
         'aria-label': `Comment for ${r0.student_name || r0.student_email}`, dataset: { testid: 'gbq-comment' } });
       ta.value = typeof r0.comments?.[qid] === 'string' ? r0.comments[qid] : '';
+      let ink = readAnnotation(r0.comments, qid); // the teacher's red marks on a drawing, kept in the comments as "<qid>::ink<n>"
       const status = h('span', { class: 'pill', hidden: true, dataset: { testid: 'gbq-saved' } }, 'Saved');
       const warn = h('span', { class: 'faint', dataset: { testid: 'gbq-warn' } });
       const saveBtn = h('button', { class: 'btn btn--primary btn--sm', type: 'button', dataset: { testid: 'gbq-save' }, on: { click: () => save() } }, icon('check', { size: 14 }), 'Save');
@@ -236,7 +262,8 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
         const fresh = getRows().find((x) => x.submission_id === r0.submission_id) || row;
         row = fresh;
         const grades = mergeGrade(fresh.grades, qid, v.value);
-        const comments = mergeComment(fresh.comments, qid, cleanComment(ta.value));
+        const plain = mergeComment(fresh.comments, qid, cleanComment(ta.value));
+        const comments = marker ? withAnnotation(plain, qid, ink) : plain;
         const left = pendingAfter(fresh, grades);
         const gradedBy = load('gradedBy', '') || fresh.graded_by || '';
         saveBtn.disabled = true; saveBtn.classList.add('is-loading');
@@ -260,16 +287,28 @@ export function renderGradeByQuestion(root, { gasUrl, adminKey, getRows, getTest
         return true;
       }
 
-      const diagram = answerDiagram(qDef, res0, 'sm');
+      const marker = res0.answered && typeUI(res0.type)?.annotate
+        ? typeUI(res0.type).annotate(qDef || {}, res0.givenAnswer, { annotation: ink, onChange: (text) => { ink = text; status.hidden = true; } }) : null;
+      const diagram = marker ? null : answerDiagram(qDef, res0, 'sm');
       const manual = isManual(res0);
+      // Rubric criteria (drawing and open answers): ticking them fills in the points, which can still be typed over.
+      const rubric = Array.isArray(res0.rubric) && res0.rubric.length ? res0.rubric : null;
+      const rubricBoxes = rubric ? rubric.map((r, k) => h('input', { type: 'checkbox', dataset: { testid: `gbq-rubric-${k}` },
+        on: { change: () => setPoints(Math.min(possibleQ, rubricTotal(rubric, rubricBoxes.flatMap((b, j) => (b.checked ? [j] : []))))) } })) : [];
+      const rubricEl = rubric ? h('div', { class: 'adm-rubric' }, h('span', { class: 'field__label' }, 'Rubric'),
+        h('ul', {}, rubric.map((r, k) => h('li', {}, h('label', { class: 'adm-rubric__item' }, rubricBoxes[k], richText(r.text, 'span'), h('span', { class: 'pill' }, `${r.points} pt${Number(r.points) === 1 ? '' : 's'}`)))))) : null;
+      const workEl = res0.work ? h('div', { class: 'sk-work', dataset: { testid: 'gbq-work' } }, h('span', { class: 'field__label' }, 'Student’s work (not graded)'),
+        sketchImage(res0.work, { background: 'grid' }, { label: 'Student work', maxWidth: 640 })) : null;
       const el = h('li', { class: ['adm-resp', 'adm-gbq__row', res0.needsGrading && 'is-pending'], tabindex: i === 0 ? '0' : '-1', 'aria-label': `${r0.student_name || r0.student_email}, student ${i + 1}`, dataset: { testid: 'gbq-row', submission: r0.submission_id } },
         h('div', { class: 'adm-resp__head' },
           h('strong', {}, r0.student_email ? h('a', { class: 'hub-link', href: studentHref(r0.student_email), dataset: { testid: 'gbq-student-link' } }, r0.student_name || r0.student_email) : (r0.student_name || 'Student')), h('span', { class: 'faint' }, r0.student_name ? r0.student_email : ''), unverifiedMark(r0),
           h('span', { class: 'faint' }, fmtDate(r0.timestamp)), status),
         res0.answered && multipartReview(qDef, res0) ? h('div', { dataset: { testid: 'gbq-answer' } }, multipartReview(qDef, res0))
         : res0.answered
-          ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '', dataset: { testid: 'gbq-answer' } }, res0.givenAnswerText || '—')]
+          ? [marker ? h('div', { class: 'sk-grade', dataset: { testid: 'gbq-annotator' } }, h('span', { class: 'sk-grade__title' }, 'Mark on the drawing in red. Your marks are saved with the grade.'), marker.el) : null,
+            diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '', dataset: { testid: 'gbq-answer' } }, res0.givenAnswerText || '—')]
           : h('span', { class: 'faint', dataset: { testid: 'gbq-answer' } }, 'Not answered'),
+        workEl, rubricEl,
         h('div', { class: 'adm-grade__pts' },
           h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Points'), input, h('span', { class: 'muted' }, `/ ${possibleQ}`)),
           quick('full', possibleQ, 'Full'), quick('half', round2(possibleQ / 2), 'Half'), quick('zero', 0, 'Zero'),

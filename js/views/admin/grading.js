@@ -24,6 +24,9 @@ import { adminTagOptions, adminTagStats, hasTag } from '../../lib/tag-stats.js';
 import { sheetTagsResource } from '../../lib/tags.js';
 import { tagSummary } from '../tag-summary.js';
 import { renderItemAnalysis } from './item-analysis.js';
+import { typeUI, preloadQuestionTypes } from '../qtypes/registry.js';
+import { sketchImage } from '../widgets/sketch-canvas.js';
+import { readAnnotation, annotationEntries } from '../../lib/sketch-strokes.js';
 
 // Module state: remembered while switching tabs in the session.
 const BATCH = 50;
@@ -44,7 +47,11 @@ export function setGradingFocus({ code = 'all', openFirst = true } = {}) {
 const testCache = new Map();
 async function ensureTest(code) {
   if (!code || testCache.has(code)) return;
-  try { testCache.set(code, (await loadTest(code, { config: CONFIG, includeDrafts: true })).test); } catch { testCache.set(code, null); }
+  try {
+    const { test } = await loadTest(code, { config: CONFIG, includeDrafts: true });
+    await preloadQuestionTypes(test.questions); // drawing viewers and other type views used while grading
+    testCache.set(code, test);
+  } catch { testCache.set(code, null); }
 }
 // Manual (teacher-graded) answer: use the flag from the grader; old rows fall back to the type.
 const isManual = (res) => (typeof res.manual === 'boolean' ? res.manual : MANUAL_TYPES.includes(res.type));
@@ -387,6 +394,8 @@ export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
     // grade keys "<questionId>::<partId>" (the backend scores only the question totals, which the parts add up to).
     const partInputs = new Map();
     const comments = new Map(); // questionId -> textarea
+    const annotations = new Map(); // questionId -> the teacher's red marks on a drawing (text), kept in the comments as "<qid>::ink<n>"
+    for (const res of responses) annotations.set(res.questionId, readAnnotation(row.comments, res.questionId));
     let currentQid = null;      // last question the teacher touched (number keys set its points)
     const totalEl = h('strong', { dataset: { testid: 'grade-total' } });
     const warnEl = h('span', { class: 'field-error', role: 'alert' });
@@ -413,7 +422,9 @@ export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
     const currentComments = () => {
       const map = {};
       for (const [qid, ta] of comments) map[qid] = ta.value;
-      return cleanComments(map);
+      const out = cleanComments(map);
+      for (const [qid, ink] of annotations) Object.assign(out, annotationEntries(qid, ink));
+      return out;
     };
     const missing = () => [...inputs.entries()].filter(([qid, { input, res }]) => res.needsGrading && input.value.trim() === '').length;
     // Per-section score breakdown (header summary + each section heading), updated live as points change.
@@ -558,10 +569,17 @@ export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
       const mpView = multipartReview(q, res, { partControl });
       if (mpView && parts.length) { partInputs.set(res.questionId, parts); mpView.append(partNote); }
       // Diagram of the student's answer (orbital / Lewis structure / Lewis dots) above the text.
-      const diagram = mpView ? null : answerDiagram(q, res, 'sm');
+      // Drawing answers open full size with a red layer to mark on (the type's `annotate` view); the marks are saved with the comments.
+      const marker = !mpView && res.answered && typeUI(res.type)?.annotate
+        ? typeUI(res.type).annotate(q || {}, res.givenAnswer, { annotation: annotations.get(res.questionId) || '', onChange: (text) => { annotations.set(res.questionId, text); updateTotal(); } }) : null;
+      const diagram = mpView || marker ? null : answerDiagram(q, res, 'sm');
       const answerCell = res.answered
-        ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '' }, res.givenAnswerText || '—')]
+        ? [marker ? h('div', { class: 'sk-grade', dataset: { testid: 'grade-annotator' } }, h('span', { class: 'sk-grade__title' }, 'Mark on the drawing in red. Your marks are saved with the grade.'), marker.el) : null,
+          diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '' }, res.givenAnswerText || '—')]
         : h('span', { class: 'faint' }, 'Not answered');
+      // "Show your work": the student's optional working, never graded.
+      const workEl = res.work ? h('div', { class: 'sk-work', dataset: { testid: 'grade-work' } }, h('span', { class: 'field__label' }, 'Student’s work (not graded)'),
+        sketchImage(res.work, { background: 'grid' }, { label: 'Student work', maxWidth: 640 })) : null;
 
       // Comment for the student, with a live formatted preview.
       const cInit = row.comments && typeof row.comments[res.questionId] === 'string' ? row.comments[res.questionId] : '';
@@ -592,6 +610,7 @@ export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
         mpView || h('dl', { class: 'adm-resp__ans' },
           h('dt', {}, 'Student'), h('dd', {}, answerCell),
           (res.correctAnswerText && res.correctAnswerText !== '—' && !(rubric && /^Rubric:/.test(res.correctAnswerText))) ? [h('dt', {}, manual ? 'Sample' : 'Correct'), h('dd', { class: manual ? 'adm-pre' : '' }, rubric ? res.correctAnswerText.replace(/\n*Rubric:[\s\S]*$/, '') : res.correctAnswerText)] : null),
+        workEl,
         rubricEl,
         h('div', { class: 'adm-grade__pts' },
           h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Points'), input, h('span', { class: 'muted' }, `/ ${possible}`)),

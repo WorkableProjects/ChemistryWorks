@@ -7,6 +7,7 @@ import { withQuestionImage } from '../../question-image.js';
 import { typeEditor } from '../editors/core.js';
 import { correctAnswerText } from '../../../lib/grading.js';
 import { field, switchEl, debounce, iconButton } from '../common.js';
+import { SHOW_WORK_TYPES } from '../../../lib/sketch-strokes.js';
 import { S, clone, previewText, confirmDialog, extrasPanel, sectionSummary, sectionTitleOf, sectionKey } from './state.js';
 import { resolve, usedTagIds } from '../../../lib/tags.js';
 import { MAX_TAGS_PER_QUESTION } from '../../../lib/schema.js';
@@ -307,7 +308,9 @@ function buildEditor(bc, q, index) {
       extrasPanel(q, changed)),
     switchEl({ label: 'Required', hint: 'The student must answer this question before submitting (all questions are required when “All questions required” is on).',
       checked: !!q.required, testid: 'q-required',
-      onChange: (v) => { if (v) q.required = true; else delete q.required; updateHead(); bc.changed(); } }));
+      onChange: (v) => { if (v) q.required = true; else delete q.required; updateHead(); bc.changed(); } }),
+    SHOW_WORK_TYPES.includes(q.type) ? switchEl({ label: 'Show your work', hint: 'Adds a small drawing area under the answer. It is not graded by the computer; you see it while grading.',
+      checked: !!q.showWork, testid: 'q-show-work', onChange: (v) => { if (v) q.showWork = true; else delete q.showWork; bc.changed(); } }) : null);
   const collapse = h('div', { class: 'adm-q__collapse' }, inner);
 
   // Closed cards show the question the way a student reads it (text, then the options with the key marked).

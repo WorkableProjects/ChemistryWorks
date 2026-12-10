@@ -136,7 +136,7 @@ Every type is registered through one registry (see TypeDef). Groups are the buil
 | Basics | `mcq`, `multi`, `truefalse`, `numeric`, `multipart`, `datatable`, `short*`, `open*` |
 | Chemistry | `formula`, `balance`, `econfig`, `ptable^`, `sigfigs`, `naming`, `dimensional`, `nuclear`, `reaction`, `vsepr`, `molarmass`, `titration`, `estimate`, `ionicformula`, `isotopemass`, `ionbuilder`, `heatcurve`, `oxidation`, `solubility`, `bohr`, `molbuild^`, `gaslaw` |
 | Match & sort | `matching^`, `ordering^`, `fillblank`, `categorize^`, `dropdown` |
-| Diagrams & graphs | `hotspot^`, `imagechoice`, `particles`, `lewis^`, `structure^`, `orbital*`, `graph^` |
+| Diagrams & graphs | `hotspot^`, `imagechoice`, `particles`, `lewis^`, `structure^`, `orbital*`, `graph^`, `sketch*^` |
 
 Each type's fields, answer shape and key are shown by its fixture, `test/fixtures/types/<type>.json` (`question`, `correct`, `wrong`, optional `partial`), and by its definition's `normalize` and `validate`. `structure` is teacher graded per question when `studentCharges` is true. `data/tests/DEMOV5.json` has one question per newer type.
 
@@ -147,7 +147,7 @@ Each type's fields, answer shape and key are shown by its fixture, `test/fixture
 - Types with `partialCredit` score `correct parts / parts` (matching pairs, ordering positions, fill-blank blanks, categorize items, structure bonds and atoms); `multi` scores `max(0, (correctSelected − wrongSelected) / correctCount)`.
 - `numeric` parses with `parseNumber` (`6.02e23`, `6.02x10^23`, unicode minus, thousands commas, a trailing unit that equals the question's unit). Correct within `tolerance` (absolute) or `tolerance`% of the key, plus a 1e-9 relative epsilon.
 - `formula` compares `normalizeFormula` output (subscripts, charges and hydrate dots normalised).
-- Manual types (`short`, `open`, `orbital`, and `structure` with `studentCharges`) score 0 with `needsGrading: true` until a teacher grades them. `gradeTest` also returns `pendingCount` and `pendingPoints`. The submission row gets `Status = Needs grading`; `saveGrade` stores per-question points in `Grades (JSON)`, recomputes `Final Score` and sets `Status = Graded`. Teachers may override auto-graded points.
+- Manual types (`short`, `open`, `orbital`, `sketch`, and `structure` with `studentCharges`) score 0 with `needsGrading: true` until a teacher grades them. `gradeTest` also returns `pendingCount` and `pendingPoints`. The submission row gets `Status = Needs grading`; `saveGrade` stores per-question points in `Grades (JSON)`, recomputes `Final Score` and sets `Status = Graded`. Teachers may override auto-graded points.
 - Answer keys ship to the browser. There is no server-side grading and no key stripping.
 
 ## TypeDef
@@ -189,6 +189,8 @@ A definition registers itself with `registerType(def)`. Registry API (`js/lib/qt
 UI module default export: `{ type, render(widgetCtx) -> { el, refresh(answer), focus(), destroy?() }, review?(q, answer, { key, size }) -> Node | null }`, with `widgetCtx = { q, api: { get(id), set(id, value, { debounce }) }, readOnly, uid }`. The value `render` writes with `api.set` is the answer value every definition function receives. Every widget root has `data-testid="<type>-widget"`. Editor default export: `{ type, edit(editorCtx) -> Node }`, `editorCtx = { q, redraw, changed, uid }`. Both loaders reject unknown types with `unknown_type:<type>`, cache their promise, and are static maps so paths stay analysable.
 
 Shared pieces: `js/lib/qtypes/shared.js` (`normOptions`, `validateList`, `optionText`, type guards), `js/views/qtypes/shared.js` (option pictures, typing-help box, insert bar, `optLabel`), `js/views/admin/editors/shared.js` (ids, `parseSci`, variables, image control, format-help field). The widget and the static diagram of `lewis`, `structure` and `orbital` share drawing code in `js/views/lewis-view.js`, `structure-view.js` and `orbital-view.js`; hotspot drawing is `js/views/widgets/hotspot-stage.js`.
+
+Drawings (`sketch` and "Show your work"): the pure model is `js/lib/sketch-strokes.js` (strokes encoded compactly, Ramer-Douglas-Peucker simplification, 40 000 character budget per answer, `fitDrawingsToBudget` for the whole submission); the pointer-events canvas, the read-only canvas and the PNG renderer are `js/views/widgets/sketch-canvas.js`. A question with `showWork: true` gets a small drawing area from `js/views/runner/show-work.js`, stored at `answers['<qid>__work']`, copied to the result row as `work`, never graded. The teacher's red marks are stored in the existing per-question comments as `<qid>::ink1`, `<qid>::ink2`, ... (the backend keeps each comment to 2 000 characters, so the annotation is split); a type's UI module may offer `annotate(q, answer, { annotation, onChange })` for the grading views and `review(q, answer, { annotation })` for the PDF.
 
 Conformance (`test/unit/qtype-conformance*.test.mjs`, `test/e2e/qtype-conformance.test.mjs`): `validate` returns no errors; `grade(correct).full`; `grade(wrong).fraction === 0`; `0 < grade(partial).fraction < 1` where present; `format`, `keyText`, `toPdf` give text; the question renders in the runner and every mode and shows in results and the PDF view with no console error. For manual types `wrong` is a blank answer and `grade` is never full.
 
