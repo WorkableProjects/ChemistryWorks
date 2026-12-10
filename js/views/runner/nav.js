@@ -36,7 +36,7 @@ function makeUpdateChrome(rt) {
     if (rt.qnavLabel) rt.qnavLabel.replaceChildren(h('span', { class: 'runner-qnav__word' }, 'Question '), `${state.index + 1} of ${total}`);
     rt.prevBtn.disabled = state.index <= 0;
     const last = state.index >= total - 1;
-    rt.nextLabel.textContent = last ? 'Review & submit' : 'Next';
+    rt.nextLabel.replaceChildren(...(last ? ['Review', h('span', { class: 'runner-next__more' }, ' & submit')] : ['Next']));
     rt.nextIcon.replaceChildren(icon(last ? 'check' : 'right'));
     // The last question keeps the same accent button; its label changes, and the bar drops the duplicate Submit on phones.
     rt.footer.dataset.last = String(last);

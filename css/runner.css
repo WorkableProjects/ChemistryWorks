@@ -387,12 +387,14 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 .runner-clock__hide:hover { color: var(--text); border-color: var(--paper-ink); }
 /* The clock sits in the middle of the header only where there is room; below 1200 px it joins the other header controls. */
 @media (max-width: 1199.98px) { .runner-clock { position: static; transform: none; } }
+@media (max-width: 900px) { .runner .user-badge, .runner .brand__text { display: none; } }
 @media (max-width: 760px) { .runner-clock__hide { display: none; } }
 
 /* The page is the paper: no floating card. The stage grows so the notebook page always reaches the bottom bar. */
 .runner .runner-main { max-width: none; width: 100%; padding: 0; display: flex; flex-direction: column; }
 .runner-split { align-items: stretch; }
-.runner-split > .ref-pane { align-self: start; }
+@media (min-width: 1000px) { .runner-split > .ref-pane { align-self: start; } }
+.runner-split { overflow-x: clip; } /* the pane's slide-in never adds sideways scroll */
 .runner .runner-stage { position: relative; margin: 0; padding: 0; overflow-x: clip; flex: 1; display: flex; flex-direction: column; }
 .runner--scroll .runner-stage { gap: 0; padding-bottom: 45vh; }
 .runner .q-card { container-type: inline-size; position: relative; width: 100%; border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0; display: flex; flex-direction: column; }
@@ -510,6 +512,7 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 .runner-footer .btn--ghost:hover:not(:disabled) { background: var(--paper-2); border-color: var(--paper-ink); }
 .runner-footer .btn--ghost:disabled { opacity: 0.5; }
 .runner-footer .runner-footer__hint { min-width: 44px; padding: 0; }
+.runner-footer__end > .btn { min-width: 44px; }
 /* The question-count pill: an outlined paper pill, not a dark block. */
 .runner-qnav { display: inline-flex; align-items: center; gap: 8px; height: 44px; min-width: 44px; padding: 0 16px; border: 1.5px solid var(--border-control); border-radius: 999px; background: var(--paper-2); color: var(--paper-ink); font: inherit; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; max-width: 100%; }
 .runner-qnav:hover, .runner-qnav[aria-expanded="true"] { background: var(--primary-soft); border-color: var(--primary); }
@@ -528,17 +531,14 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
   .runner-footer .runner-actions { gap: 6px; }
   .runner-footer .runner-actions .btn { min-width: 44px; padding: 0 14px; }
 }
-@media (max-width: 600px) {
-  .runner-footer[data-last="true"] [data-testid="submit-btn"] { display: none; } /* Review & submit does the same */
-}
 @media (max-width: 480px) {
   .runner-qnav { padding: 0 12px; font-size: 14px; }
-  .runner-qnav__word, .runner-footer [data-testid="prev-btn"] .runner-btn__label, .runner-footer [data-testid="submit-btn"] .icon { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .runner-qnav__word, .runner-next__more, .runner-footer [data-testid="prev-btn"] .runner-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .runner-footer .runner-actions .btn, .runner-footer [data-testid="submit-btn"] { padding: 0 12px; }
 }
 @media (max-width: 400px) {
-  .runner-footer:not([data-last="true"]) .runner-actions .runner-next-icon { display: none; }
-  .runner-footer[data-last="true"] [data-testid="next-btn"] { padding: 0 10px; }
+  .runner-footer .runner-actions .runner-next-icon { display: none; }
+  .runner-footer [data-testid="submit-btn"] .runner-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* Question map: a pop-up dialog just above the bottom bar at every width (it never covers the bar, so Submit stays visible). */

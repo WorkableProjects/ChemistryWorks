@@ -34,7 +34,11 @@ async function problemsNow(page, label) {
   return page.evaluate((label) => {
     const out = [];
     const vw = document.documentElement.clientWidth;
-    if (document.documentElement.scrollWidth > vw) out.push(`${label}: the page scrolls sideways (${document.documentElement.scrollWidth} > ${vw})`);
+    if (document.documentElement.scrollWidth > vw) {
+      const who = [...document.body.querySelectorAll('*')].filter((e) => !e.closest('svg') && e.getBoundingClientRect().right > vw + 1 && e.getBoundingClientRect().width > 0)
+        .slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 30)}`);
+      out.push(`${label}: the page scrolls sideways (${document.documentElement.scrollWidth} > ${vw}) ${who.join(' ')}`);
+    }
     const card = document.querySelector('[data-testid="question-card"].is-active');
     const scrolls = (el) => { const o = getComputedStyle(el); return /(auto|scroll|hidden|clip)/.test(o.overflowX); };
     const bad = [];
