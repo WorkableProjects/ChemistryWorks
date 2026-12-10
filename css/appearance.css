@@ -55,17 +55,4 @@ html[data-density="compact"] .btn { min-height: 36px; }
 html[data-dyslexia="1"] { --font-body: system-ui, -apple-system, 'Segoe UI', Verdana, sans-serif; }
 html[data-dyslexia="1"] body { letter-spacing: 0.03em; word-spacing: 0.1em; line-height: 1.8; }
 
-/* Command palette (admin, Ctrl/Cmd K) */
-.cmdk { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 12vh var(--space-4) var(--space-4); background: color-mix(in srgb, var(--text) 40%, transparent); }
-.cmdk[hidden] { display: none; }
-.cmdk__box { width: min(560px, 100%); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; animation: cmdk-in var(--dur-base) var(--ease-out); }
-.cmdk__input { width: 100%; height: 52px; padding: 0 var(--space-4); border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; }
-.cmdk__input:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.cmdk__list { list-style: none; margin: 0; padding: var(--space-2); max-height: 50vh; overflow: auto; }
-.cmdk__item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--text); font-size: 14px; cursor: pointer; }
-.cmdk__item[aria-selected="true"] { background: var(--selected-bg); color: var(--primary-ink); }
-.cmdk__kind { margin-left: auto; font-size: 13px; color: var(--text-faint); }
-.cmdk__empty { padding: var(--space-4); font-size: 14px; color: var(--text-muted); }
-@keyframes cmdk-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-html[data-motion="reduce"] .cmdk__box { animation: none; }
-@media (prefers-reduced-motion: reduce) { .cmdk__box { animation: none; } }
+/* Command palette: see css/palette.css */

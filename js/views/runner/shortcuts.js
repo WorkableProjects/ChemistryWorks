@@ -1,28 +1,23 @@
 // Keyboard shortcuts, the shortcuts help modal, and the page listeners (visibility, pagehide, beforeunload).
 
-import { h, openModal } from '../../ui.js';
+import { openShortcutsOverlay } from '../widgets/shortcuts-overlay.js';
 
-/** Opens the shortcuts help. Keeps the modal on rt.shortcutsModal so it can be closed on submit and cleanup. */
+/** Opens the shortcuts help in the shared overlay. Keeps it on rt.shortcutsModal so it can be closed on submit and cleanup. */
 export function openShortcuts(rt) {
   if (rt.shortcutsModal) return;
-  const row = (keys, desc) => h('div', { class: 'runner-kbd-row' },
-    h('span', { class: 'runner-kbd-keys' }, keys.map((k) => h('kbd', {}, k))), h('span', {}, desc));
-  rt.shortcutsModal = openModal({
-    title: 'Keyboard shortcuts',
-    testid: 'shortcuts-modal',
-    onClose: () => { rt.shortcutsModal = null; },
-    body: h('div', { class: 'runner-kbd' },
-      row(['←', '→'], 'Previous / next question (focus view)'),
-      row(['1', '–', '9'], 'Select option by number (multiple choice / select)'),
-      row(['A', '–', 'Z'], 'Select option by letter'),
-      row(['T', 'F'], 'True / False'),
-      row(['G'], 'Flag or unflag the current question'),
-      row(['N'], 'Open the question navigator'),
-      rt.refPane ? row(['R'], 'Show or hide the reference pane') : null,
-      row(['Enter'], 'In an answer box: go to the next question'),
-      row(['?'], 'Show this help')),
-    actions: [{ label: 'Got it', variant: 'primary', onClick: (close) => close() }],
-  });
+  const rows = [
+    { keys: ['←', '→'], text: 'Previous / next question (focus view)' },
+    { keys: ['1', '–', '9'], text: 'Select option by number (multiple choice / select)' },
+    { keys: ['A', '–', 'Z'], text: 'Select option by letter' },
+    { keys: ['T', 'F'], text: 'True / False' },
+    { keys: ['G'], text: 'Flag or unflag the current question' },
+    { keys: ['N'], text: 'Open the question navigator' },
+    ...(rt.refPane ? [{ keys: ['R'], text: 'Show or hide the reference pane' }] : []),
+    { keys: ['Enter'], text: 'In an answer box: go to the next question' },
+    { keys: ['?'], text: 'Show this help' },
+  ];
+  // The palette and "G then X" are off during a test (G flags a question here), so only this page's keys are listed.
+  rt.shortcutsModal = openShortcutsOverlay({ pages: [{ title: 'In a test', rows }], global: false, onClose: () => { rt.shortcutsModal = null; } });
 }
 
 function makeKeyHandler(rt) {
