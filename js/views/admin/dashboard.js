@@ -6,9 +6,11 @@ import { h, mount, icon, toast, openModal, prefersReducedMotion } from '../../ui
 import { CONFIG } from '../../config.js';
 import { adminKey, hasAdminAuth } from '../../lib/admin-session.js';
 import { getUser } from '../../lib/auth.js';
-import { releaseAll } from '../../lib/api.js';
+import { releaseAll, adminCall } from '../../lib/api.js';
+import { ensureCss } from '../../lib/css-loader.js';
+import { setLibraryQuery } from './library.js';
 import { resultsResource, publishedTestsResource, logResource } from './data.js';
-import { studentHref } from './hub/data.js';
+import { studentHref, assignmentsRes } from './hub/data.js';
 import { checkBackendVersion } from '../../lib/version-check.js';
 import { getDrafts } from '../../lib/tests.js';
 import { normalizeTest } from '../../lib/schema.js';
@@ -71,6 +73,30 @@ export function computeDashboard({ rows = [], tests = [], log = [], now = Date.n
   };
 }
 
+/**
+ * The teacher to-do cards, from data the dashboard already has.
+ *   data       computeDashboard() result      dueToday  [{ code, title }] assignments due today (may be empty)
+ *   atRisk     number of at-risk students, or null when it could not be read
+ * Retake requests are not tracked anywhere yet, so there is no such card. -> [{ id, n, label, hint, code? }]
+ */
+export function computeTodo({ data, dueToday = [], atRisk = null } = {}) {
+  const cards = [];
+  const d = data || {};
+  if (d.toGradeTotal > 0) {
+    const tests = (d.toGrade || []).length;
+    cards.push({ id: 'grade', n: d.toGradeTotal, label: 'to grade', hint: tests === 1 ? `In ${d.toGrade[0].code}. Open grading` : `Across ${tests} tests. Open grading`, code: d.toGrade[0].code });
+  }
+  const closing = new Map();
+  for (const s of d.schedule || []) if (s.kind === 'closes' && s.today) closing.set(s.code, s.title || s.code);
+  for (const a of dueToday || []) if (a && a.code && !closing.has(a.code)) closing.set(a.code, a.title || a.code);
+  if (closing.size) {
+    const codes = [...closing.keys()];
+    cards.push({ id: 'closes', n: codes.length, label: codes.length === 1 ? `${codes[0]} closes today` : 'tests close today', hint: codes.length === 1 ? 'Open it in the library' : codes.slice(0, 3).join(', ') + (codes.length > 3 ? '…' : ''), code: codes.length === 1 ? codes[0] : '' });
+  }
+  if (atRisk > 0) cards.push({ id: 'risk', n: atRisk, label: atRisk === 1 ? 'student at risk' : 'students at risk', hint: 'See who needs tutoring' });
+  return cards;
+}
+
 function countUp(el, to, { suffix = '', decimals = 0 } = {}) {
   const fmt = (v) => `${decimals ? v.toFixed(decimals) : Math.round(v)}${suffix}`;
   if (prefersReducedMotion() || !(to > 0)) { el.textContent = fmt(to); return; }
@@ -90,7 +116,10 @@ function countUp(el, to, { suffix = '', decimals = 0 } = {}) {
  *   gradeNext({ code })    open Grading on the oldest submission that needs grading
  */
 export function renderDashboard(root, ctx, { go, newTest, openInBuilder, goSettings, gradeNext } = {}) {
+  ensureCss('planner');
   let alive = true;
+  let atRisk = null; // number of at-risk students (Chem Scheduler list), null = unknown
+  let dueToday = []; // assignments due today
   const gasUrl = CONFIG.GAS_WEB_APP_URL;
   const authed = !!gasUrl && hasAdminAuth();
   const greeting = h('h2', { class: 'dash__greet', dataset: { testid: 'dashboard-greeting' } }, pickGreeting(new Date(), firstNameOf(getUser())));
@@ -116,7 +145,7 @@ export function renderDashboard(root, ctx, { go, newTest, openInBuilder, goSetti
     const log = logRes.peek() || null;
     const tests = [...(pub || []), ...drafts().map((d) => ({ code: d.code, title: d.title, opensAt: d.opensAt, closesAt: d.closesAt, published: false }))];
     const data = computeDashboard({ rows: rows || [], tests, log: log || [] });
-    draw({ data, haveRows: !!rows, havePub: !!pub, haveLog: !!(log && log.length), version });
+    draw({ data, haveRows: !!rows, havePub: !!pub, haveLog: !!(log && log.length), version, todo: computeTodo({ data, dueToday, atRisk }) });
   }
   let painted = false;
   const unsubs = authed ? [resultsRes, pubRes, logRes].map((r) => r.subscribe(() => { if (painted) paint(); })) : [];
@@ -125,6 +154,15 @@ export function renderDashboard(root, ctx, { go, newTest, openInBuilder, goSetti
     const settle = (p) => p.then((v) => v, () => null);
     if (!authed) { paint(); painted = true; return; }
     const ver = settle(checkBackendVersion({ gasUrl })).then((v) => { version = v; if (painted) paint(); });
+    settle(adminCall('csAtRiskList', {}, { gasUrl, adminKey: adminKey() })).then((r) => {
+      if (r && r.ok && Array.isArray(r.data.students)) { atRisk = r.data.students.length; if (painted) paint(); }
+    });
+    settle(assignmentsRes().get()).then((list) => {
+      const start = new Date(); start.setHours(0, 0, 0, 0);
+      const t0 = start.getTime(); const t1 = t0 + DAY;
+      dueToday = (Array.isArray(list) ? list : []).filter((a) => { const t = when(a.dueAt); return t != null && t >= t0 && t < t1; }).map((a) => ({ code: a.testCode, title: a.title }));
+      if (painted) paint();
+    });
     await Promise.all([settle(resultsRes.get()), settle(pubRes.get()), settle(logRes.get())]);
     if (!alive) return;
     painted = true;
@@ -132,7 +170,13 @@ export function renderDashboard(root, ctx, { go, newTest, openInBuilder, goSetti
     await ver;
   }
 
-  function draw({ data, haveRows, havePub, haveLog, version }) {
+  function openTodo(c) {
+    if (c.id === 'grade') gradeNext?.({ code: c.code });
+    else if (c.id === 'closes') { if (c.code) { setLibraryQuery(c.code); go?.('library', { force: true }); } else go?.('library'); }
+    else if (c.id === 'risk') go?.('atrisk');
+  }
+
+  function draw({ data, haveRows, havePub, haveLog, version, todo = [] }) {
     idx = 0;
     const cards = [];
     if (!authed) {
@@ -143,6 +187,12 @@ export function renderDashboard(root, ctx, { go, newTest, openInBuilder, goSetti
       cards.push(h('div', { class: 'dash-card dash-card--wide', style: '--i:0', dataset: { testid: 'dash-version' } },
         h('div', { class: 'dash-banner' }, icon('alert'), h('span', {}, `The Apps Script backend is version ${version.backendVersion || 'older than 3.0.0'}; this site is ${version.siteVersion}. Update Code.gs (see Settings).`),
           h('button', { class: 'btn btn--ghost btn--sm', type: 'button', on: { click: () => goSettings?.() } }, 'Settings'))));
+    }
+    if (todo.length || haveRows) {
+      cards.push(card('To do', 'check', todo.length
+        ? h('div', { class: 'todo', dataset: { testid: 'dash-todo-list' } }, todo.map((c) => h('button', { class: ['todo-card', `todo-card--${c.id}`], type: 'button', dataset: { testid: `todo-card-${c.id}` }, on: { click: () => openTodo(c) } },
+          h('span', { class: 'todo-card__n', dataset: { testid: `todo-n-${c.id}` } }, String(c.n)), h('span', { class: 'todo-card__label' }, c.label), h('span', { class: 'todo-card__hint' }, c.hint))))
+        : h('p', { class: 'muted todo-clear', dataset: { testid: 'dash-todo-clear' } }, 'Nothing needs you right now'), { wide: true, testid: 'dash-todo' }));
     }
     if (haveRows) {
       const attention = h('ul', { class: 'dash-list' });
