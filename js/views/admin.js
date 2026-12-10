@@ -36,6 +36,8 @@ registerNavItem({ id: 'tags', render: (host, ctx, o) => renderTags(host, ctx, o)
 registerNavItem({ id: 'import', render: (host, ctx, o) => renderImport(host, ctx, o) });
 // Teacher student view: opened by link (?section=student&email=), not listed in the sidebar.
 // Chem Scheduler is its own app (view `csadmin`), reached from the teacher launcher or the Apps button in the top bar.
+registerNavItem({ id: 'gradebook', label: 'Gradebook', icon: 'sheet', group: 'classes',
+  render: (host, ctx) => { let stop; import('./admin/gradebook.js').then((m) => { if (host.isConnected) stop = m.renderGradebook(host, ctx); }); return () => stop?.(); } });
 registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'classes',
   render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });

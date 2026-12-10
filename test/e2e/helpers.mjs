@@ -100,7 +100,7 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
         try { body = JSON.parse(req.postData() || 'null'); } catch { body = { raw: req.postData() }; }
         // v3: the read-only submission-status check is recorded separately so `gas` keeps meaning "writes".
         // Chem Scheduler calls (e.g. the home screen's at-risk check) are kept apart too, so `gas` counts only ChemistryWorks writes.
-        if (body && body.action === 'getStudentStatus') statusCalls.push(body);
+        if (body && (body.action === 'getStudentStatus' || body.action === 'getLatePolicy')) statusCalls.push(body); // read-only student lookups
         else if (body && /^cs[A-Z]/.test(String(body.action || ''))) csCalls.push(body);
         else gas.push(body);
         if (session.gasDelayMs > 0) await scheduler.wait(session.gasDelayMs); // slow backend: every mock reply waits
