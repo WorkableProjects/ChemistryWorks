@@ -38,7 +38,7 @@
   html, body.is-printing { margin: 0 !important; padding: 0 !important; }
 
   body.is-printing > *:not(#print-root) { display: none !important; }
-  body.is-printing { background: #fff !important; }
+  body.is-printing { background: var(--print-paper) !important; }
   body.is-printing #print-root { display: block; }
   .print-frame { width: 100%; border-collapse: collapse; }
   .print-frame td { padding: 0 16mm; vertical-align: top; }
@@ -47,27 +47,27 @@
   .print-frame__space { height: 16mm; }
 
   #print-root, #print-root .export-doc {
-    color: #000; background: #fff; font-size: 11pt;
+    color: var(--print-ink); background: var(--print-paper); font-size: 11pt;
     /* diagrams stay black on white */
-    --text: #000; --text-muted: #000; --text-faint: #000; --bg: #fff; --bg-elev: #fff; --bg-sunken: #fff;
-    --border: #000; --border-strong: #000; --primary: #000; --primary-ink: #000; --primary-soft: #fff; --primary-line: #000;
+    --text: var(--print-ink); --text-muted: var(--print-ink); --text-faint: var(--print-ink); --bg: var(--print-paper); --bg-elev: var(--print-paper); --bg-sunken: var(--print-paper);
+    --border: var(--print-ink); --border-strong: var(--print-ink); --primary: var(--print-ink); --primary-ink: var(--print-ink); --primary-soft: var(--print-paper); --primary-line: var(--print-ink);
   }
-  .export-doc .orb-box, .export-doc .st-atom, .export-doc .lewis { background: #fff; }
+  .export-doc .orb-box, .export-doc .st-atom, .export-doc .lewis { background: var(--print-paper); }
   /* Browsers drop backgrounds when printing ("Background graphics" off); force them, and draw Lewis dots
      with a border so they print either way. */
   #print-root { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .export-doc .lewis__dot { background: #000; border: calc(var(--dot, 6px) / 2) solid #000; box-sizing: border-box; }
-  .export-doc .st-dot { fill: #000; }
-  .export-doc .st-fc__ring { fill: #fff; stroke: #000; }
-  .export-doc .st-fc__text, .export-doc .st-sym { fill: #000; }
-  .export-doc .orb-box { border-color: #000; color: #000; }
+  .export-doc .lewis__dot { background: var(--print-ink); border: calc(var(--dot, 6px) / 2) solid var(--print-ink); box-sizing: border-box; }
+  .export-doc .st-dot { fill: var(--print-ink); }
+  .export-doc .st-fc__ring { fill: var(--print-paper); stroke: var(--print-ink); }
+  .export-doc .st-fc__text, .export-doc .st-sym { fill: var(--print-ink); }
+  .export-doc .orb-box { border-color: var(--print-ink); color: var(--print-ink); }
   .export-doc svg * { stroke-opacity: 1; }
-  .export-doc a { color: #000; text-decoration: underline; }
-  .export-item { border-top-color: #000; }
-  .export-doc .export-head__top { flex-wrap: nowrap; border-bottom: 1.5pt solid #000; }
-  .export-doc .export-head .export-title { color: #000; }
-  .export-doc .export-head .export-student, .export-doc .export-head .export-date, .export-doc .export-brand { color: #000; }
-  .export-foot { color: #000; font-size: 8pt; border-top: 0.5pt solid #000; align-items: flex-end; }
+  .export-doc a { color: var(--print-ink); text-decoration: underline; }
+  .export-item { border-top-color: var(--print-ink); }
+  .export-doc .export-head__top { flex-wrap: nowrap; border-bottom: 1.5pt solid var(--print-ink); }
+  .export-doc .export-head .export-title { color: var(--print-ink); }
+  .export-doc .export-head .export-student, .export-doc .export-head .export-date, .export-doc .export-brand { color: var(--print-ink); }
+  .export-foot { color: var(--print-ink); font-size: 8pt; border-top: 0.5pt solid var(--print-ink); align-items: flex-end; }
 
   /* Keep every question whole on one page; only a question taller than a page may split, and then
      never right after its header or prompt. */

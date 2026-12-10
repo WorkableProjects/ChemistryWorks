@@ -17,7 +17,7 @@ export function whiteboard() {
     'aria-label': 'Whiteboard. Press Space to put the pen down or up and the arrow keys to move it.' });
   const ctx2d = canvas.getContext('2d');
   const live = h('p', { class: 'cs-hint', role: 'status', 'aria-live': 'polite', dataset: { testid: 'csw-describe' } }, describe(board));
-  const cssVar = (name) => getComputedStyle(canvas).getPropertyValue(name).trim() || '#000';
+  const cssVar = (name) => getComputedStyle(canvas).getPropertyValue(name).trim() || 'CanvasText';
 
   function drawItem(it) {
     if (it.type === 'text') {

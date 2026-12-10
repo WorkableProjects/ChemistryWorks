@@ -58,6 +58,7 @@ const VIEWS = {
   guardian: () => import('./views/guardian.js'),
   lab: () => import('./views/lab.js'),
   join: () => import('./views/join.js'),
+  styleguide: () => import('./views/styleguide.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -354,6 +355,7 @@ function start() {
   // The study hub keeps its own &code= (the test it plans for), so it is checked before a plain ?code= link.
   if (params.get('view') === 'study' && getUser()) return navigate('study', { code: code ? normalizeCode(code) : '' });
   if (params.get('view') === 'portfolio' && getUser()) return navigate('portfolio');
+  if (params.get('view') === 'styleguide') return navigate('styleguide'); // admin-only style guide (the view checks admin access itself)
   if (params.get('view') === 'explorer') return navigate('explorer', { tab: params.get('tab') || '', molecule: params.get('molecule') || '', element: params.get('element') || '' });
   if (params.get('view') === 'guardian') return navigate('guardian'); // read-only guardian page: the signed link is the credential, no sign-in
   if (params.get('view') === 'join' && getUser()) return navigate('join', { code: params.get('code') || '' });

@@ -101,8 +101,13 @@
 .ex-cell:hover { border-color: var(--primary); }
 .ex-cell:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; z-index: 2; }
 .ex-cell[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--primary); z-index: 1; }
-.ex-cell[data-heat="data"] { background: color-mix(in srgb, var(--primary) calc(var(--f) * 100%), var(--primary-soft)); border-color: color-mix(in srgb, var(--primary) 55%, var(--bg-elev)); }
+.ex-cell[data-heat="data"] { --heat-bg: color-mix(in srgb, var(--primary) calc(var(--f) * 100%), var(--primary-soft)); background: var(--heat-bg); border-color: color-mix(in srgb, var(--primary) 55%, var(--bg-elev)); }
+.ex-cell[data-heat="data"] .ex-cell__n { opacity: 1; }
 .ex-cell[data-heat="data"][data-high="true"] { color: var(--on-primary); }
+/* Mid-scale cells: neither token text colour reaches 4.5:1 on every theme and accent, so explorer.js sets data-ink to whichever
+   of black or white contrasts more with the cell's own colour (always 4.5:1 or better). */
+.ex-cell[data-heat="data"][data-ink="dark"] { color: var(--print-ink); }
+.ex-cell[data-heat="data"][data-ink="light"] { color: var(--print-paper); }
 .ex-cell[data-heat="none"] { background: repeating-linear-gradient(135deg, var(--bg-sunken) 0 4px, var(--bg-elev) 4px 8px); color: var(--text-muted); }
 /* The value shows on hover and focus (also in the readout line below and in the list view). */
 .ex-cell[data-value]:not([data-value=""]):is(:hover, :focus-visible)::after { content: attr(data-value); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--text); color: var(--bg-elev); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }

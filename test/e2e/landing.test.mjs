@@ -109,3 +109,71 @@ test('sign out returns to the sign-in card', () => withSession(env, {}, async ({
   await page.reload();
   await page.locator(tid('signin-card')).waitFor(); // session really cleared
 }));
+
+test('each tab says who should use it', () => withSession(env, {}, async ({ page, url }) => {
+  await page.goto(url + '/');
+  await page.locator(tid('signin-card')).waitFor();
+  assert.match(await page.locator('#signin-pane-student').textContent(), /Students sign in here/);
+  await page.locator(tid('role-admin')).click();
+  assert.match(await page.locator('#signin-pane-admin').textContent(), /Teachers and tutors sign in here/);
+}));
+
+test('the tab used last is remembered', () => withSession(env, {}, async ({ page, url }) => {
+  await page.goto(url + '/');
+  await page.locator(tid('signin-card')).waitFor();
+  assert.equal(await page.locator(tid('role-student')).getAttribute('aria-selected'), 'true');
+  await page.locator(tid('role-admin')).click();
+  await page.reload();
+  await page.locator(tid('signin-card')).waitFor();
+  assert.equal(await page.locator(tid('role-admin')).getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator(tid('role-go-admin')).isVisible(), true);
+  assert.equal(await page.locator(tid('demo-name')).isVisible(), false);
+  await page.locator(tid('role-student')).click();
+  await page.reload();
+  await page.locator(tid('signin-card')).waitFor();
+  assert.equal(await page.locator(tid('role-student')).getAttribute('aria-selected'), 'true');
+}));
+
+test('a ?code= link always shows the student form, whatever tab was used last', () => withSession(env, {}, async ({ page, url }) => {
+  await page.goto(url + '/');
+  await page.locator(tid('role-admin')).click();
+  await page.goto(`${url}/?code=CHEM101`);
+  await page.locator(tid('demo-name')).waitFor();
+  assert.equal(await page.locator(tid('demo-name')).isVisible(), true);
+}));
+
+const GOOGLE = { GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com', ALLOW_DEMO_SIGNIN: false };
+const signedInAs = (page, name, email) => page.addInitScript(([n, e]) => {
+  sessionStorage.setItem('cw:user', JSON.stringify({ name: n, email: e, provider: 'google', idToken: 'test-token', idTokenExp: Math.floor(Date.now() / 1000) + 3600 }));
+}, [name, email]);
+const csData = (role, email) => ({ result: 'success', me: { email, role }, window: { from: '', to: '' }, slots: [], bookings: [], events: [], assignments: [],
+  classes: [], people: [{ email, name: 'Tutor', role }], policies: { studentCancel: true, cancelCutoffHours: 12, revealHours: 24, maxPerWindow: 1, atRiskCount: 2, atRiskWindow: 5, reminderHour: 12, atRiskDiscord: false } });
+
+test('a tutor who is not an admin signs in through Admin and lands in Chem Scheduler without admin-only tools', () => withSession(env, { config: GOOGLE }, async (s) => {
+  const { page, url } = s;
+  await signedInAs(page, 'Tia Tutor', 'tia@example.org');
+  s.onGas = (b) => {
+    if (b.action === 'whoami') return { result: 'error', error: 'not_admin' };
+    if (b.action === 'csWhoami') return { result: 'success', role: 'tutor', email: 'tia@example.org' };
+    if (b.action === 'csListAll') return csData('tutor', 'tia@example.org');
+    return null;
+  };
+  await page.goto(`${url}/?admin=true`);
+  await page.locator(tid('csa-month')).waitFor();
+  assert.equal(await page.locator(tid('admin')).count(), 0, 'not the ChemistryWorks admin panel');
+  assert.equal(await page.locator(tid('admin-gate')).count(), 0);
+  const body = await page.locator('body').innerText();
+  assert.match(body, /tia@example\.org · tutor|tutor/i);
+  for (const ownerOnly of ['Policies', 'People', 'Analytics', 'Assignments']) {
+    assert.equal(await page.getByRole('button', { name: ownerOnly, exact: true }).count(), 0, `${ownerOnly} is owner-only`);
+  }
+}));
+
+test('a teacher on the Admins sheet who signs in through Admin gets the admin panel', () => withSession(env, { config: GOOGLE }, async (s) => {
+  const { page, url } = s;
+  await signedInAs(page, 'Tess Teacher', 'tess@example.org');
+  s.onGas = (b) => (b.action === 'whoami' ? { result: 'success', email: 'tess@example.org', role: 'teacher', via: 'sheet' } : null);
+  await page.goto(`${url}/?admin=true&app=cw`);
+  await page.locator(tid('admin')).waitFor();
+  assert.equal(await page.locator(tid('admin-gate')).count(), 0);
+}));

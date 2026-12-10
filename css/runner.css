@@ -164,10 +164,6 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 .runner-jump { min-width: 34px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--warning-line); background: var(--bg-elev); color: var(--warning-ink); font-weight: 600; cursor: pointer; transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease); }
 .runner-jump:hover { background: var(--warning-soft); transform: translateY(-1px); }
 .runner-unanswered .stack { gap: 8px; }
-.runner-kbd { display: flex; flex-direction: column; gap: 10px; }
-.runner-kbd-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 14px; }
-.runner-kbd-keys { display: inline-flex; gap: 4px; flex-shrink: 0; }
-.runner-kbd kbd { min-width: 26px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--border-strong); border-bottom-width: 2px; background: var(--bg-sunken); font: 600 12px var(--mono); text-align: center; color: var(--text); }
 
 @media (max-width: 600px) {
   .q-card { padding: 24px 18px 20px; border-radius: var(--radius-lg); }

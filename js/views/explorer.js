@@ -646,12 +646,37 @@ function tableTab({ element, onChange }) {
     cells.get(sym)?.setAttribute('tabindex', '0');
   }
 
+  /** Text colour for a heat cell: whichever of black or white contrasts more with the cell's colour (always at least 4.5:1). */
+  function paintInk(b) {
+    if (b.dataset.heat !== 'data') { delete b.dataset.ink; return; }
+    const probe = h('i', { 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;transition:none;background:var(--heat-bg)' });
+    b.append(probe);
+    const [r, g, bl] = parseCssColor(getComputedStyle(probe).backgroundColor).slice(0, 3).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    probe.remove();
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    b.dataset.ink = (1.05 / (y + 0.05)) >= ((y + 0.05) / 0.05) ? 'light' : 'dark';
+  }
+  // The accent colour (--primary) is a registered colour property that animates for 400 ms when the theme or accent changes, so
+  // the text colour is worked out again once that transition has finished (and once at the start, for an early correct guess).
+  const repaintInk = () => {
+    if (!grid.isConnected) { inkWatch.disconnect(); return; }
+    for (const e of ELEMENTS) { const b = cells.get(e.symbol); if (b?.isConnected) paintInk(b); }
+  };
+  let inkTimers = [];
+  const inkWatch = new MutationObserver(() => {
+    inkTimers.forEach(clearTimeout);
+    inkTimers = [setTimeout(repaintInk, 60), setTimeout(repaintInk, 520)];
+  });
+  inkWatch
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'style'] });
+
   function paintCell(e) {
     const b = cells.get(e.symbol);
     const f = heat === 'none' ? null : trendFraction(heat, e.symbol);
     b.dataset.heat = heat === 'none' ? 'off' : f === null ? 'none' : 'data';
     if (f === null) b.style.removeProperty('--f'); else b.style.setProperty('--f', f.toFixed(3));
     b.dataset.high = f !== null && f >= 0.5 ? 'true' : 'false';
+    paintInk(b);
     b.dataset.value = heat === 'none' ? '' : formatTrend(heat, e.symbol);
     b.setAttribute('aria-label', label(e));
     b.title = `${e.name}${heat === 'none' ? '' : `: ${formatTrend(heat, e.symbol)}`}`;
