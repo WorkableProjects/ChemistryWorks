@@ -1,0 +1,44 @@
+/* Guardian updates: the teacher screen (Admin > Guardian updates) and the read-only guardian page (?view=guardian). Tokens only. */
+
+.gd { display: flex; flex-direction: column; gap: var(--space-5); max-width: 980px; }
+.gd-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.gd-card { display: flex; flex-direction: column; gap: var(--space-3); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); }
+.gd-card h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--text); }
+.gd-card p { margin: 0; }
+.gd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
+.gd-sections { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); border: 0; margin: 0; padding: 0; }
+.gd-sections legend { padding: 0; margin-bottom: var(--space-2); font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.gd-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
+.gd-check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.gd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.gd-note { font-size: 13px; color: var(--text-muted); }
+.gd-warn { font-size: 14px; color: var(--warning-ink); background: var(--warning-soft); border: 1px solid var(--warning-line); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); }
+.gd-errors { margin: 0; padding-left: 20px; font-size: 14px; color: var(--danger); }
+.gd-table-wrap { overflow-x: auto; }
+.gd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.gd-table th, .gd-table td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; overflow-wrap: anywhere; }
+.gd-table th { font-size: 12px; font-weight: 600; color: var(--text-faint); white-space: nowrap; }
+.gd-csv { min-height: 110px; }
+.gd-log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); font-size: 13px; color: var(--text-muted); }
+
+/* The preview mirrors the email */
+.gd-mail { display: flex; flex-direction: column; gap: var(--space-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4) var(--space-5); }
+.gd-mail__subject { font-size: 13px; color: var(--text-muted); }
+.gd-mail__subject strong { color: var(--text); font-weight: 600; }
+
+/* Digest content, shared by the preview and the guardian page */
+.gd-digest { display: flex; flex-direction: column; gap: var(--space-3); }
+.gd-digest__title { margin: 0; font-size: 22px; font-weight: 500; color: var(--text); }
+.gd-digest__intro { margin: 0; color: var(--text-muted); }
+.gd-digest h3 { margin: var(--space-2) 0 0; font-size: 16px; font-weight: 600; color: var(--text); }
+.gd-digest ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--space-1); }
+.gd-digest li { overflow-wrap: anywhere; }
+.gd-digest__empty { margin: 0; color: var(--text-muted); }
+
+/* Guardian page */
+.gp { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: var(--space-5) var(--space-4); gap: var(--space-4); background: var(--bg); }
+.gp-card { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow); }
+.gp-foot { width: 100%; max-width: 640px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: 13px; color: var(--text-muted); }
+.gp-state { display: flex; flex-direction: column; gap: var(--space-2); }
+.gp-state h1 { margin: 0; font-size: 22px; font-weight: 500; color: var(--text); }
+.gp-state p { margin: 0; color: var(--text-muted); }
