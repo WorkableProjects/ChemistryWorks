@@ -303,12 +303,12 @@ test('session customization: preset or hex color, name, max students; time off t
   assert.equal(addSlot(tutorA, 21, 18, { capacity: 0 }).error, 'invalid_capacity');
   const w = S(stu, { action: 'csGetWeek' });
   assert.deepEqual(w.times.find((t) => t.start === iso(20, 16)).titles, ['Unit 3 review']);
-  // the cap fills, then the time disappears for others and booking it fails
+  // the cap fills, then the time is offered only as a full time (waitlist) and booking it fails
   assert.equal(S(stu, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
   assert.equal(S(stu, { action: 'csMySessions' }).sessions[0].title, 'Unit 3 review');
   assert.equal(S(stu2, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).result, 'success');
   const s3 = g.login('s3@x.org');
-  assert.equal(S(s3, { action: 'csGetWeek' }).times.some((t) => t.start === iso(20, 16)), false);
+  assert.equal(S(s3, { action: 'csGetWeek' }).times.some((t) => t.start === iso(20, 16) && !t.full), false);
   assert.equal(S(s3, { action: 'csBook', start: iso(20, 16), end: iso(20, 17) }).error, 'slot_taken');
   // the cap can't go below who is already booked; a save that leaves the fields out keeps them
   const id = S(owner, { action: 'csListAll' }).slots.find((x) => x.start === iso(20, 16)).id;
