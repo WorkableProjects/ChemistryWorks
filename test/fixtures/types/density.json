@@ -1,0 +1,20 @@
+{
+  "question": {
+    "id": "density-1",
+    "type": "density",
+    "text": "A metal sample has a mass of 54.0 g and a volume of 20.0 mL. What is its density?",
+    "points": 5,
+    "mode": "solve",
+    "unknown": "density",
+    "mass": "54.0",
+    "volume": "20.0",
+    "density": "",
+    "units": { "mass": "g", "volume": "mL", "density": "g/mL" },
+    "tolerance": 1,
+    "sigFigs": 3,
+    "explanation": "Density is mass divided by volume: 54.0 g / 20.0 mL = 2.70 g/mL."
+  },
+  "correct": { "value": "2.70", "unit": "g/mL" },
+  "wrong": { "value": "27", "unit": "kg" },
+  "partial": { "value": "2.7", "unit": "g/mL" }
+}

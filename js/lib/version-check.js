@@ -25,6 +25,24 @@ export function isBackendOutdated(backendVersion, siteVersion = BACKEND_VERSION)
   return compareVersions(backendVersion, siteVersion) === -1;
 }
 
+/**
+ * What each Code.gs version added, in teacher words. The banner lists what an older backend is missing, so a school that is
+ * only a version behind sees "profile photos" and not a scary upgrade notice. Add a line whenever BACKEND_VERSION is raised.
+ */
+export const BACKEND_FEATURES = {
+  '8.0.0': 'profile photos in Chem Scheduler',
+  '8.1.0': 'preset locations, 5-minute to 4-hour session checks, and clearer booking-window messages in Chem Scheduler',
+};
+
+/** Feature lines the backend lacks: every BACKEND_FEATURES entry newer than `backendVersion` and not newer than `siteVersion`. */
+export function missingFeatures(backendVersion, siteVersion = BACKEND_VERSION, table = BACKEND_FEATURES) {
+  const known = parseVersion(backendVersion) ? backendVersion : '0.0.0';
+  return Object.keys(table)
+    .filter((v) => compareVersions(known, v) === -1 && compareVersions(v, siteVersion) !== 1)
+    .sort(compareVersions)
+    .map((v) => table[v]);
+}
+
 /** -> { outdated, backendVersion, siteVersion }. Never throws; a failed ping is { outdated: false }. */
 export async function checkBackendVersion({ gasUrl, siteVersion = BACKEND_VERSION, ping = pingBackend, fetchImpl } = {}) {
   if (!gasUrl) return { outdated: false, backendVersion: '', siteVersion };
@@ -40,10 +58,14 @@ export async function checkBackendVersion({ gasUrl, siteVersion = BACKEND_VERSIO
 /** The admin-only banner element. */
 export function versionBanner({ backendVersion, siteVersion = BACKEND_VERSION } = {}) {
   const bv = String(backendVersion || '').replace(/^v/i, '') || 'older than 3.0.0';
+  const missing = missingFeatures(backendVersion, siteVersion);
   const el = h('div', { class: 'notice notice--warning', role: 'status', dataset: { testid: 'version-banner' }, style: 'margin: 12px 16px;' },
     h('div', { class: 'stack' },
       h('strong', {}, `The Apps Script backend is version ${bv}; this site needs ${siteVersion} or newer.`),
-      h('span', {}, 'Update Code.gs so new features work:'),
+      missing.length
+        ? h('span', { dataset: { testid: 'version-banner-missing' } }, `Not updated yet: ${missing.join('; ')}. Everything else keeps working.`)
+        : h('span', {}, 'Update Code.gs so new features work.'),
+      h('span', {}, 'To update Code.gs:'),
       h('ol', {},
         h('li', {}, 'Paste the latest apps-script/Code.gs into your Apps Script project and Save.'),
         h('li', {}, 'Run setup once from the editor (approve any new permission prompt).'),
