@@ -280,13 +280,18 @@ test('signed token: verifies, expires at the session start, and cannot be change
   assert.equal(g.ctx.cspVerify_(t).error, 'invalid');
 });
 
-test('cancel link: one click cancels, promotes the waitlist, and stops working once the session started', () => {
+test('cancel link: a visit only asks; confirming cancels, promotes the waitlist, and stops working once the session started', () => {
   fullSlot();
   S(stu2, { action: 'csJoinWaitlist', start: iso(19, 16), end: iso(19, 17) });
   const b = bookings()[0];
   const slotStart = Date.UTC(2026, 10, 19, 16) / 1000;
-  const get = (t) => g.ctx.doGet({ parameter: { action: 'csCancelLink', t } }).getContent();
+  const get = (t) => g.ctx.doGet({ parameter: { action: 'csCancelLink', t, confirm: '1' } }).getContent();
   assert.match(get('bad'), /not valid/);
+  // A plain visit (e.g. a mail scanner prefetching the link) only shows the confirm page.
+  const visit = g.ctx.doGet({ parameter: { action: 'csCancelLink', t: g.ctx.cspSign_(b.id, slotStart) } }).getContent();
+  assert.match(visit, /Cancel your tutoring session\?/);
+  assert.match(visit, /name="confirm" value="1"/);
+  assert.equal(bookings().find((x) => x.id === b.id).status, 'booked');
   assert.match(get(g.ctx.cspSign_(b.id, slotStart)), /Session cancelled/);
   assert.equal(bookings().find((x) => x.id === b.id).status, 'cancelled');
   assert.match(bookings().find((x) => x.id === b.id).cancel_reason, /reminder link/);

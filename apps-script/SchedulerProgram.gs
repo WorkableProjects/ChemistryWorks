@@ -128,11 +128,12 @@ function cspCancelUrl_(b, s) {
   return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'action=csCancelLink&t=' + encodeURIComponent(cspSign_(b.id, new Date(s.start).getTime() / 1000));
 }
 function cspEsc_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-// doGet?action=csCancelLink&t=<token>: cancels the booking on one click and shows a small page.
+// doGet?action=csCancelLink&t=<token>: shows a confirm page; the button (a GET form with confirm=1) cancels the booking.
+// A plain link visit never cancels, so mail scanners that prefetch links can't cancel a booking.
 function csCancelLink_(p) {
-  var page = function (title, msg) {
+  var page = function (title, msg, extra) {
     var html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + cspEsc_(title) + '</title></head>'
-      + '<body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.4rem">' + cspEsc_(title) + '</h1><p>' + cspEsc_(msg) + '</p></body></html>';
+      + '<body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.4rem">' + cspEsc_(title) + '</h1><p>' + cspEsc_(msg) + '</p>' + (extra || '') + '</body></html>';
     return typeof HtmlService !== 'undefined' ? HtmlService.createHtmlOutput(html).setTitle(title) : ContentService.createTextOutput(title + ': ' + msg);
   };
   var v = cspVerify_(p && p.t);
@@ -143,6 +144,13 @@ function csCancelLink_(p) {
     if (b.status !== 'booked') return page('Already cancelled', 'This session is already cancelled. Nothing else to do.');
     if (!csPolicies_().studentCancel) return page('Cancelling is turned off', 'Talk to your tutor to cancel this session.');
     var slot = cspSlotsById_()[b.slot_id];
+    if (String(p.confirm || '') !== '1') {
+      var base = cspWebAppUrl_() || '';
+      var form = '<form method="get" action="' + cspEsc_(base) + '" target="_top">'
+        + '<input type="hidden" name="action" value="csCancelLink"><input type="hidden" name="t" value="' + cspEsc_(p.t) + '">'
+        + '<input type="hidden" name="confirm" value="1"><button type="submit" style="font:inherit;padding:.6rem 1rem">Cancel this session</button></form>';
+      return page('Cancel your tutoring session?', 'Your session' + (slot ? ' on ' + csFmtWhen_(slot.start) : '') + ' will be cancelled and the spot offered to the next student.', form);
+    }
     var late = slot && new Date(slot.start).getTime() - new Date().getTime() < csPolicies_().cancelCutoffHours * 3600000;
     var res = csCancelBooking_({ bookingId: b.id, reason: late ? 'Cancelled by student from the reminder link (late)' : 'Cancelled by student from the reminder link' }, normEmail_(b.student_email));
     return res.result === 'success' ? page('Session cancelled', 'Your tutoring session' + (slot ? ' on ' + csFmtWhen_(slot.start) : '') + ' is cancelled. Book another time in Chem Scheduler any time.')
