@@ -1,14 +1,15 @@
 /* `matching` question type: the radio grid. */
 /* ---------- Matching matrix ---------- */
-.q-match { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); -webkit-overflow-scrolling: touch; }
-.q-match table { border-collapse: separate; border-spacing: 0; width: 100%; }
-.q-match th, .q-match td { border-bottom: 1px solid var(--border); }
+.q-match { overflow-x: auto; border: 1px solid var(--paper-rule, var(--border)); border-radius: var(--radius); -webkit-overflow-scrolling: touch; background: var(--paper, var(--bg-elev)); }
+/* Equal column widths: the table is at least as wide as its columns need and scrolls inside .q-match, never the page. */
+.q-match table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; min-width: calc(140px + var(--match-cols, 4) * 104px); }
+.q-match th, .q-match td { border-bottom: 1px solid var(--paper-rule, var(--border)); }
 .q-match tbody tr:last-child th, .q-match tbody tr:last-child td { border-bottom: 0; }
-.q-match__col { padding: 12px 10px; min-width: 96px; font-size: 14px; font-weight: 600; text-align: center; background: var(--bg-sunken); vertical-align: bottom; }
-.q-match__corner { background: var(--bg-sunken); min-width: 120px; position: sticky; left: 0; z-index: 2; }
-.q-match__row { position: sticky; left: 0; z-index: 1; padding: 10px 14px; min-width: 120px; max-width: 220px; text-align: left; font-size: 15px; font-weight: 600; background: var(--bg-elev); box-shadow: 1px 0 0 var(--border); }
+.q-match__col { padding: 12px 8px; font-size: 14px; font-weight: 600; text-align: center; color: var(--paper-ink, var(--text)); background: var(--paper-2, var(--bg-sunken)); vertical-align: bottom; overflow-wrap: anywhere; }
+.q-match__corner { width: 140px; background: var(--paper-2, var(--bg-sunken)); position: sticky; left: 0; z-index: 2; }
+.q-match__row { position: sticky; left: 0; z-index: 1; padding: 10px 14px; text-align: left; font-size: 15px; font-weight: 600; color: var(--paper-ink, var(--text)); background: var(--paper, var(--bg-elev)); box-shadow: 1px 0 0 var(--paper-rule, var(--border)); overflow-wrap: anywhere; }
 .q-match__cell { padding: 0; text-align: center; }
-.q-match tbody tr:hover .q-match__cell, .q-match tbody tr:hover .q-match__row { background: var(--hover-tint); }
+.q-match tbody tr:hover .q-match__cell, .q-match tbody tr:hover .q-match__row { background: var(--paper-2, var(--hover-tint)); }
 .q-dot { position: relative; display: grid; place-items: center; height: 52px; cursor: pointer; }
 .q-dot__input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .q-dot__mark { pointer-events: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border-control); background: var(--bg-elev); display: grid; place-items: center; transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
@@ -19,3 +20,12 @@
 .q-dot__input:focus-visible + .q-dot__mark { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 4px var(--primary-ring); border-color: var(--primary); }
 .q-match__col .opt-img, .q-match__row .opt-img { margin: 0 auto 6px; }
 .q-match__row .opt-img { margin-left: 0; }
+/* Phones (under 600 px): one dropdown per row instead of the grid. The grid is display:none there, so it leaves the tab order. */
+.q-match-list { display: none; flex-direction: column; gap: 14px; }
+.q-match-row { display: grid; gap: 6px; }
+.q-match-row__label { font-size: 15px; font-weight: 600; color: var(--paper-ink, var(--text)); }
+.q-match-row__select { width: 100%; min-height: 44px; }
+@media (max-width: 599.98px) {
+  .q-match { display: none; }
+  .q-match-list { display: flex; }
+}

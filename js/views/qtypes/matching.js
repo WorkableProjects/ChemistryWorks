@@ -19,14 +19,34 @@ function matchingWidget(q, api) {
       return h('td', { class: 'q-match__cell' }, h('label', { class: 'q-dot' }, input, h('span', { class: 'q-dot__mark', 'aria-hidden': 'true' })));
     }),
   ));
+  // Phones (below 600 px) get one dropdown per row instead of the grid; CSS shows one of the two, the other is display:none.
+  const selects = {}; // left id -> select
+  const list = q.left.map((l) => {
+    const sid = `msel-${q.id}-${l.id}`;
+    const select = h('select', {
+      class: 'select q-match-row__select', id: sid, dataset: { testid: `match-select-${l.id}` },
+      on: { change: () => {
+        const next = { ...(api.get(q.id) || {}) };
+        if (select.value) next[l.id] = select.value; else delete next[l.id];
+        api.set(q.id, next);
+      } },
+    }, h('option', { value: '' }, 'Choose…'), q.right.map((r) => h('option', { value: r.id }, optLabel(r))));
+    selects[l.id] = select;
+    return h('div', { class: 'q-match-row' },
+      h('label', { class: 'q-match-row__label', for: sid }, optionImageEl(l, 'opt-img--sm'), l.text ? richText(l.text) : null), select);
+  });
   return {
-    el: h('div', { class: 'q-matching' },
+    el: h('div', { class: 'q-matching', style: `--match-cols:${q.right.length}` },
       h('p', { class: 'q-hint' }, 'Match each item on the left with one option. Options can be used more than once.'),
       h('div', { class: 'q-match', role: 'group', 'aria-labelledby': `qt-${q.id}` },
-        h('table', {}, h('thead', {}, head), h('tbody', {}, rows)))),
+        h('table', {}, h('thead', {}, head), h('tbody', {}, rows))),
+      h('div', { class: 'q-match-list', role: 'group', 'aria-labelledby': `qt-${q.id}`, dataset: { testid: 'match-list' } }, list)),
     refresh(answer) {
       const a = answer && typeof answer === 'object' ? answer : {};
-      for (const l of q.left) for (const r of q.right) inputs[`${l.id}|${r.id}`].checked = a[l.id] === r.id;
+      for (const l of q.left) {
+        for (const r of q.right) inputs[`${l.id}|${r.id}`].checked = a[l.id] === r.id;
+        selects[l.id].value = q.right.some((r) => r.id === a[l.id]) ? a[l.id] : '';
+      }
     },
   };
 }

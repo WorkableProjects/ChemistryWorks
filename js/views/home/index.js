@@ -98,6 +98,10 @@ export function render(root, ctx, params = {}) {
       on: { click: (e) => { e.preventDefault(); ctx.navigate('study'); } } }, icon('book', { size: 16 }), 'Study hub'),
     h('a', { href: '?view=portfolio', class: 'btn btn--subtle btn--sm', dataset: { testid: 'portfolio-link' },
       on: { click: (e) => { e.preventDefault(); ctx.navigate('portfolio'); } } }, icon('layers', { size: 16 }), 'Portfolio'),
+    h('a', { href: '?view=explorer', class: 'btn btn--subtle btn--sm', dataset: { testid: 'explorer-link' }, title: 'Molecule and periodic table explorer',
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('explorer'); } } }, icon('flask', { size: 16 }), 'Explorer'),
+    h('a', { href: '?view=join', class: 'btn btn--subtle btn--sm', dataset: { testid: 'join-live-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('join'); } } }, icon('monitor', { size: 16 }), 'Join a live session'),
     h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
     hubOn ? bellEl : null, themeControl());
 
