@@ -1,0 +1,30 @@
+[
+  {
+    "code": "LAB-HYDRATE",
+    "title": "Percent composition of a hydrate",
+    "summary": "Heat a hydrated salt, find how much water it lost and compare your percent of water with the accepted value for copper(II) sulfate pentahydrate.",
+    "sections": 7,
+    "groups": true
+  },
+  {
+    "code": "LAB-VINEGAR",
+    "title": "Titration of vinegar",
+    "summary": "Titrate vinegar with sodium hydroxide of known concentration and find the percent of acetic acid.",
+    "sections": 7,
+    "groups": true
+  },
+  {
+    "code": "LAB-DENSITY",
+    "title": "Density of metals",
+    "summary": "Measure the mass and volume of several pieces of one metal, graph mass against volume and find the density from the slope.",
+    "sections": 8,
+    "groups": true
+  },
+  {
+    "code": "LAB-SPECHEAT",
+    "title": "Specific heat of a metal",
+    "summary": "Drop hot metal into cool water in a foam cup, measure the final temperature and find the specific heat of the metal.",
+    "sections": 7,
+    "groups": true
+  }
+]

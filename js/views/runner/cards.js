@@ -12,6 +12,7 @@ import { normalizeScratch, isEmptyScratch } from '../tools/scratch-model.js';
 import { readAloudButton } from '../tools/readaloud.js';
 import { questionSpeech } from '../tools/speech.js';
 import { buildWidget, pointsLabel } from './widgets.js';
+import { attachShowWork } from './show-work.js';
 
 /** "Part A: Bonding" -> "Part A"; titles without a colon are shown whole (shortened when very long). */
 function sectionPillText(title) {
@@ -88,6 +89,8 @@ function buildCard(rt, api, q, i) {
     on: { click: () => { delete state.answers[q.id]; delete state.confidence[q.id]; rt.refreshQuestion(q.id); card.el.focus({ preventScroll: true }); } },
   }, 'Clear answer');
   const clearSlot = h('div', { class: 'q-clear-slot' });
+  // Reading and tab order match what is on screen: the answer first, then Mark for review and Clear answer, then the optional note.
+  const footRow = h('div', { class: 'q-answerfoot' }, flagBtn, clearSlot);
   const extras = buildExtras(rt, q);
   // Optional note to the teacher that goes with the flag.
   const noteInput = h('input', {
@@ -99,44 +102,49 @@ function buildCard(rt, api, q, i) {
     },
   });
   const noteRow = h('div', { class: 'q-flagnote', hidden: true, dataset: { testid: 'flag-note-row' } }, noteInput);
-  const readAloud = tools.readAloud ? readAloudButton({ getText: () => questionSpeech(q) }) : null;
+  const readAloud = readAloudButton({ getText: () => questionSpeech(q), getRate: () => rt.speechRate || 1 }); // shown only while the tool is on
   const el = h('section', {
     class: 'q-card', tabindex: '-1', 'aria-label': `Question ${i + 1} of ${total}`,
     dataset: { testid: 'question-card', questionId: q.id },
   },
     headerFor.has(q.id) ? sectionHeader(sectionOfQ(q)) : null,
     // Exam console: the prompt side carries the question number (an element-style tile) and the prompt;
-    // the answer side starts with Mark for review, then the answer area.
+    // the answer side holds the answer, then Mark for review (and its optional note).
     qSplit(q,
       h('div', { class: 'q-prompt' },
         h('div', { class: 'q-card__head' },
           h('span', { class: 'q-card__badge', 'aria-hidden': 'true' }, h('small', {}, 'Q'), String(i + 1)),
           h('div', { class: 'q-card__titles' },
             h('h2', { class: 'q-card__num' }, h('span', { class: 'q-card__n' }, `Question ${i + 1}`), h('span', { class: 'q-card__of' }, ` of ${total}`)),
-            h('span', { class: 'q-card__meta' }, `${TYPE_LABELS[q.type] || q.type} · ${pointsLabel(q.points ?? 1)}`)),
-          isRequired(test, q) ? h('span', { class: 'pill pill--warning q-required-pill', dataset: { testid: 'required-pill' } }, 'Required') : null,
-          sectionOfQ(q) ? h('span', { class: 'pill q-section-pill', title: sectionOfQ(q).section.title, dataset: { testid: 'section-pill' } }, sectionPillText(sectionOfQ(q).section.title)) : null),
+            h('div', { class: 'q-card__sub' },
+              h('span', { class: 'q-card__meta' }, `${TYPE_LABELS[q.type] || q.type} · ${pointsLabel(q.points ?? 1)}`),
+              isRequired(test, q) ? h('span', { class: 'pill q-required-pill', dataset: { testid: 'required-pill' } }, 'Required') : null,
+              sectionOfQ(q) ? h('span', { class: 'pill q-section-pill', title: sectionOfQ(q).section.title, dataset: { testid: 'section-pill' } }, sectionPillText(sectionOfQ(q).section.title)) : null))),
         // a hotspot's image is the diagram inside the widget, so it is not repeated beside the question text
         withQuestionImage(q.type === 'hotspot' ? { ...q, image: undefined } : q, widget.textEl || richText(q.text, 'div', 'q-text'))),
-      h('div', { class: 'q-answerbar' }, h('span', { class: 'q-answerbar__label' }, 'Your answer'), h('span', { class: 'spacer' }), readAloud?.el, flagBtn),
-      widget.el, extras.el, clearSlot),
+      h('div', { class: 'q-answerbar' }, h('span', { class: 'q-answerbar__label' }, 'Your answer'), h('span', { class: 'spacer' }), readAloud?.el),
+      widget.el, extras.el, footRow, noteRow),
   );
   el.querySelector('.q-text').id = `qt-${q.id}`;
   // Multipart parts are separate items numbered like the question: 3A, 3B, …
   el.querySelectorAll('.mp-part__label').forEach((lab, k) => { lab.textContent = `${i + 1}${String(lab.dataset.letter || String.fromCharCode(97 + k)).toUpperCase()}`; });
-  const marks = tools.highlighter ? marksBar({
+  // The marks bar is always built; it hides itself unless the highlighter or the eliminator is on for this student.
+  const marks = marksBar({
     card: el, qid: q.id, getStruck: () => state.struck[q.id] || [],
     setStruck: (ids) => { if (ids.length) state.struck[q.id] = ids; else delete state.struck[q.id]; rt.persist(true); },
-  }) : null;
-  if (marks) widget.el.before(marks.el);
+    getHighlights: () => state.highlights[q.id] || [],
+    setHighlights: (list) => { if (list.length) state.highlights[q.id] = list; else delete state.highlights[q.id]; rt.persist(true); },
+    features: () => ({ highlight: !!tools.highlighter, eliminate: !!tools.eliminator }),
+  });
+  widget.el.before(marks.el);
   const pad = tools.scratchpad ? scratchpad({
     qid: q.id, get: () => state.scratch[q.id],
     set: (v) => { const n = normalizeScratch(v); if (isEmptyScratch(n)) delete state.scratch[q.id]; else state.scratch[q.id] = n; rt.persist(true); },
   }) : null;
-  if (pad) clearSlot.before(pad.el);
-  clearSlot.before(noteRow); // the optional note sits under the answer, not above it
+  if (pad) footRow.before(pad.el);
+  attachShowWork(rt, q, widget.el); // optional "Show your work" drawing area (js/views/runner/show-work.js)
   const card = {
-    q, i, el, widget,
+    q, i, el, widget, marks,
     refresh() {
       const ans = state.answers[q.id];
       widget.refresh(ans);
@@ -149,7 +157,8 @@ function buildCard(rt, api, q, i) {
       flagBtn.classList.toggle('is-flagged', flagged);
       noteRow.hidden = !flagged;
       if (noteInput.value !== (state.flagNotes[q.id] || '')) noteInput.value = state.flagNotes[q.id] || '';
-      marks?.refresh();
+      marks.refresh();
+      if (readAloud) readAloud.el.hidden = !tools.readAloud;
       pad?.refresh();
     },
   };

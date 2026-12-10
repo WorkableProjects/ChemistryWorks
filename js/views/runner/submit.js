@@ -5,6 +5,8 @@ import { isAnswered } from '../../lib/grading.js';
 import { isRequired } from '../../lib/schema.js';
 import { submitResults } from '../../lib/submit.js';
 import { preSubmitBlocked } from '../../lib/student-status.js';
+import { getLatePolicy } from '../../lib/gradebook-api.js';
+import { latePolicyText } from '../../lib/gradebook.js';
 
 /** A row of numbered buttons that jump to a question and close the modal. */
 function jumpList(rt, items, labelPrefix) {
@@ -48,16 +50,31 @@ export function openSubmit(rt) {
   // Required questions (per question, or all via test.requireAllQuestions) block a manual submit. A timed-out test
   // still auto-submits (finish({ auto: true }) skips this modal).
   const missingRequired = unanswered.filter(({ q }) => isRequired(test, q));
+  const lateNote = h('div', { class: 'notice notice--warning', role: 'status', hidden: true, dataset: { testid: 'late-policy' } });
   rt.submitModal = openModal({
     title: 'Submit your test?',
     testid: 'submit-modal',
-    body: submitBody(rt, unanswered, missingRequired),
+    body: h('div', { class: 'stack' }, submitBody(rt, unanswered, missingRequired), lateNote),
     onClose: () => { rt.submitModal = null; },
     actions: [
       { label: 'Keep working', variant: 'ghost', testid: 'cancel-submit', autofocus: true, onClick: (close) => close() },
       missingRequired.length ? null : { label: 'Submit test', variant: 'primary', testid: 'confirm-submit', onClick: () => rt.finish({ auto: false }) },
     ].filter(Boolean),
   });
+  showLatePolicy(rt, lateNote);
+}
+
+/** Late-policy notice: shown only when the test is past its due date and the class has a late policy. Silent when offline. */
+async function showLatePolicy(rt, el) {
+  if (rt.preview) return;
+  try {
+    const r = await getLatePolicy(rt.test.code, { gasUrl: rt.ctx?.config?.GAS_WEB_APP_URL });
+    const due = r.ok && r.data.dueAt ? Date.parse(r.data.dueAt) : NaN;
+    const text = r.ok && r.data.policy && Number.isFinite(due) && Date.now() > due + (r.data.policy.graceHours || 0) * 3600000 ? latePolicyText(r.data.policy) : '';
+    if (!text || !el.isConnected) return;
+    el.replaceChildren(icon('clock'), h('span', {}, `This test is past its due date. ${text}`));
+    el.hidden = false;
+  } catch { /* no notice */ }
 }
 
 /** Re-checks a single-submission test just before sending (second tab or device). Returns true when it was blocked. */
@@ -106,6 +123,8 @@ export async function finish(rt, { auto = false } = {}) {
   rt.submitBtn.disabled = true;
   rt.runnerEl.classList.add('is-submitting');
   try {
+    rt.qclock?.stop();
+    rt.flushTimes?.();
     const result = attempt.toSubmission({ auto, layout: state.mode });
     if (await sendOrPreview(rt, result) === 'blocked') return;
     if (auto) {

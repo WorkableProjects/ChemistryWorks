@@ -141,7 +141,7 @@ export function renderModeShell(root, ctx, params = {}) {
     }
   }
 
-  const modeCtx = { widgetFor, feedback, onEnd, sound: { on: isSoundOn, play: playTone }, reducedMotion, hudSlot, announce, config: ctx.config };
+  const modeCtx = { widgetFor, feedback, onEnd, sound: { on: isSoundOn, play: playTone }, reducedMotion, hudSlot, announce, config: ctx.config, navigate: ctx.navigate };
 
   function start() {
     running?.();

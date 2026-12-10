@@ -9,6 +9,7 @@
 //   results  params: { test, grade, payload, submission, preview?: boolean }
 // feedback params: { payload } (a past submission from getLocalResults()) | { test, source, status, canRetake, practiceOnly }
 // submitted params: { test, source, status, canRetake } (submitted, not released yet)
+//   join     params: { code? }              (student joins a live class session)
 //   admin    params: {}                     (ChemWorks teacher panel)
 //   apps     params: {}                     (teacher app launcher: ChemWorks or Chem Scheduler)
 //   csadmin  params: { fromApps?: boolean } (Chem Scheduler calendar for tutors, owners and viewers)
@@ -31,6 +32,8 @@ import { checkSubmissionState } from './lib/student-status.js';
 import { preloadQuestionTypes } from './lib/qtypes/registry.js';
 import { ensureCss, pendingCss } from './lib/css-loader.js';
 import { applyRole } from './lib/theme.js';
+import { registerShortcuts, installShortcuts, MOD_LABEL } from './lib/shortcuts.js';
+import { openShortcutsOverlay } from './views/widgets/shortcuts-overlay.js';
 import * as landing from './views/landing.js';
 import * as runner from './views/runner/index.js';
 import * as results from './views/results.js';
@@ -48,6 +51,14 @@ const VIEWS = {
   scheduler: () => import('./views/scheduler/index.js'),
   csadmin: () => import('./views/scheduler/admin.js'),
   apps: () => import('./views/apps.js'),
+  skills: () => import('./views/skills.js'),
+  study: () => import('./views/study.js'),
+  portfolio: () => import('./views/portfolio.js'),
+  explorer: () => import('./views/explorer.js'),
+  guardian: () => import('./views/guardian.js'),
+  lab: () => import('./views/lab.js'),
+  join: () => import('./views/join.js'),
+  styleguide: () => import('./views/styleguide.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -97,16 +108,27 @@ function navigate(view, params = {}) {
   if (view === 'admin') setUrl({ admin: 'true', app: 'cw' });
   else if (view === 'apps') setUrl({ admin: 'true' });
   else if (view === 'csadmin' && params.fromApps) setUrl({ admin: 'true', app: 'cs' });
+  else if (view === 'game' && /^ADAPTIVE-/i.test(params.test?.code || '')) setUrl({ view: 'skills' }); // a mixed practice set is not a test a link can reopen
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
+  else if (view === 'skills') setUrl({ view: 'skills', practice: params.practice || null });
+  else if (view === 'study') setUrl({ view: 'study', code: params.code || null });
+  else if (view === 'portfolio') setUrl({ view: 'portfolio' });
+  else if (view === 'explorer') setUrl({ view: 'explorer', tab: params.tab || null, molecule: params.molecule || null, element: params.element || null });
+  else if (view === 'join') setUrl({ view: 'join', code: params.code || null });
+  else if (view === 'lab' && !params.lab) setUrl({ view: 'lab', code: params.code || null });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
   else if (view === 'csadmin') setUrl({ view: 'csadmin' });
-  else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
+  else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null, topic: params.topic || null });
   else if (view === 'landing') {
     // A signed-out visit to the scheduler keeps its address, so signing in returns there.
     const sp = new URLSearchParams(location.search);
     const keep = !getUser() && (sp.get('view') === 'scheduler' || onSchedulerPath());
-    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : { code: params.code || null });
+    // Likewise a signed-out visit to a live session link (?view=join&code=...).
+    const keepJoin = !getUser() && sp.get('view') === 'join';
+    // And a signed-out tutor quick practice link (?view=skills&practice=<topic>).
+    const keepSkills = !getUser() && sp.get('view') === 'skills' && !!sp.get('practice');
+    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : keepJoin ? { view: 'join', code: sp.get('code') } : keepSkills ? { view: 'skills', practice: sp.get('practice') } : { code: params.code || null });
   }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
   window.scrollTo({ top: 0 });
@@ -321,7 +343,7 @@ function googleGateModal({ notice = '' }) {
 
 // ?view=scheduler&from=test&id=<testId> (Book tutoring) and #sessions (My sessions).
 function schedulerParams(params) {
-  return { testId: params.get('from') === 'test' ? params.get('id') || '' : '', tab: location.hash === '#sessions' ? 'sessions' : 'week' };
+  return { testId: params.get('from') === 'test' ? params.get('id') || '' : '', topic: (params.get('topic') || '').slice(0, 120), tab: location.hash === '#sessions' ? 'sessions' : 'week' };
 }
 
 function start() {
@@ -330,8 +352,17 @@ function start() {
 
   if (params.get('admin') === 'true') return adminGate();
 
+  // The study hub keeps its own &code= (the test it plans for), so it is checked before a plain ?code= link.
+  if (params.get('view') === 'study' && getUser()) return navigate('study', { code: code ? normalizeCode(code) : '' });
+  if (params.get('view') === 'portfolio' && getUser()) return navigate('portfolio');
+  if (params.get('view') === 'styleguide') return navigate('styleguide'); // admin-only style guide (the view checks admin access itself)
+  if (params.get('view') === 'explorer') return navigate('explorer', { tab: params.get('tab') || '', molecule: params.get('molecule') || '', element: params.get('element') || '' });
+  if (params.get('view') === 'guardian') return navigate('guardian'); // read-only guardian page: the signed link is the credential, no sign-in
+  if (params.get('view') === 'join' && getUser()) return navigate('join', { code: params.get('code') || '' });
+  if (params.get('view') === 'lab' && getUser()) return navigate('lab', { code: code || '' }); // lab notebook: ?view=lab&code=<CODE>
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
+  if (params.get('view') === 'skills' && getUser()) return navigate('skills', { practice: params.get('practice') || '' }); // ?practice=<topic> from a tutor's quick practice link
   if (params.get('view') === 'csadmin' && getUser()) return navigate('csadmin');
   if ((params.get('view') === 'scheduler' || onSchedulerPath()) && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });
@@ -344,7 +375,12 @@ onAuthChange((user) => {
   const sp = new URLSearchParams(location.search);
   const code = sp.get('code');
   toast(`Signed in as ${user.name}`, { type: 'success' });
-  if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
+  if (sp.get('view') === 'study') navigate('study', { code: code ? normalizeCode(code) : '' });
+  else if (sp.get('view') === 'portfolio') navigate('portfolio');
+  else if (sp.get('view') === 'skills') navigate('skills', { practice: sp.get('practice') || '' });
+  else if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
+  else if (sp.get('view') === 'join') navigate('join', { code: sp.get('code') || '' });
+  else if (sp.get('view') === 'lab') navigate('lab', { code: code || '' });
   else if (code) openTest(code);
   else navigate('landing');
 });
@@ -353,6 +389,25 @@ window.addEventListener('error', (e) => console.error('[ChemistryWorks]', e.erro
 // Opt-in error reports (the backend refuses them unless Settings > Error reports is on).
 if (!navigator.webdriver) installErrorReporting(CONFIG);
 ensureCss('print', { media: 'print' }); // never blocks rendering; the export and print views rely on it
+
+// Keyboard: "?" opens the shortcut map and "G then X" jumps between screens (js/lib/shortcuts.js); Ctrl/Cmd+K opens the student
+// palette (the teacher panel and Chem Scheduler have their own). During a test or a game the letters belong to the page, so all stay off.
+registerShortcuts({
+  actions: { home: () => navigate('landing'), scheduler: () => { if (getUser()) navigate('scheduler'); } },
+  page: { title: 'Home and student pages', rows: [{ keys: [MOD_LABEL, 'K'], text: 'Search assignments, topics, games and pages' }] },
+});
+installShortcuts({
+  isBlocked: () => currentView === 'runner' || currentView === 'game' || !!document.querySelector('#modal-root .modal-overlay.is-open, dialog[open]'),
+  openOverlay: () => openShortcutsOverlay(),
+});
+// Screens where Ctrl/Cmd+K opens the student palette: not a test or a game (focus), not the teacher apps (their own palettes).
+const PALETTE_VIEWS = new Set(['landing', 'skills', 'study', 'portfolio', 'explorer', 'join', 'class', 'profile', 'scheduler', 'unavailable', 'results', 'feedback', 'submitted']);
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
+  if (!PALETTE_VIEWS.has(currentView) || !getUser()) return;
+  e.preventDefault();
+  import('./views/palette-student.js').then((m) => m.toggleStudentPalette(ctx)).catch((err) => console.error(err));
+});
 start();
 
 // App-wide connection state: a calm notice when the device goes offline, and when it comes back.

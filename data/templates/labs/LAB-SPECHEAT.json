@@ -1,0 +1,315 @@
+{
+  "code": "LAB-SPECHEAT",
+  "title": "Specific heat of a metal",
+  "description": "Drop hot metal into cool water in a foam cup, measure the final temperature and find the specific heat of the metal.",
+  "groups": true,
+  "maxGroupSize": 3,
+  "simulatedData": {
+    "enabled": true,
+    "noisePct": 0.5
+  },
+  "sections": [
+    {
+      "id": "purpose",
+      "kind": "purpose",
+      "title": "Purpose",
+      "text": "Use calorimetry to find the specific heat of a metal and identify it."
+    },
+    {
+      "id": "prelab",
+      "kind": "prelab",
+      "title": "Pre-lab questions",
+      "questions": [
+        {
+          "id": "pre1",
+          "type": "mcq",
+          "text": "Which equation links heat, mass, specific heat and temperature change?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "q = m c ΔT"
+            },
+            {
+              "id": "b",
+              "text": "q = m / c ΔT"
+            },
+            {
+              "id": "c",
+              "text": "q = c / m ΔT"
+            },
+            {
+              "id": "d",
+              "text": "q = m + c + ΔT"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Heat q equals mass times specific heat times the change in temperature."
+        },
+        {
+          "id": "pre2",
+          "type": "numeric",
+          "text": "How much heat in joules warms 50.0 g of water by 2.0 °C? (c = 4.184 J/g°C)",
+          "points": 1,
+          "correctAnswer": 418.4,
+          "tolerance": 1,
+          "toleranceType": "absolute",
+          "unit": "J",
+          "explanation": "50.0 x 4.184 x 2.0 = 418.4 J."
+        }
+      ]
+    },
+    {
+      "id": "safety",
+      "kind": "safety",
+      "title": "Safety check",
+      "questions": [
+        {
+          "id": "saf1",
+          "type": "mcq",
+          "text": "What must you wear for the whole lab?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Splash goggles"
+            },
+            {
+              "id": "b",
+              "text": "Sunglasses"
+            },
+            {
+              "id": "c",
+              "text": "Nothing special"
+            },
+            {
+              "id": "d",
+              "text": "Contact lenses only"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Splash goggles protect your eyes from spills and spatter."
+        },
+        {
+          "id": "saf2",
+          "type": "truefalse",
+          "text": "You may taste a chemical to find out what it is.",
+          "points": 1,
+          "correctAnswer": false,
+          "explanation": "Never taste anything in the lab."
+        },
+        {
+          "id": "saf3",
+          "type": "mcq",
+          "text": "Your sleeves are loose and your hair is long. What do you do?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Nothing, it is fine"
+            },
+            {
+              "id": "b",
+              "text": "Tie hair back and secure sleeves"
+            },
+            {
+              "id": "c",
+              "text": "Wear a hat"
+            },
+            {
+              "id": "d",
+              "text": "Ask a friend to hold it"
+            }
+          ],
+          "correctAnswer": "b",
+          "explanation": "Loose hair and clothing can catch fire or knock over glassware."
+        },
+        {
+          "id": "saf4",
+          "type": "mcq",
+          "text": "How do you move the hot metal from the boiling water?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "With tongs, over the sink or tray"
+            },
+            {
+              "id": "b",
+              "text": "With your fingers"
+            },
+            {
+              "id": "c",
+              "text": "With a wet cloth"
+            },
+            {
+              "id": "d",
+              "text": "You shake the beaker"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Use tongs and move it right away to the calorimeter."
+        }
+      ]
+    },
+    {
+      "id": "procedure",
+      "kind": "procedure",
+      "title": "Procedure",
+      "steps": [
+        "Find the mass of the metal and heat it in boiling water for 5 minutes. Record the water temperature as the temperature of the metal.",
+        "Put 50.0 g of cool water in a foam cup calorimeter and record its temperature.",
+        "Move the hot metal into the cup, put on the lid and stir gently.",
+        "Record the highest temperature reached.",
+        "Repeat with fresh water."
+      ]
+    },
+    {
+      "id": "data",
+      "kind": "data",
+      "title": "Data",
+      "trials": 2,
+      "rowLabel": "Trial",
+      "photos": true,
+      "columns": [
+        {
+          "id": "m_water",
+          "label": "Mass of water",
+          "unit": "g",
+          "type": "number",
+          "decimals": 1,
+          "sim": {
+            "base": 50,
+            "noisePct": 0.5
+          }
+        },
+        {
+          "id": "t_water",
+          "label": "Starting temperature of water",
+          "unit": "°C",
+          "type": "number",
+          "decimals": 1,
+          "sim": {
+            "base": 22,
+            "step": 0.3,
+            "noisePct": 0.5
+          }
+        },
+        {
+          "id": "m_metal",
+          "label": "Mass of metal",
+          "unit": "g",
+          "type": "number",
+          "decimals": 1,
+          "sim": {
+            "base": 25,
+            "noisePct": 0.3
+          }
+        },
+        {
+          "id": "t_metal",
+          "label": "Starting temperature of metal",
+          "unit": "°C",
+          "type": "number",
+          "decimals": 1,
+          "sim": {
+            "base": 99,
+            "noisePct": 0.3
+          }
+        },
+        {
+          "id": "t_final",
+          "label": "Final temperature",
+          "unit": "°C",
+          "type": "number",
+          "decimals": 1,
+          "sim": {
+            "base": 25.4,
+            "step": 0.2,
+            "noisePct": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "calculations",
+      "kind": "calculations",
+      "title": "Calculations",
+      "steps": [
+        {
+          "id": "q_water",
+          "label": "Heat gained by the water (c = 4.184 J/g°C)",
+          "formula": "m_water * 4.184 * (t_final - t_water)",
+          "unit": "J",
+          "tolerance": 2,
+          "perTrial": true
+        },
+        {
+          "id": "dt_metal",
+          "label": "Temperature change of the metal (positive)",
+          "formula": "t_metal - t_final",
+          "unit": "°C",
+          "tolerance": 1,
+          "perTrial": true
+        },
+        {
+          "id": "c_metal",
+          "label": "Specific heat of the metal",
+          "formula": "q_water / (m_metal * dt_metal)",
+          "unit": "J/g°C",
+          "tolerance": 3,
+          "perTrial": true,
+          "sigFigs": 3,
+          "reference": 0.385,
+          "hint": "The metal lost the heat the water gained."
+        },
+        {
+          "id": "avg_c",
+          "label": "Average specific heat",
+          "formula": "c_metal",
+          "unit": "J/g°C",
+          "tolerance": 3,
+          "perTrial": false,
+          "reference": 0.385
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "kind": "conclusion",
+      "title": "Conclusion and error analysis",
+      "prompts": [
+        {
+          "id": "c1",
+          "text": "Which metal does your specific heat point to? Give your percent error against the accepted value."
+        },
+        {
+          "id": "c2",
+          "text": "Some heat escaped to the air and the cup. Does that make your specific heat too high or too low? Explain."
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "data",
+      "label": "Data: complete, with units and the right precision",
+      "points": 4
+    },
+    {
+      "id": "calc",
+      "label": "Calculations: setup and units",
+      "points": 4
+    },
+    {
+      "id": "error",
+      "label": "Error analysis",
+      "points": 4
+    },
+    {
+      "id": "concl",
+      "label": "Conclusion supported by data",
+      "points": 3
+    }
+  ]
+}

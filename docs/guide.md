@@ -19,7 +19,7 @@ For updates the teacher gives you the test's current JSON; after the JSON block 
 1. Output strict JSON: double-quoted keys and strings, no `//` comments, no trailing commas.
 2. `code`: 2–32 characters, uppercase letters, digits, `-` or `_` (e.g. `CHEM-U3-QUIZ`). Must be unique among the teacher's tests.
 3. Every question needs a unique `id` (letters, digits, `-`, `_`). Use `q1`, `q2`, `q3`, …
-4. `type` must be one of the 42 type ids: `mcq`, `multi`, `numeric`, `formula`, `truefalse`, `matching`, `ordering`, `fillblank`, `lewis`, `structure`, `orbital`, `short`, `open`, `balance`, `econfig`, `ptable`, `sigfigs`, `categorize`, `hotspot`, `graph`, `multipart`, `naming`, `dropdown`, `dimensional`, `nuclear`, `reaction`, `vsepr`, `datatable`, `molarmass`, `imagechoice`, `particles`, `titration`, `estimate`, `ionicformula`, `ionbuilder`, `isotopemass`, `bohr`, `oxidation`, `solubility`, `heatcurve`, `gaslaw`, `molbuild`. See [The question types](#the-question-types).
+4. `type` must be one of the 52 type ids: `mcq`, `multi`, `numeric`, `formula`, `truefalse`, `matching`, `ordering`, `fillblank`, `lewis`, `structure`, `orbital`, `short`, `open`, `balance`, `econfig`, `ptable`, `sigfigs`, `categorize`, `hotspot`, `graph`, `multipart`, `naming`, `dropdown`, `dimensional`, `nuclear`, `reaction`, `vsepr`, `datatable`, `molarmass`, `imagechoice`, `particles`, `titration`, `estimate`, `ionicformula`, `ionbuilder`, `isotopemass`, `bohr`, `oxidation`, `solubility`, `heatcurve`, `gaslaw`, `molbuild`, `stoich`, `empirical`, `instrument`, `density`, `percenterror`, `precision`, `trend`, `polarity`, `imf`, `sketch`. See [The question types](#the-question-types).
 5. `points` must be a number greater than 0.
 6. Option ids (`mcq`, `multi`), item ids (`matching`, `ordering`), blank ids (`fillblank`) and atom ids (`structure`) must be unique **within that question**. Use `a`, `b`, `c`, `d` for options.
 7. `correctAnswer` must refer to ids that exist in the question (see each type below).
@@ -165,6 +165,16 @@ A reference pane appears beside the questions on wide screens (stacked or collap
 | label the parts of a heating or cooling curve | `heatcurve` |
 | set up and solve a gas-law problem | `gaslaw` |
 | build a molecule from atoms and bonds | `molbuild` |
+| work a stoichiometry problem step by step (mass-mass, mass-volume, molarity, limiting reactant, percent yield) | `stoich` |
+| find percent composition, an empirical formula or a molecular formula step by step | `empirical` |
+| read a cylinder, buret, thermometer, ruler or balance, with one estimated digit | `instrument` |
+| solve density, use water displacement, or say whether an object sinks or floats | `density` |
+| calculate percent error | `percenterror` |
+| tell accurate from precise on a dart board, or place darts that are one but not the other | `precision` |
+| rank elements by radius, ionization energy or electronegativity and give the reason | `trend` |
+| classify bonds as nonpolar, polar or ionic, or decide if a molecule is polar | `polarity` |
+| name the strongest intermolecular force, or rank substances by boiling point | `imf` |
+| draw a structure, diagram or graph (teacher graded) | `sketch` |
 
 ---
 
@@ -173,7 +183,7 @@ A reference pane appears beside the questions on wide screens (stacked or collap
 | Field | Required | Notes |
 |---|---|---|
 | `id` | yes | Unique in the test. `q1`, `q2`, … |
-| `type` | yes | One of the 42 types in [The question types](#the-question-types). |
+| `type` | yes | One of the 52 types in [The question types](#the-question-types). |
 | `text` | yes | The question. Supports math, see [Writing chemistry and math](#writing-chemistry-and-math). |
 | `points` | no | Number > 0. Default `1`. |
 | `explanation` | no | Shown in the student review after submitting (if `showCorrectAnswers` is on). Strongly recommended. |
@@ -187,6 +197,14 @@ A reference pane appears beside the questions on wide screens (stacked or collap
 ## Optional question features
 
 These are optional and off by default. Old tests keep working unchanged.
+
+### Show your work
+
+Any numeric-style question (`numeric`, `sigfigs`, `dimensional`, `molarmass`, `gaslaw`, `stoich`, `empirical`, `density`, `percenterror`, `multipart` and others) can add `"showWork": true`. Students get a small drawing area under the answer for their working. It is saved with the answer and teachers see it in grading; it is never auto-graded.
+
+### Scientific notation
+
+Number boxes accept `6.02e23`, `6.02 x 10^23` and `6.02 × 10^23` and show the answer as `6.02 × 10²³`. Write keys in any of those forms.
 
 ### Explanation
 
@@ -239,7 +257,7 @@ If a name is not a tag yet, a dialog titled "Some tags are new" lists them. You 
 
 ## The question types
 
-There are 42 question types, listed here in one order. Use the type id in the `type` field.
+There are 52 question types, listed here in one order. Use the type id in the `type` field.
 
 1. `mcq`: Multiple choice
 2. `multi`: Multiple select
@@ -283,6 +301,16 @@ There are 42 question types, listed here in one order. Use the type id in the `t
 40. `heatcurve`: Heating or cooling curve
 41. `gaslaw`: Gas-law setup
 42. `molbuild`: Molecule builder
+43. `stoich`: Stoichiometry
+44. `empirical`: Percent composition, empirical and molecular formulas
+45. `instrument`: Read an instrument
+46. `density`: Density
+47. `percenterror`: Percent error
+48. `precision`: Accuracy and precision
+49. `trend`: Periodic trends
+50. `polarity`: Bond and molecule polarity
+51. `imf`: Intermolecular forces
+52. `sketch`: Sketch
 
 ### 1. `mcq`: multiple choice (one answer)
 
@@ -1040,6 +1068,86 @@ Students build a molecule by placing atoms and bonds. `atoms` lists the element 
 { "id": "q16", "type": "molbuild", "points": 2, "text": "Build carbon dioxide.", "atoms": ["C", "O", "O"], "bonds": [[0, 1, 2], [0, 2, 2]] }
 ```
 
+### 43. `stoich`: stoichiometry (step by step)
+
+Stoichiometry worked as step cards: balance the equation, molar mass and moles of the given substance, mole ratio, moles of the target, then the final answer. `mode` is `mass-mass`, `mass-volume` (gas at STP, 22.4 L/mol), `molarity` (add `solution: { volumeL }`), `limiting` (add `given2`; the student also names the limiting reactant) or `percent-yield` (add `actual: { value, unit }`). `equation` need not be balanced. `given.unit` is `g`, `mol` or `L`. `tolerance` is a relative percentage (default 1) and `sigFigs` sets the digits the final answer must show. Each step is graded and an early slip costs only that step, because later steps are graded against the student's own earlier value. `guide: false` shows only the final answer box (all or nothing). `vary` gives each student different numbers (`{m}` in the text), as in `gaslaw`. Do not give a molar mass or a ratio in the text if the steps ask for it.
+
+```json
+{"id": "q17", "type": "stoich", "text": "Hydrogen burns in oxygen to make water. How many grams of water form from 4.00 g of hydrogen?", "points": 6, "equation": "H2 + O2 -> H2O", "mode": "mass-mass", "given": {"species": "H2", "value": "4.00", "unit": "g"}, "target": "H2O", "tolerance": 1, "guide": true, "explanation": "2 H2 + O2 → 2 H2O. 4.00 g ÷ 2.02 g/mol = 1.98 mol H2; the mole ratio H2O to H2 is 1; 1.98 mol × 18.02 g/mol = 35.7 g."}
+```
+
+### 44. `empirical`: percent composition and formulas (step by step)
+
+Percent composition, empirical formulas and molecular formulas, worked as step cards. `mode` is `percent` (give `formula`; the student finds each element's percent), `empirical` (give `data: [{ element, value }]` with `dataType` `percent` or `mass`; the student gets moles, the ratio, a multiplier and the formula) or `molecular` (give `empirical` and `molarMass`). A ratio such as 1.5 must be multiplied by a whole number, not rounded, and the student sees a clear message when they round it. `tolerance` is a relative percentage (default 1); `sigFigs` applies to percent answers. `guide: false` shows only the final answer. `compounds` draws one compound per student and makes its data with a small error.
+
+```json
+{"id": "q18", "type": "empirical", "text": "An iron oxide is 69.94 % iron and 30.06 % oxygen by mass. What is its empirical formula?", "points": 6, "mode": "empirical", "dataType": "percent", "data": [{"element": "Fe", "value": "69.94"}, {"element": "O", "value": "30.06"}], "tolerance": 1, "guide": true, "explanation": "Assume 100 g: 1.252 mol Fe and 1.879 mol O. Divide by the smaller: 1 and 1.5. 1.5 is not whole, so multiply both by 2: Fe2O3."}
+```
+
+### 45. `instrument`: read an instrument
+
+The student reads a drawn measuring instrument. `instrument` is `cylinder`, `ruler`, `thermometer`, `buret`, `balance-beam` or `balance-digital`. `value` is the true reading, `min` and `max` the ends of the scale, `smallest` the smallest division (for `balance-digital`, the last digit shown) and `unit` the unit. The student scores 60% for a reading within half the smallest division and 40% more for writing exactly one estimated digit past it (a digital balance has nothing to estimate: the student copies the shown digits). `vary` makes the reading differ per student (`{v}` in `value`, the text and the explanation). Phones can tap the drawing to zoom.
+
+```json
+{"id": "q19", "type": "instrument", "text": "Read the volume of liquid in the graduated cylinder. Record every certain digit and one estimated digit.", "points": 2, "instrument": "cylinder", "value": 23.4, "min": 0, "max": 50, "smallest": 1, "unit": "mL", "explanation": "The scale is marked every 1 mL, so write the certain digits and estimate one more: tenths of a millilitre. Read at the bottom of the meniscus."}
+```
+
+### 46. `density`: density, displacement and sink or float
+
+Mass, volume and density. `mode: "solve"` gives two of `mass`, `volume` and `density` as text (keep trailing zeros) and the student finds `unknown`; `units` names the three units. `mode: "displacement"` shows a graduated cylinder before and after an object goes in (`before`, `after`, `cylinder: { min, max, smallest }`) with the object's `mass`; the student finds the volume, then the density (graded against their own volume). `mode: "sinkfloat"` gives `mass`, `volume` and `fluidDensity` (named by `fluid`); the student says sink or float and, with `askDensity`, the density. Score: value 60%, unit 20%, significant figures 20% when `sigFigs` is set. `vary` works as in `gaslaw`.
+
+```json
+{"id": "q20", "type": "density", "text": "A metal sample has a mass of 54.0 g and a volume of 20.0 mL. What is its density?", "points": 5, "mode": "solve", "unknown": "density", "mass": "54.0", "volume": "20.0", "density": "", "units": {"mass": "g", "volume": "mL", "density": "g/mL"}, "tolerance": 1, "sigFigs": 3, "explanation": "Density is mass divided by volume: 54.0 g / 20.0 mL = 2.70 g/mL."}
+```
+
+### 47. `percenterror`: percent error
+
+Percent error of a measurement: `experimental` and `accepted` as text and a `unit`. With `signed: false` the answer is the absolute value; with `signed: true` the sign is kept and the wrong sign loses half the value credit. `tolerance` is a relative percentage (default 1) and `sigFigs` adds a significant figures check worth 30%. `vary` makes the numbers differ per student.
+
+```json
+{"id": "q21", "type": "percenterror", "text": "A student measures the acceleration due to gravity as 9.52 m/s². The accepted value is 9.81 m/s². What is the percent error?", "points": 3, "experimental": "9.52", "accepted": "9.81", "unit": "m/s²", "signed": false, "tolerance": 1, "sigFigs": 2, "explanation": "|9.52 − 9.81| / 9.81 × 100 = 3.0 %."}
+```
+
+### 48. `precision`: accuracy and precision on a dart board
+
+A dart-board target (radius 1, bullseye at `[0, 0]`, x to the right, y up). `mode: "classify"` gives `targets: [{ hits: [[x, y], ...] }]` and the student says for every target whether it is accurate and whether it is precise. `mode: "place"` gives `request` (`accurate-precise`, `precise-not-accurate`, `accurate-not-precise` or `neither`) and `hitsRequired`, and the student places the hits by clicking or with the arrow keys and Enter. A target is accurate when the middle of the hits is within `accurateWithin` (default 0.3) of the bullseye and precise when the hits are within `preciseWithin` (default 0.3) of each other. The editor shows both measures for every target you draw.
+
+```json
+{"id": "q22", "type": "precision", "text": "Each target shows where four darts landed. For every target, say whether the throws are accurate, precise, both or neither.", "points": 4, "mode": "classify", "targets": [{"hits": [[0.05, 0.02], [-0.04, 0.06], [0.02, -0.05], [-0.03, -0.03]]}, {"hits": [[0.6, 0.52], [0.66, 0.58], [0.58, 0.62], [0.64, 0.5]]}, {"hits": [[0.6, 0], [-0.6, 0.05], [0, 0.65], [0.02, -0.6]]}, {"hits": [[0.7, 0.6], [-0.1, 0.8], [0.5, -0.2], [0.2, 0.3]]}], "explanation": "Accurate means close to the bullseye on average. Precise means the hits are close to each other."}
+```
+
+### 49. `trend`: periodic trends
+
+`property` is `radius`, `ionization`, `electronegativity` or `ionicRadius`. `mode: "rank"` gives `items` (element symbols or ions) and a `direction` (`increasing` or `decreasing`); the student orders them and, when `reasons` is true, picks the reason (more protons, more shells or the same electron count). The key and the reason are worked out by code from the element data, so do not write them. `mode: "arrows"` asks for the direction of the trend across a period and down a group. Score: order 70% and reason 30%.
+
+```json
+{"id": "q23", "type": "trend", "text": "Rank these period 3 elements from smallest to largest atomic radius, then say why.", "points": 4, "mode": "rank", "property": "radius", "direction": "increasing", "reasons": true, "items": ["Na", "Mg", "Al", "Cl"], "explanation": "Radius decreases across a period: more protons pull the same shell closer."}
+```
+
+### 50. `polarity`: bond and molecule polarity
+
+`mode: "bond"` gives `pairs: [["H", "Cl"], ...]`; the student classifies each bond as nonpolar covalent, polar covalent or ionic from the electronegativity difference (`thresholds: { nonpolar: 0.4, ionic: 1.7 }` by default) and, with `marking: true`, marks the partly negative atom. `mode: "molecule"` gives `formula`, `shape` and the bonds in `pairs`; the student names the shape and says polar or nonpolar, which code decides from the shape and the bonds. `showValues` shows the electronegativity values.
+
+```json
+{"id": "q24", "type": "polarity", "text": "Classify each bond. For each polar bond, mark the atom that is partly negative.", "points": 4, "mode": "bond", "pairs": [["H", "Cl"], ["C", "H"], ["Na", "Cl"], ["O", "H"]], "marking": true, "showValues": true, "thresholds": {"nonpolar": 0.4, "ionic": 1.7}, "explanation": "Compare the electronegativity difference: below 0.4 nonpolar covalent, 0.4 to 1.7 polar covalent, above 1.7 ionic."}
+```
+
+### 51. `imf`: intermolecular forces
+
+`substances: [{ formula, name? }]`. `mode: "strongest"`: the student names the strongest intermolecular force in each substance (London dispersion, dipole-dipole, hydrogen bonding or ion-dipole for an ionic compound in water). `mode: "rank"`: the student orders the substances from lowest to highest boiling point and says why. Code decides the key from the formula; for a substance it does not know, or one it gets wrong, set `imf` (`london`, `dipole`, `hbond` or `iondipole`) and `bp` (degrees Celsius) on the substance in the editor.
+
+```json
+{"id": "q25", "type": "imf", "text": "What is the strongest intermolecular force in each substance? Ionic compounds are in water.", "points": 4, "mode": "strongest", "substances": [{"formula": "CH4"}, {"formula": "HCl"}, {"formula": "CH3OH"}, {"formula": "NaCl"}], "explanation": "Nonpolar molecules have London forces, polar molecules add dipole-dipole forces, H bonded to N, O or F gives hydrogen bonding, and ions in water attract the polar water molecules."}
+```
+
+### 52. `sketch`: sketch (student drawing, teacher graded)
+
+The student draws the answer with a pen, highlighter, eraser, line, arrow, rectangle, ellipse or text, using a mouse, touch or stylus, or the keyboard tools. `background` is `blank`, `grid`, `axes` (with `axes: { xLabel, yLabel, xMax, yMax }`) or `image` (with `backgroundImage: { url, alt }`; the question's own `image` is the picture beside the prompt). `tools` limits the tools. `rubric: [{ text, points }]` is what the teacher scores against, and `sampleNote` is a hint for the teacher. Teacher graded: it scores 0 with Needs grading until a teacher marks the drawing up in red and gives points. Students add a short text description for screen readers; teachers see it in grading.
+
+```json
+{"id": "q26", "type": "sketch", "text": "Draw a water molecule and label it.", "points": 4, "background": "grid", "axes": {"xLabel": "x", "yLabel": "y", "xMax": 10, "yMax": 10}, "tools": ["pen", "highlighter", "eraser", "line", "arrow", "rect", "ellipse", "text"], "sampleNote": "Bent shape, two hydrogens on one oxygen.", "rubric": [{"text": "Shows two hydrogens bonded to one oxygen", "points": 2}, {"text": "Bent shape and label", "points": 2}]}
+```
+
 ## Writing chemistry and math
 
 All formatting is **LaTeX rendered with KaTeX** (plus the mhchem extension for chemistry). Questions and the Resources tab use exactly the same rules. There is no Markdown or HTML: `**bold**`, `<b>` and `<br>` show up as literal characters.
@@ -1660,6 +1768,7 @@ Students can practise a test in game-style modes. Practice never changes the gra
 | `quizshow` | Quiz show |
 | `race` | Race |
 | `bingo` | Bingo |
+| `adaptive` | Adaptive practice (picks questions from the student's weak skills; needs tagged questions) |
 
 Use `games` in the test to offer only some of them. Their settings are in `gameOptions`: number of questions, time (per question or in total), lives, power-ups (50/50, Freeze, Skip, Hint), untimed play, question types, sound, and an optional class **leaderboard** (`"leaderboard": true`, with names shown as `"real"` or `"nicknames"`). Practice scores are worked out in the browser, so the leaderboard is for fun, never for grades.
 
@@ -1667,6 +1776,24 @@ Use `games` in the test to offer only some of them. Their settings are in `gameO
 
 Grade by question, bulk release and retake, print test (A/B), duplicate a test (Version B), per-question gradebook CSV, **Regrade** (after fixing an answer key; overrides are kept), **Question bank** (shared by all admins, with tags, and insert copies into tests), **Import** (plain text, CSV, Google Forms) and **templates** per unit, **Live monitor** (who is working, idle or done; refreshes every 30 seconds), **Classes**, **Accommodations**, **Tags**, optional **release emails**, and **backup / restore** (Settings → Platform).
 
+## What is new in 8.1
+
+These are teacher and student features, not test JSON. Each one has a short how-to here; the release notes are in `changelog/8.1.0.md`.
+
+- **Gradebook** (Admin, per class): categories with weights, drop lowest, excused work, a letter scale, a **late policy** (students see it before they hand in late work) and **standards mode** (each tag graded 1 to 4). Export a spreadsheet or Google Classroom's import format. Needs the 8.1 backend to save on the server; without it edits stay in this browser and a notice says so.
+- **Mastery and skills**: students open **My skills** (Not started, Developing, Proficient, Mastered, with decay and spaced review). Teachers open **Skills heat map**, pick a class, see the wrong answers behind a cell and assign practice. Tag every question: mastery follows tags.
+- **Item analysis** (on a test): difficulty, discrimination, option counts, common wrong answers, reliability and flags such as "May be keyed wrong". **Give everyone credit** or **Drop question** regrades in one step.
+- **Feedback after tests**: tips for common mistakes (built-in rules, or your own `"wrongAnswers": [{ "match": "…", "message": "…" }]` on a question), **worked solutions** (a question's `"solution"` text, with `{placeholders}` replaced by the student's own numbers), **Try one like this** and **Mistakes by skill**. Set when students see each one under the test's feedback settings (`feedbackTiming` and the feedback toggles).
+- **Study hub**: day-by-day plan for each upcoming test, printable review sheet, timed practice test (never graded), mistake notebook, weekly goal. **Portfolio**: growth chart, reflections, printable report, and **test corrections** for part of the points back when the teacher turns them on (teachers review them under Portfolio).
+- **Live sessions** (Admin, Live): choose a test and a class, share the short join code, show one question at a time, reveal an anonymous answer chart and move on together. Projector view, optional leaderboard and team mode. Limits: 60 questions, 200 students, 5 open sessions per teacher.
+- **Lab notebooks** (Admin, Labs): build a lab from a template (pre-lab, safety check before the data table opens, data with units and sig figs, calculations checked against the student's own data, graph, photos, conclusion). Groups share one notebook with a log of who changed what. Grade with a rubric; grades reach students only after you return them.
+- **Guardian updates** (Admin, Guardians): add guardian emails by hand, CSV or Classroom import, preview the weekly or every-other-week digest in English or Spanish, send a test, and let guardians unsubscribe. The read-only guardian page needs no sign-in. Sends use your Google mail quota (see DEPLOYMENT.md).
+- **Unit planner and library**: lay out a unit on a calendar and publish every assignment at once, or copy last year's unit to a new class skipping weekends and holidays. In the Library, select several tests to assign, retag, move to a folder, archive or duplicate.
+- **Differentiated assignments**: give a group extra time, fewer choices or read-aloud in one step. **Comfort accommodations**: per-student switches for focus mode, line reader, spacing and the other comfort tools; breaks stop the clock.
+- **Explorer**: 3D molecules with bond angles, lone pairs and polarity, and a periodic table with trend heat maps. Attach it to a test as a reference with guiding questions (`tools.explorer`, on by default).
+- **Command palette**: Ctrl+K (Cmd+K) finds tests, students, classes and pages and runs actions. `?` lists shortcuts; `G` then a letter jumps between sections.
+- **Chem Scheduler**: any start and end time, preset locations, recurring sessions that skip holidays, waitlist, session notes with attendance, volunteer hours with a certificate, reminders a day and an hour before, and a tutor workspace (prep card per student, whiteboard, quick practice, resources).
+
 ## Student tools
 
-Per test (`tools`): scientific calculator, units & constants, scratchpad (saved with progress, never submitted), highlighter / strike-out, read-aloud (also an accommodation), flag a question with a note to the teacher (shown in Grading), offline banner, font size and dyslexia-friendly spacing (Settings popover), "My dashboard" on the landing page, and "Review my mistakes" after release (see [Practice modes](#practice-modes)).
+Per test (`tools`): scientific calculator, units & constants, scratchpad (saved with progress, never submitted), highlighter / strike-out, read-aloud (also an accommodation), flag a question with a note to the teacher (shown in Grading), offline banner, font size and dyslexia-friendly spacing (Settings popover), "My dashboard" on the landing page, **comfort options** (focus mode, line reader, letter and line spacing, larger formulas, high-contrast paper, dyslexia-friendly font, cross out answer options), read-aloud that says formulas correctly, breaks that stop the clock, and "Review my mistakes" after release (see [Practice modes](#practice-modes)).

@@ -17,7 +17,10 @@ import { assignmentsRes, statusRes, STATUS, studentHref } from './hub/data.js';
 import { resultsResource } from './data.js';
 import { normalizeRow, STATUS as SUB } from './stats.js';
 import { commentBody } from '../comment-view.js';
+import { isInkKey } from '../../lib/sketch-strokes.js';
 import { tagSummary } from '../tag-summary.js';
+import { correctionsPanel } from './portfolio-admin.js';
+import { stalledStudents } from '../../lib/portfolio.js';
 
 const emailParam = () => (new URLSearchParams(location.search).get('email') || '').trim().toLowerCase();
 const mono = (t) => h('span', { class: 'as-mono' }, t);
@@ -59,6 +62,7 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
   let alive = true;
   const body = h('div', { class: 'stack' }, skeleton(4));
   const el = h('div', { class: ['stack', 'admin-student', inPanel && 'admin-student--panel'], dataset: { testid: 'student-view' } }, body);
+  const corrections = email ? correctionsPanel(ctx, email) : null; // one panel for every repaint of the overview
 
   const section = (title, testid, ...kids) => h('section', { class: 'as-card', dataset: { testid } }, h('h3', { class: 'as-h' }, title), ...kids);
   const table = (heads, rows, testid) => h('div', { class: 'adm-table-wrap' }, h('table', { class: 'adm-table', dataset: { testid } },
@@ -87,13 +91,13 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
 
   // Teacher feedback from the submissions: comments per question (with the question) and private notes.
   function feedbackCard(rows, tests) {
-    const items = rows.filter((r) => Object.values(r.comments || {}).some((c) => String(c || '').trim()) || String(r.teacher_note || '').trim());
+    const items = rows.filter((r) => Object.entries(r.comments || {}).some(([k, c]) => !isInkKey(k) && String(c || '').trim()) || String(r.teacher_note || '').trim());
     if (!items.length) return section('Feedback', 'student-feedback', h('p', { class: 'muted' }, 'No comments or notes yet.'));
     return section('Feedback', 'student-feedback', h('ul', { class: 'as-fb' }, items.map((r) => {
       const qs = (r.auto_responses || []);
       const test = tests.get(r.test_code);
       const order = test ? test.questions.map((q) => String(q.id)) : qs.map((x) => String(x.questionId));
-      const comments = Object.entries(r.comments || {}).filter(([, c]) => String(c || '').trim())
+      const comments = Object.entries(r.comments || {}).filter(([k, c]) => !isInkKey(k) && String(c || '').trim())
         .sort(([a], [b]) => order.indexOf(String(a)) - order.indexOf(String(b)));
       return h('li', { class: 'as-fb__item', dataset: { testid: 'student-feedback-item' } },
         h('div', { class: 'as-fb__head' }, h('span', { class: 'as-tile' }, r.test_code), h('strong', {}, r.test_title || ''),
@@ -108,6 +112,13 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
         })) : null,
         String(r.teacher_note || '').trim() ? h('p', { class: 'as-fb__note' }, h('span', { class: 'field__label' }, 'Private note (teachers only)'), ' ', r.teacher_note) : null);
     })));
+  }
+
+  // Shown when the last four scores are flat or falling and below the pass mark (js/lib/portfolio.js).
+  function growthNotice(subs) {
+    const s = stalledStudents(subs.filter((r) => r.status !== SUB.EXTRA))[0];
+    return s ? h('p', { class: 'notice notice--warning', role: 'note', dataset: { testid: 'student-growth-stalled' } }, icon('alert'),
+      h('span', {}, `Growth has stalled: the last four scores were ${s.scores.map((x) => `${Math.round(x)}%`).join(', ')}, below the pass mark.`)) : null;
   }
 
   function paint(d, assigns, subs, tests) {
@@ -138,7 +149,9 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
         h('td', {}, h('span', { class: 'as-tile' }, r.testCode), ' ', r.title), h('td', { class: 'adm-td-nowrap' }, fmtDate(r.submittedAt)), h('td', {}, r.status || '—'),
         h('td', { class: 'adm-td-nowrap' }, r.scoreAchieved !== undefined && r.scoreAchieved !== null ? [mono(`${round2(r.scoreAchieved)} / ${round2(r.scoreTotal)} `), r.percentage !== undefined && !/needs/i.test(r.status || '') ? gradeBadge(r.percentage, `${round2(r.percentage)}%`) : null] : '—'),
         h('td', {}, feedbackState(r)))), 'student-results') : h('p', { class: 'muted' }, 'No submissions yet')),
+      growthNotice(subs),
       feedbackCard(subs, tests),
+      corrections,
       topics ? h('div', { class: 'as-card' }, topics) : null,
       section('In progress', 'student-attempts-card', attempts.length ? table(['Test', 'Mode', 'Done', 'Updated'], attempts.map((a) => h('tr', {},
         h('td', {}, h('span', { class: 'as-tile' }, a.code)), h('td', {}, a.mode || '—'), h('td', {}, mono(`${Math.round(a.percentDone || 0)}%`)), h('td', {}, a.updatedAt ? fmtDate(a.updatedAt) : '—'))), 'student-attempts') : h('p', { class: 'muted', dataset: { testid: 'student-attempts' } }, 'Nothing in progress')),
@@ -192,7 +205,7 @@ export function studentOverview(ctx, email, { inPanel = false, onOpenPage } = {}
   else load().catch((e) => toast(e.message, { type: 'error' }));
   if (inPanel && onOpenPage) el.prepend(h('div', { class: 'row' }, h('span', { class: 'spacer' }),
     h('a', { class: 'btn btn--ghost btn--sm', href: studentHref(email), dataset: { testid: 'student-open-page' }, on: { click: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); onOpenPage(); } } }, 'Open full page', icon('right', { size: 14 }))));
-  return { el, cleanup: () => { alive = false; } };
+  return { el, cleanup: () => { alive = false; corrections?.cleanup?.(); } };
 }
 
 /** Full page: ?admin=true&section=student&email= */

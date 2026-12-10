@@ -9,7 +9,7 @@
 // Every URL is relative to the worker's scope, because Pages serves the site under /ChemistryWorks/.
 // Stamped by scripts/build-sw-list.mjs. sw.js changes on every release, so every browser sees the update, and the
 // versioned import URL can never come from a stale HTTP cache (older registrations allowed that for imports).
-const SW_VERSION = '8.0.0';
+const SW_VERSION = '8.1.0';
 importScripts(`sw-list.js?v=${SW_VERSION}`);
 
 const { version, files } = self.CW_SW;

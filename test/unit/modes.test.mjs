@@ -34,8 +34,8 @@ const fakeAttempt = (map = {}, shows = true) => ({
   isAnswered: (id) => id in map, showsCorrectness: () => shows, resultFor: (id) => ({ correct: map[id] ?? null }),
 });
 
-test('registry: twelve modes in order, study first', () => {
-  assert.equal(MODES.length, 12);
+test('registry: thirteen modes in order, study first', () => {
+  assert.equal(MODES.length, 13);
   assert.deepEqual(MODES.map((m) => m.id), MODE_IDS.slice().sort((a, b) => modeById(a).order - modeById(b).order));
   assert.equal(MODES[0].id, 'study');
   assert.ok(isModeId('bingo') && !isModeId('nope'));
@@ -61,7 +61,7 @@ test('modesForTest: a test without gameMode offers Study only', () => {
 });
 
 test('modesForTest: gameMode on offers every mode, limited by gameOptions.games', () => {
-  assert.equal(modesForTest(mkTest()).length, 12);
+  assert.equal(modesForTest(mkTest()).length, 13);
   const limited = modesForTest(mkTest({ gameOptions: { games: ['classic', 'tower', 'removed-mode'] } })).map((r) => r.mode.id);
   assert.deepEqual(limited, ['study', 'classic', 'tower']);
 });

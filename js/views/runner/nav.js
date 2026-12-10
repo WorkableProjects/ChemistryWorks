@@ -1,6 +1,6 @@
 // Runner navigation: chrome refresh, answer and flag updates, moving between questions, and focus/scroll modes.
 
-import { icon, renderMath, prefersReducedMotion } from '../../ui.js';
+import { h, icon, renderMath, prefersReducedMotion } from '../../ui.js';
 import { isAnswered } from '../../lib/grading.js';
 
 /** Updates the progress bar, counts, navigator tiles and the prev/next buttons. */
@@ -32,13 +32,14 @@ function makeUpdateChrome(rt) {
       if (i === state.index) t.setAttribute('aria-current', 'step'); else t.removeAttribute('aria-current');
       t.setAttribute('aria-label', `Question ${i + 1}: ${a ? 'answered' : 'unanswered'}${f ? ', flagged' : ''}`);
     });
-    if (rt.qnavLabel) rt.qnavLabel.textContent = `Question ${state.index + 1} of ${total}`;
+    // "Question" hides on narrow phones (CSS), the screen reader name stays "Question 3 of 29".
+    if (rt.qnavLabel) rt.qnavLabel.replaceChildren(h('span', { class: 'runner-qnav__word' }, 'Question '), `${state.index + 1} of ${total}`);
     rt.prevBtn.disabled = state.index <= 0;
     const last = state.index >= total - 1;
-    rt.nextLabel.textContent = last ? 'Review & submit' : 'Next';
+    rt.nextLabel.replaceChildren(...(last ? ['Review', h('span', { class: 'runner-next__more' }, ' & submit')] : ['Next']));
     rt.nextIcon.replaceChildren(icon(last ? 'check' : 'right'));
-    rt.nextBtn.classList.toggle('btn--success', last);
-    rt.nextBtn.classList.toggle('btn--primary', !last);
+    // The last question keeps the same accent button; its label changes, and the bar drops the duplicate Submit on phones.
+    rt.footer.dataset.last = String(last);
   };
 }
 
@@ -102,6 +103,7 @@ function makeMover(rt) {
     }
     currentEl = el;
     renderMath(el);
+    cards[i].marks?.refresh(); // highlights are painted after the math is drawn
   }
 
   function goTo(target, opts = {}) {
@@ -116,6 +118,7 @@ function makeMover(rt) {
       cards[i].el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     }
     rt.updateChrome();
+    rt.trackQuestion?.(i);
     if (changed) {
       rt.persist();
       rt.announcer.textContent = `Question ${i + 1} of ${total}`;
@@ -163,6 +166,7 @@ function makeMover(rt) {
     rt.modeLabel.textContent = state.mode === 'focus' ? 'Scroll view' : 'Focus view';
     rt.modeBtn?.setAttribute('aria-label', state.mode === 'focus' ? 'Switch to scroll view' : 'Switch to focus view');
     rt.updateChrome();
+    rt.trackQuestion?.(state.index);
   }
 
   function setMode(m) {

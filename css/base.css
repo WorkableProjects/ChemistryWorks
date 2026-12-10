@@ -147,6 +147,18 @@
 
   --header-h: 60px;
   --touch: 44px;
+
+  /* Type scale (one for the student app, admin and Chem Scheduler) and weights */
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 30px; --fs-4xl: 36px;
+  --fw-regular: 400; --fw-medium: 500; --fw-strong: 600; --fw-bold: 700;
+  --radius-xs: 6px;
+  --radius-card: var(--radius);
+  --radius-panel: var(--radius-lg);
+  --shadow-1: var(--shadow);
+  --shadow-2: 0 4px 12px rgba(0, 34, 79, 0.08);
+  --shadow-3: 0 12px 32px rgba(0, 34, 79, 0.14);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --icon-stroke: 2; /* every icon() is drawn with this one stroke width */
   color-scheme: light;
 }
 
@@ -370,10 +382,12 @@ img { max-width: 100%; }
 
 .card__title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
 .notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); font-size: 14px; }
+.notice[hidden] { display: none; } /* .notice sets display: flex, which would otherwise override the hidden attribute */
 .notice--info { background: var(--primary-soft); color: var(--primary-ink); }
 .notice--success { background: var(--success-soft); color: var(--success-ink); }
 .notice--warning { background: var(--warning-soft); color: var(--warning-ink); }
 .notice--error { background: var(--danger-soft); color: var(--danger-ink); }
+.notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg-sunken); color: var(--text-muted); }
 .pill--primary { background: var(--primary-soft); color: var(--primary-ink); }
 .pill--success { background: var(--success-soft); color: var(--success-ink); }
@@ -459,7 +473,7 @@ img { max-width: 100%; }
   opacity: 0; transition: opacity var(--dur-base) var(--ease);
 }
 .modal-overlay.is-open { opacity: 1; }
-.modal {
+.modal, .dialog {
   width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto;
   background: var(--bg-elev); border-radius: var(--radius-xl); padding: 26px; box-shadow: var(--shadow-lg);
   transform: scale(0.97); transition: transform var(--dur-base) var(--ease-out);
@@ -467,7 +481,7 @@ img { max-width: 100%; }
 .modal--wide { width: min(760px, 100%); }
 .modal-overlay.is-open .modal { transform: none; }
 .modal-overlay--drawer { place-items: stretch end; padding: 0; }
-.modal--drawer { width: min(880px, 100%); height: 100%; max-height: none; border-radius: var(--radius-xl) 0 0 var(--radius-xl); padding: 0 24px 24px; transform: translateX(40px); }
+.modal--drawer, .sheet { width: min(880px, 100%); height: 100%; max-height: none; border-radius: var(--radius-xl) 0 0 var(--radius-xl); padding: 0 24px 24px; transform: translateX(40px); }
 .modal--drawer:focus { outline: none; }
 .modal__bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; margin: 0 -24px 12px; padding: 16px 24px 12px; background: var(--bg-elev); border-bottom: 1px solid var(--border); }
 .modal__bar .modal__title { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -560,7 +574,7 @@ body[data-view="runner"] .toast-root { bottom: 88px; }
 .changelog__summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-fast) var(--ease); flex: none; }
 .changelog__entry[open] > .changelog__summary::before { transform: rotate(45deg); }
 .changelog__ver { font-family: var(--font-display); font-weight: 600; }
-.changelog__badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft, var(--bg-sunken)); color: var(--primary); }
+.changelog__badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); }
 .changelog__date { margin-left: auto; font-size: 12px; color: var(--text-faint); }
 .changelog__body { padding: 0 14px 12px 31px; font-size: 14px; }
 .changelog__body p { margin: 6px 0; }
@@ -665,7 +679,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 
 input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 
-/* ---------- Chem Scheduler tokens (design system v2; components in css/scheduler.css) ---------- */
+/* ---------- Chem Scheduler tokens (components in css/scheduler.css) ----------
+   One token set: --cs-* are aliases of the shared names above (kept so scheduler.css and the saved docs keep working; new code
+   should use the shared names). Only the scheduler's own calendar palette and its neutral ramp are defined here. */
 :root {
   /* Brand (shared with ChemWorks) */
   --cs-navy: #00224F;
@@ -688,8 +704,8 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-bg: var(--cs-n-25);
   --cs-surface: var(--cs-n-0);
   --cs-surface-2: var(--cs-n-50);
-  --cs-border: rgb(11 31 58 / 0.10);
-  --cs-border-strong: rgb(11 31 58 / 0.20);
+  --cs-border: color-mix(in srgb, var(--cs-n-900) 10%, transparent);
+  --cs-border-strong: color-mix(in srgb, var(--cs-n-900) 20%, transparent);
   --cs-control-border: #7A889B; /* 3.5:1, WCAG 1.4.11 */
   --cs-text: var(--cs-n-900);       /* 16.5:1 */
   --cs-text-2: var(--cs-n-600);     /* 7.1:1 */
@@ -705,9 +721,9 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-open: var(--cs-teal-ink);    --cs-open-soft: var(--cs-teal-soft);
   --cs-booked: var(--cs-navy);      --cs-booked-soft: #E3ECF7;
   --cs-holiday: #8A5A00;            --cs-holiday-soft: #FBF1D9;   /* holidays, days off */
-  --cs-danger: #B42323;             --cs-danger-soft: #FBE7E5;    /* cancelled, errors */
-  --cs-success: #08704F;            --cs-success-soft: #DDF3EA;
-  --cs-atrisk: #B8500A;             --cs-atrisk-soft: #FDE9D8;    /* F to D+ grades */
+  --cs-danger: var(--danger);             --cs-danger-soft: var(--danger-soft);    /* cancelled, errors */
+  --cs-success: var(--success);            --cs-success-soft: var(--success-soft);
+  --cs-atrisk: var(--grade-d);             --cs-atrisk-soft: var(--grade-d-soft);    /* F to D+ grades */
   /* Tutor colours in the scheduler calendar: white text on each fill is 4.5:1 or better. */
   --cs-tutor-0: #00797D; --cs-tutor-1: #1F5FAD; --cs-tutor-2: #7B3FA0; --cs-tutor-3: #B0412E;
   --cs-tutor-4: #2E7D32; --cs-tutor-5: #8A5A00; --cs-tutor-6: #AD1457; --cs-tutor-7: #455A64;
@@ -718,20 +734,20 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   /* Type */
   --cs-font-display: var(--cs-font-body);
   --cs-font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --cs-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --cs-text-xs: 12px; --cs-text-sm: 14px; --cs-text-md: 16px; --cs-text-lg: 18px;
-  --cs-text-xl: 20px; --cs-text-2xl: 24px; --cs-text-3xl: 30px; --cs-text-4xl: 36px;
-  --cs-w-regular: 400; --cs-w-medium: 500; --cs-w-strong: 600;
+  --cs-font-mono: var(--font-mono);
+  --cs-text-xs: var(--fs-xs); --cs-text-sm: var(--fs-sm); --cs-text-md: var(--fs-md); --cs-text-lg: var(--fs-lg);
+  --cs-text-xl: var(--fs-xl); --cs-text-2xl: var(--fs-2xl); --cs-text-3xl: var(--fs-3xl); --cs-text-4xl: var(--fs-4xl);
+  --cs-w-regular: var(--fw-regular); --cs-w-medium: var(--fw-medium); --cs-w-strong: var(--fw-strong);
 
   /* Space (4px grid) */
-  --cs-s-1: 4px; --cs-s-2: 8px; --cs-s-3: 12px; --cs-s-4: 16px; --cs-s-5: 24px;
-  --cs-s-6: 32px; --cs-s-7: 48px; --cs-s-8: 64px;
+  --cs-s-1: var(--space-1); --cs-s-2: var(--space-2); --cs-s-3: var(--space-3); --cs-s-4: var(--space-4); --cs-s-5: var(--space-5);
+  --cs-s-6: var(--space-6); --cs-s-7: var(--space-7); --cs-s-8: var(--space-8);
 
   /* Shape + depth */
-  --cs-r-sm: 6px; --cs-r-control: 8px; --cs-r-card: 12px; --cs-r-panel: 16px;
-  --cs-shadow-1: 0 1px 2px rgb(11 31 58 / 0.06);
-  --cs-shadow-2: 0 4px 12px rgb(11 31 58 / 0.08);
-  --cs-shadow-3: 0 12px 32px rgb(11 31 58 / 0.14);
+  --cs-r-sm: var(--radius-xs); --cs-r-control: var(--radius-control); --cs-r-card: var(--radius-card); --cs-r-panel: var(--radius-panel);
+  --cs-shadow-1: var(--shadow-1);
+  --cs-shadow-2: var(--shadow-2);
+  --cs-shadow-3: var(--shadow-3);
 
   /* Calendar scale: 1 hour = 96px, so 15 min = 24px (4px grid) */
   --cs-hour: 96px;
@@ -743,9 +759,9 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-discord-schedule: #4A586C;  /* 4872300 */
   --cs-discord-reminder: #00224F;  /* 8783 */
 
-  /* Motion: one curve, three durations */
-  --cs-ease: cubic-bezier(0.2, 0, 0, 1);
-  --cs-fast: 150ms; --cs-base: 200ms; --cs-slow: 300ms;
+  /* Motion: the shared durations and one emphasized curve */
+  --cs-ease: var(--ease-emphasized);
+  --cs-fast: var(--dur-fast); --cs-base: var(--dur-base); --cs-slow: var(--dur-slow);
 }
 
 [data-theme="dark"] .cs, .cs[data-theme="dark"], .cs-dark {
@@ -863,8 +879,65 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --brand-navy: var(--header-fg);
 }
 
-/* Test console paper (lab-notebook layer of the 8.0 test page). */
-.runner { --paper: #FBF8F2; --paper-2: #F4EFE4; --paper-rule: #ECE4D3; --paper-margin: #E7B9B3; --paper-ink: #17202E; --font-serif: 'Iowan Old Style', 'Charter', 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif; }
-:root[data-theme="dark"] .runner { --paper: #111A28; --paper-2: #0C1420; --paper-rule: #1C2738; --paper-margin: #5B3236; --paper-ink: #E9EEF6; }
+/* Test console paper (lab-notebook layer of the 8.0 test page).
+   --paper is the lighter sheet (answer side, header, bottom bar); --paper-2 is the slightly darker notebook page (prompt side,
+   wells, table headers); --paper-rule draws ruled lines and soft dividers; --paper-margin is the red margin line; --paper-ink is
+   the text on paper. Accent colours always come from --primary / --accent-2, so every data-accent theme and dark mode follow.
+   Text on both papers is checked at AA for every accent in test/unit/contrast-tokens.test.mjs. */
+.runner { --paper: #FBF8F2; --paper-2: #F4EFE4; --paper-rule: #E6DDC9; --paper-margin: #E3B2AB; --paper-ink: #17202E; --paper-line-h: 36px; --font-serif: 'Iowan Old Style', 'Charter', 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif; }
+:root[data-theme="dark"] .runner { --paper: #111A28; --paper-2: #0C1420; --paper-rule: #1F2B3F; --paper-margin: #5B3236; --paper-ink: #E9EEF6; }
 .runner { --header-bg: #FBF8F2; --header-line: #E4DCCB; }
-:root[data-theme="dark"] .runner { --header-bg: #0C1420; --header-line: #1C2738; }
+:root[data-theme="dark"] .runner { --header-bg: #111A28; --header-line: #22314D; }
+
+/* Drawing questions (sketch, Show your work, teacher marks): the canvas is always a light page, in light and dark mode, so a drawing
+   looks the same on screen, in grading and in the exported PDF. Read by js/views/widgets/sketch-canvas.js. */
+:root { --sketch-paper: #FFFFFF; --sketch-grid: #D6DEE8; --sketch-axis: #3A4D68; --sketch-note: #C42B2B;
+  --sketch-ink-0: #111827; --sketch-ink-1: #1D4ED8; --sketch-ink-2: #B91C1C; --sketch-ink-3: #15803D; --sketch-ink-4: #C2410C; --sketch-ink-5: #7E22CE; }
+
+/* Print and celebration tokens (so no other stylesheet or script needs a colour literal). */
+:root {
+  --print-ink: #000000; --print-paper: #FFFFFF;
+  --confetti-0: var(--primary); --confetti-1: var(--success); --confetti-2: var(--warning);
+  --confetti-3: var(--accent-2); --confetti-4: var(--danger); --confetti-5: var(--brand-teal);
+}
+
+/* ---------- Shared components added by the design system pass (#87); shown on the admin /styleguide page ---------- */
+
+/* Check and switch: <label class="check"><input type="checkbox"> Label</label>, <label class="switch"><input type="checkbox" role="switch"> Label</label> */
+.check, .switch { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); cursor: pointer; color: var(--text); }
+.check input, .switch input { flex-shrink: 0; margin: 0; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.switch input { appearance: none; position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--bg-sunken); border: 1px solid var(--border-control); transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-muted); transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+.switch input:checked { background: var(--primary); border-color: var(--primary); }
+.switch input:checked::after { transform: translateX(16px); background: var(--on-primary); }
+.check input:focus-visible, .switch input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.check:has(input:disabled), .switch:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+
+/* Table: <table class="table"> with <th scope>; numbers get .tnum. Wrap in .table-wrap to scroll on phones. */
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.table th, .table td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table th { font-weight: var(--fw-strong); color: var(--text-muted); background: var(--bg-sunken); white-space: nowrap; }
+.table tbody tr:hover { background: var(--hover-tint); }
+
+/* Dialog and sheet: the modal and drawer from openModal(), under their design system names. */
+.dialog { position: relative; }
+.sheet { position: relative; }
+
+/* Choice: a selectable row (multiple choice options, radio and checkbox lists). aria-checked / aria-pressed / .is-selected marks it. */
+.choice { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-elev); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.choice:hover { background: var(--hover-tint); border-color: var(--primary); }
+.choice:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.choice[aria-checked="true"], .choice[aria-pressed="true"], .choice.is-selected { background: var(--selected-bg); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+
+/* Tile: a small square or card button (grid items, picks, palette cells). */
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--touch); min-height: var(--touch); padding: var(--space-2); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; font-weight: var(--fw-strong); cursor: pointer; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.tile:hover { border-color: var(--primary); background: var(--hover-tint); }
+.tile:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.tile[aria-pressed="true"], .tile[aria-checked="true"], .tile.is-selected { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
+
+/* Slot: a drop or answer target (ordering, matching, categorize). .is-filled when it holds something, .is-over while dragging over it. */
+.slot { display: flex; align-items: center; justify-content: center; min-width: var(--touch); min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 2px dashed var(--border-control); border-radius: var(--radius-sm); background: var(--bg-sunken); color: var(--text-muted); }
+.slot.is-filled { border-style: solid; border-color: var(--primary-line); background: var(--bg-elev); color: var(--text); }
+.slot.is-over, .slot:focus-visible { border-color: var(--primary); background: var(--primary-soft); outline: none; }

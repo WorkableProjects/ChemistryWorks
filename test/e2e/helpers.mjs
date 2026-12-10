@@ -1,10 +1,38 @@
 // Shared Playwright helpers for the E2E suite. Not a test file (no .test.mjs suffix).
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { scheduler } from 'node:timers/promises';
 import { listen } from '../../scripts/serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/**
+ * Failure capture: a label like `scheduler.test-L42` from the first stack frame inside a *.test.mjs file
+ * (node:test gives helpers no access to the running test's name, so the call site stands in for it).
+ */
+export function failureLabel(stack = new Error().stack || '') {
+  const m = /([\w.-]+\.test\.mjs):(\d+)/.exec(stack);
+  const file = m ? m[1].replace(/\.mjs$/, '') : basename(process.argv[1] || 'e2e').replace(/\.mjs$/, '');
+  return m ? `${file}-L${m[2]}` : file;
+}
+
+/** Save test-results/<label>-<n>.png (full page) and .html for every open page of a session. Never throws. */
+export async function captureFailure(session, label) {
+  try {
+    const dir = new URL('../../test-results/', import.meta.url);
+    mkdirSync(dir, { recursive: true });
+    let n = 0;
+    for (const page of session.context.pages()) {
+      const base = `${label}${n ? `-p${n}` : ''}`;
+      n++;
+      if (page.isClosed()) continue;
+      await page.screenshot({ path: new URL(`${base}.png`, dir).pathname, fullPage: true, timeout: 5000 }).catch(() => {});
+      const html = await page.content().catch(() => '');
+      if (html) writeFileSync(new URL(`${base}.html`, dir), html);
+    }
+  } catch { /* capturing must never hide the real failure */ }
+}
 
 export const GAS_URL = 'https://script.google.com/macros/s/TEST/exec';
 /** Default action/locator timeout: a broken suite fails fast instead of waiting 30 s per locator. */
@@ -72,7 +100,7 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
         try { body = JSON.parse(req.postData() || 'null'); } catch { body = { raw: req.postData() }; }
         // v3: the read-only submission-status check is recorded separately so `gas` keeps meaning "writes".
         // Chem Scheduler calls (e.g. the home screen's at-risk check) are kept apart too, so `gas` counts only ChemistryWorks writes.
-        if (body && body.action === 'getStudentStatus') statusCalls.push(body);
+        if (body && (body.action === 'getStudentStatus' || body.action === 'getLatePolicy')) statusCalls.push(body); // read-only student lookups
         else if (body && /^cs[A-Z]/.test(String(body.action || ''))) csCalls.push(body);
         else gas.push(body);
         if (session.gasDelayMs > 0) await scheduler.wait(session.gasDelayMs); // slow backend: every mock reply waits
@@ -100,7 +128,12 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
     page, context, gas, errors, modes, statusCalls, csCalls, url: env.url, gasDelayMs,
     onGas: null, // optional (body) => reply object for Apps Script POSTs (admin actions)
     serveTest(code, test) { overrides.set(`/data/tests/${code}.json`, test); },
+    label: failureLabel(),
+    /** Save a full-page screenshot and the HTML to test-results/ (only called for failures). */
+    captureFailure(label = session.label) { return captureFailure(session, label); },
     async close() {
+      // Page errors mean the test is about to fail (withSession throws on them); keep the evidence.
+      if (session.errors.length) await captureFailure(session, session.label);
       await context.close().catch(() => {});
     },
   };
@@ -113,6 +146,9 @@ export async function withSession(env, opts, fn) {
   try {
     await fn(s);
     if (s.errors.length) throw new Error(`Browser errors:\n${s.errors.join('\n')}`);
+  } catch (err) {
+    await s.captureFailure(); // only on failure; the pages are still open here
+    throw err;
   } finally {
     await s.close();
   }

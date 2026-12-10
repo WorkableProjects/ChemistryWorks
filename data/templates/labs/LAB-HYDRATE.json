@@ -1,0 +1,294 @@
+{
+  "code": "LAB-HYDRATE",
+  "title": "Percent composition of a hydrate",
+  "description": "Heat a hydrated salt, find how much water it lost and compare your percent of water with the accepted value for copper(II) sulfate pentahydrate.",
+  "groups": true,
+  "maxGroupSize": 3,
+  "simulatedData": {
+    "enabled": true,
+    "noisePct": 0.5
+  },
+  "sections": [
+    {
+      "id": "purpose",
+      "kind": "purpose",
+      "title": "Purpose",
+      "text": "Find the percent of water in a hydrate by heating it until it is anhydrous, then compare it with the accepted value."
+    },
+    {
+      "id": "prelab",
+      "kind": "prelab",
+      "title": "Pre-lab questions",
+      "questions": [
+        {
+          "id": "pre1",
+          "type": "numeric",
+          "text": "What is the molar mass of water, $\\ce{H2O}$? (H = 1.008, O = 16.00)",
+          "points": 1,
+          "correctAnswer": 18.016,
+          "tolerance": 0.05,
+          "toleranceType": "absolute",
+          "unit": "g/mol",
+          "explanation": "2(1.008) + 16.00 = 18.016 g/mol."
+        },
+        {
+          "id": "pre2",
+          "type": "mcq",
+          "text": "What is a hydrate?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "A compound with water molecules built into its crystal"
+            },
+            {
+              "id": "b",
+              "text": "A solution of salt in water"
+            },
+            {
+              "id": "c",
+              "text": "A compound that dissolves in water"
+            },
+            {
+              "id": "d",
+              "text": "A very wet solid"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "The water is part of the crystal structure."
+        }
+      ]
+    },
+    {
+      "id": "safety",
+      "kind": "safety",
+      "title": "Safety check",
+      "questions": [
+        {
+          "id": "saf1",
+          "type": "mcq",
+          "text": "What must you wear for the whole lab?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Splash goggles"
+            },
+            {
+              "id": "b",
+              "text": "Sunglasses"
+            },
+            {
+              "id": "c",
+              "text": "Nothing special"
+            },
+            {
+              "id": "d",
+              "text": "Contact lenses only"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Splash goggles protect your eyes from spills and spatter."
+        },
+        {
+          "id": "saf2",
+          "type": "truefalse",
+          "text": "You may taste a chemical to find out what it is.",
+          "points": 1,
+          "correctAnswer": false,
+          "explanation": "Never taste anything in the lab."
+        },
+        {
+          "id": "saf3",
+          "type": "mcq",
+          "text": "Your sleeves are loose and your hair is long. What do you do?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Nothing, it is fine"
+            },
+            {
+              "id": "b",
+              "text": "Tie hair back and secure sleeves"
+            },
+            {
+              "id": "c",
+              "text": "Wear a hat"
+            },
+            {
+              "id": "d",
+              "text": "Ask a friend to hold it"
+            }
+          ],
+          "correctAnswer": "b",
+          "explanation": "Loose hair and clothing can catch fire or knock over glassware."
+        },
+        {
+          "id": "saf4",
+          "type": "mcq",
+          "text": "The crucible has just been heated. How do you move it?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "With crucible tongs"
+            },
+            {
+              "id": "b",
+              "text": "With your fingers"
+            },
+            {
+              "id": "c",
+              "text": "With a paper towel"
+            },
+            {
+              "id": "d",
+              "text": "Leave it, never move it"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "A hot crucible looks the same as a cool one. Use tongs."
+        }
+      ]
+    },
+    {
+      "id": "procedure",
+      "kind": "procedure",
+      "title": "Procedure",
+      "steps": [
+        "Find the mass of a clean, dry crucible and lid.",
+        "Add about 1.5 g of the hydrate and find the mass again.",
+        "Heat gently for 5 minutes, then strongly for 10 minutes. Keep the lid slightly open.",
+        "Let the crucible cool on a clay triangle, then find its mass.",
+        "Heat again for 3 minutes, cool and find the mass. The masses should agree within 0.02 g."
+      ]
+    },
+    {
+      "id": "data",
+      "kind": "data",
+      "title": "Data",
+      "trials": 2,
+      "rowLabel": "Trial",
+      "photos": true,
+      "columns": [
+        {
+          "id": "m_crucible",
+          "label": "Mass of crucible and lid",
+          "unit": "g",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 18.5,
+            "step": 0.4,
+            "noisePct": 0.2
+          }
+        },
+        {
+          "id": "m_before",
+          "label": "Mass of crucible, lid and hydrate",
+          "unit": "g",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 20.1,
+            "step": 0.4,
+            "noisePct": 0.2
+          }
+        },
+        {
+          "id": "m_after",
+          "label": "Mass after heating",
+          "unit": "g",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 19.5,
+            "step": 0.4,
+            "noisePct": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "calculations",
+      "kind": "calculations",
+      "title": "Calculations",
+      "steps": [
+        {
+          "id": "m_hydrate",
+          "label": "Mass of hydrate before heating",
+          "formula": "m_before - m_crucible",
+          "unit": "g",
+          "tolerance": 1,
+          "perTrial": true
+        },
+        {
+          "id": "m_water",
+          "label": "Mass of water lost",
+          "formula": "m_before - m_after",
+          "unit": "g",
+          "tolerance": 1,
+          "perTrial": true
+        },
+        {
+          "id": "pct_water",
+          "label": "Percent of water in the hydrate",
+          "formula": "m_water / m_hydrate * 100",
+          "unit": "%",
+          "tolerance": 1,
+          "perTrial": true,
+          "sigFigs": 3,
+          "reference": 36.08,
+          "hint": "Mass of water divided by mass of hydrate, times 100."
+        },
+        {
+          "id": "avg_pct",
+          "label": "Average percent of water",
+          "formula": "pct_water",
+          "unit": "%",
+          "tolerance": 1,
+          "perTrial": false,
+          "reference": 36.08
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "kind": "conclusion",
+      "title": "Conclusion and error analysis",
+      "prompts": [
+        {
+          "id": "c1",
+          "text": "State your average percent of water and compare it with 36.08 percent. Calculate your percent error."
+        },
+        {
+          "id": "c2",
+          "text": "Name two sources of error. For each, say whether it makes your percent of water too high or too low, and why."
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "data",
+      "label": "Data: complete, with units and the right precision",
+      "points": 4
+    },
+    {
+      "id": "calc",
+      "label": "Calculations: setup and units",
+      "points": 4
+    },
+    {
+      "id": "error",
+      "label": "Error analysis",
+      "points": 4
+    },
+    {
+      "id": "concl",
+      "label": "Conclusion supported by data",
+      "points": 3
+    }
+  ]
+}

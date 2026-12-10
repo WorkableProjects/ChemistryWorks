@@ -1,0 +1,17 @@
+{
+  "question": {
+    "id": "trend-1",
+    "type": "trend",
+    "text": "Rank these period 3 elements from smallest to largest atomic radius, then say why.",
+    "points": 4,
+    "mode": "rank",
+    "property": "radius",
+    "direction": "increasing",
+    "reasons": true,
+    "items": ["Na", "Mg", "Al", "Cl"],
+    "explanation": "Radius decreases across a period: more protons pull the same shell closer."
+  },
+  "correct": { "order": ["Cl", "Al", "Mg", "Na"], "reason": "protons" },
+  "wrong": { "order": ["Na", "Mg", "Al", "Cl"], "reason": "shells" },
+  "partial": { "order": ["Cl", "Al", "Na", "Mg"], "reason": "protons" }
+}

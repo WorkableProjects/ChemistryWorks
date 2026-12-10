@@ -1,0 +1,21 @@
+/* `polarity` question type (bond and molecule polarity). Tokens only. */
+.qpo-root { display: grid; gap: var(--space-4); }
+.qpo-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.qpo-row { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.qpo-bond__name { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; color: var(--text); }
+.qpo-choices { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.qpo-choice { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch, 44px); padding: 0 var(--space-4); border: 1.5px solid var(--border); border-radius: var(--radius);
+  background: var(--bg); color: var(--text); cursor: pointer; }
+.qpo-choice:hover { border-color: var(--border-strong); }
+.qpo-choice:has(:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.qpo-choice:has(:focus-visible) { box-shadow: 0 0 0 4px var(--primary-ring); }
+.qpo-radio { accent-color: var(--primary); }
+.qpo-poles__label { color: var(--text-muted); }
+.qpo-formula { margin: 0; font-size: 18px; }
+.qpo-bondlist { margin: 0; padding-left: var(--space-5); font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.qpo-field { display: grid; gap: var(--space-2); }
+.qpo-field__label { color: var(--text-muted); font-weight: 500; }
+.qpo-shape { min-height: var(--touch, 44px); max-width: 20rem; }
+.qpo-review { display: grid; gap: var(--space-1); }
+.qpo-review__text { color: var(--text); }
+.qpo-review__note { font-size: 13px; color: var(--text-muted); }

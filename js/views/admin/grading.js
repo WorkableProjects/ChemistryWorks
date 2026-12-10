@@ -23,10 +23,14 @@ import { unverifiedMark } from './identity-mark.js';
 import { adminTagOptions, adminTagStats, hasTag } from '../../lib/tag-stats.js';
 import { sheetTagsResource } from '../../lib/tags.js';
 import { tagSummary } from '../tag-summary.js';
+import { renderItemAnalysis } from './item-analysis.js';
+import { typeUI, preloadQuestionTypes } from '../qtypes/registry.js';
+import { sketchImage } from '../widgets/sketch-canvas.js';
+import { readAnnotation, annotationEntries } from '../../lib/sketch-strokes.js';
 
 // Module state: remembered while switching tabs in the session.
 const BATCH = 50;
-const G = { testCode: 'all', status: STATUS.NEEDS_GRADING, query: '', error: '', selectedId: null, mode: 'student', selected: new Set(), perQuestion: false, openFirst: false, tag: '' };
+const G = { testCode: 'all', status: STATUS.NEEDS_GRADING, query: '', error: '', selectedId: null, mode: 'student', selected: new Set(), perQuestion: false, openFirst: false, tag: '', analysis: '' };
 
 /** Dashboard "Grade next": filter to what needs grading (optionally one test) and open the oldest submission once rows load. */
 export function setGradingFocus({ code = 'all', openFirst = true } = {}) {
@@ -35,6 +39,7 @@ export function setGradingFocus({ code = 'all', openFirst = true } = {}) {
   G.query = '';
   G.mode = 'student';
   G.selectedId = null;
+  G.analysis = '';
   G.openFirst = !!openFirst;
 }
 
@@ -42,7 +47,11 @@ export function setGradingFocus({ code = 'all', openFirst = true } = {}) {
 const testCache = new Map();
 async function ensureTest(code) {
   if (!code || testCache.has(code)) return;
-  try { testCache.set(code, (await loadTest(code, { config: CONFIG, includeDrafts: true })).test); } catch { testCache.set(code, null); }
+  try {
+    const { test } = await loadTest(code, { config: CONFIG, includeDrafts: true });
+    await preloadQuestionTypes(test.questions); // drawing viewers and other type views used while grading
+    testCache.set(code, test);
+  } catch { testCache.set(code, null); }
 }
 // Manual (teacher-graded) answer: use the flag from the grader; old rows fall back to the type.
 const isManual = (res) => (typeof res.manual === 'boolean' ? res.manual : MANUAL_TYPES.includes(res.type));
@@ -52,7 +61,7 @@ const statusPill = (status) => h('span', {
   dataset: { testid: 'grade-status' },
 }, status);
 
-export function renderGrading(root, ctx, { goSettings }) {
+export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
   let alive = true;
   const cleanups = [];
   const gasUrl = CONFIG.GAS_WEB_APP_URL;
@@ -75,12 +84,12 @@ export function renderGrading(root, ctx, { goSettings }) {
   const unsub = resultsRes.subscribe(() => {
     if (!alive) return;
     syncRows();
-    if (!busy && !G.selectedId && G.mode === 'student' && resultsRes.peek()) drawList();
+    if (!busy && !G.selectedId && !G.analysis && G.mode === 'student' && resultsRes.peek()) drawList();
   });
   cleanups.push(unsub);
   // Tag names come from the tags resource; the list redraws when they arrive.
   const tagsRes = sheetTagsResource(gasUrl);
-  cleanups.push(tagsRes.subscribe(() => { if (alive && !busy && !G.selectedId && resultsRes.peek()) { if (G.mode === 'student') drawList(); else draw(); } }));
+  cleanups.push(tagsRes.subscribe(() => { if (alive && !busy && !G.selectedId && !G.analysis && resultsRes.peek()) { if (G.mode === 'student') drawList(); else draw(); } }));
   tagsRes.get().catch(() => { /* local tag names still show */ });
 
   async function loadRows(force = false) {
@@ -128,10 +137,27 @@ export function renderGrading(root, ctx, { goSettings }) {
     stopGbq();
     stopKeys();
     const selected = G.selectedId && rows.find((r) => r.submission_id === G.selectedId);
+    if (G.analysis && !selected) { drawAnalysis(); return; }
     if (selected) {
       if (testCache.has(selected.test_code)) drawGrader(selected);
       else ensureTest(selected.test_code).then(() => { if (alive && G.selectedId === selected.submission_id) drawGrader(selected); });
     } else { G.selectedId = null; if (G.mode === 'question') drawByQuestion(); else drawList(); }
+  }
+
+  // Item analysis report for one test (js/views/admin/item-analysis.js); reuses the cleanup slot of the by-question view.
+  function drawAnalysis() {
+    const code = G.analysis;
+    mount(content, skeleton(3));
+    loadTest(code, { config: ctx.config || CONFIG, includeDrafts: true }).then(({ test }) => {
+      if (!alive || G.analysis !== code) return;
+      testCache.set(code, test);
+      gbqCleanup = renderItemAnalysis(content, {
+        test, rows: rows.filter((r) => r.test_code === code), gasUrl,
+        onBack: () => { G.analysis = ''; draw(); },
+        onEditQuestion: (questionId) => { if (openInBuilder) openInBuilder(test, { questionId }); else toast('Open the test in the builder to fix the key.', { type: 'info' }); },
+        onChanged: () => loadRows(true),
+      });
+    }).catch((e) => { if (alive && G.analysis === code) { mount(content, h('div', { class: 'card' }, emptyState('alert', 'Could not load the test', e.message || 'Request failed', 'grading-error'))); } });
   }
 
   /* ---------------------------------------------------------------- list */
@@ -190,6 +216,7 @@ export function renderGrading(root, ctx, { goSettings }) {
           if (res.ok) loadRows(true);
         } }] });
     } } }, icon('refresh', { size: 16 }), 'Regrade');
+    const analysisBtn = G.testCode === 'all' ? null : h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'item-analysis' }, on: { click: () => { G.analysis = G.testCode; draw(); } } }, icon('chart', { size: 16 }), 'Item analysis');
     const releaseAllBtn = G.testCode === 'all' ? null : h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'release-all' }, on: { click: () => {
       const code = G.testCode;
       const ready = byTest.filter((r) => (r.status === STATUS.GRADED || r.status === STATUS.AUTO) && !r.released_at).length;
@@ -343,7 +370,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Test'), testSel),
         h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Status'), statusSel),
         tagSel ? h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Tag'), tagSel) : null,
-        h('span', { class: 'spacer' }), releaseAllBtn, regradeBtn, refreshBtn),
+        h('span', { class: 'spacer' }), analysisBtn, releaseAllBtn, regradeBtn, refreshBtn),
       G.error
         ? h('div', { class: 'card' }, emptyState('alert', 'Could not load submissions', G.error, 'grading-error'))
         : h('section', { class: 'card adm-card-results', 'aria-label': 'Submissions to grade' },
@@ -367,6 +394,8 @@ export function renderGrading(root, ctx, { goSettings }) {
     // grade keys "<questionId>::<partId>" (the backend scores only the question totals, which the parts add up to).
     const partInputs = new Map();
     const comments = new Map(); // questionId -> textarea
+    const annotations = new Map(); // questionId -> the teacher's red marks on a drawing (text), kept in the comments as "<qid>::ink<n>"
+    for (const res of responses) annotations.set(res.questionId, readAnnotation(row.comments, res.questionId));
     let currentQid = null;      // last question the teacher touched (number keys set its points)
     const totalEl = h('strong', { dataset: { testid: 'grade-total' } });
     const warnEl = h('span', { class: 'field-error', role: 'alert' });
@@ -393,7 +422,9 @@ export function renderGrading(root, ctx, { goSettings }) {
     const currentComments = () => {
       const map = {};
       for (const [qid, ta] of comments) map[qid] = ta.value;
-      return cleanComments(map);
+      const out = cleanComments(map);
+      for (const [qid, ink] of annotations) Object.assign(out, annotationEntries(qid, ink));
+      return out;
     };
     const missing = () => [...inputs.entries()].filter(([qid, { input, res }]) => res.needsGrading && input.value.trim() === '').length;
     // Per-section score breakdown (header summary + each section heading), updated live as points change.
@@ -538,10 +569,17 @@ export function renderGrading(root, ctx, { goSettings }) {
       const mpView = multipartReview(q, res, { partControl });
       if (mpView && parts.length) { partInputs.set(res.questionId, parts); mpView.append(partNote); }
       // Diagram of the student's answer (orbital / Lewis structure / Lewis dots) above the text.
-      const diagram = mpView ? null : answerDiagram(q, res, 'sm');
+      // Drawing answers open full size with a red layer to mark on (the type's `annotate` view); the marks are saved with the comments.
+      const marker = !mpView && res.answered && typeUI(res.type)?.annotate
+        ? typeUI(res.type).annotate(q || {}, res.givenAnswer, { annotation: annotations.get(res.questionId) || '', onChange: (text) => { annotations.set(res.questionId, text); updateTotal(); } }) : null;
+      const diagram = mpView || marker ? null : answerDiagram(q, res, 'sm');
       const answerCell = res.answered
-        ? [diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '' }, res.givenAnswerText || '—')]
+        ? [marker ? h('div', { class: 'sk-grade', dataset: { testid: 'grade-annotator' } }, h('span', { class: 'sk-grade__title' }, 'Mark on the drawing in red. Your marks are saved with the grade.'), marker.el) : null,
+          diagram ? h('div', { class: 'adm-grade__diagram' }, diagram) : null, h('div', { class: manual ? 'adm-pre' : '' }, res.givenAnswerText || '—')]
         : h('span', { class: 'faint' }, 'Not answered');
+      // "Show your work": the student's optional working, never graded.
+      const workEl = res.work ? h('div', { class: 'sk-work', dataset: { testid: 'grade-work' } }, h('span', { class: 'field__label' }, 'Student’s work (not graded)'),
+        sketchImage(res.work, { background: 'grid' }, { label: 'Student work', maxWidth: 640 })) : null;
 
       // Comment for the student, with a live formatted preview.
       const cInit = row.comments && typeof row.comments[res.questionId] === 'string' ? row.comments[res.questionId] : '';
@@ -572,6 +610,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         mpView || h('dl', { class: 'adm-resp__ans' },
           h('dt', {}, 'Student'), h('dd', {}, answerCell),
           (res.correctAnswerText && res.correctAnswerText !== '—' && !(rubric && /^Rubric:/.test(res.correctAnswerText))) ? [h('dt', {}, manual ? 'Sample' : 'Correct'), h('dd', { class: manual ? 'adm-pre' : '' }, rubric ? res.correctAnswerText.replace(/\n*Rubric:[\s\S]*$/, '') : res.correctAnswerText)] : null),
+        workEl,
         rubricEl,
         h('div', { class: 'adm-grade__pts' },
           h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Points'), input, h('span', { class: 'muted' }, `/ ${possible}`)),

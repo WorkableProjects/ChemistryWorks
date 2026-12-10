@@ -1,0 +1,41 @@
+{
+  "question": {
+    "id": "empirical-1",
+    "type": "empirical",
+    "text": "An iron oxide is 69.94 % iron and 30.06 % oxygen by mass. What is its empirical formula?",
+    "points": 6,
+    "mode": "empirical",
+    "dataType": "percent",
+    "data": [
+      { "element": "Fe", "value": "69.94" },
+      { "element": "O", "value": "30.06" }
+    ],
+    "tolerance": 1,
+    "guide": true,
+    "explanation": "Assume 100 g: 1.252 mol Fe and 1.879 mol O. Divide by the smaller: 1 and 1.5. 1.5 is not whole, so multiply both by 2: Fe2O3."
+  },
+  "correct": {
+    "moles_Fe": "1.2523",
+    "moles_O": "1.8788",
+    "ratio_Fe": "1",
+    "ratio_O": "1.50",
+    "multiplier": "2",
+    "formula": "Fe2O3"
+  },
+  "wrong": {
+    "moles_Fe": "9",
+    "moles_O": "3",
+    "ratio_Fe": "4",
+    "ratio_O": "8",
+    "multiplier": "7",
+    "formula": "FeO"
+  },
+  "partial": {
+    "moles_Fe": "1.2523",
+    "moles_O": "1.8788",
+    "ratio_Fe": "1",
+    "ratio_O": "1.50",
+    "multiplier": "1",
+    "formula": "FeO2"
+  }
+}

@@ -11,7 +11,7 @@ export function regradeRow(test, row) {
   let achieved = 0; let total = 0;
   const responses = old.map((r) => {
     const q = byId.get(r?.questionId);
-    if (!q || r.manual || r.needsGrading) { achieved += Number(r?.pointsEarned) || 0; total += Number(r?.pointsPossible) || 0; return r; }
+    if (!q || r.manual || r.needsGrading || r.dropped) { achieved += Number(r?.pointsEarned) || 0; total += Number(r?.pointsPossible) || 0; return r; }
     const given = r.answered ? r.givenAnswer : null;
     const g = gradeQuestion(q, given === null ? undefined : given);
     achieved += g.pointsEarned; total += g.pointsPossible;

@@ -2,18 +2,22 @@ name: CI
 
 on:
   pull_request:
+  # Branches are tested through their pull request only; a push to main runs once (pages.yml waits for it).
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a pull request replaces the old run. A run on main is never cancelled: pages.yml deploys only after
+  # a successful CI run on main, and a cancelled run would leave that commit undeployed.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  unit:
+  checks:
+    # Unit tests, test data validation and the generated-file checks: a few seconds each, so one job.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -23,16 +27,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-
-  validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
       - run: npm run validate:tests
       - run: npm run build:catalog
       - run: npm run build:sw-list
@@ -40,8 +34,9 @@ jobs:
         run: git diff --exit-code
 
   e2e:
-    # Split across 4 machines (node --test-shard), 2 files at a time on each. Every e2e file starts its own server on a
-    # free port and its own browser, so files don't share state.
+    # Four machines. scripts/ci-shard.mjs balances the files by measured duration (test/e2e/durations.json); every file,
+    # including smoke.test.mjs, runs exactly once. scripts/ci-e2e.mjs runs 2 files at a time (each file starts its own
+    # server on a free port and its own browser), re-runs failed files once and writes the job summary.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -61,27 +56,17 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # --with-deps also apt-installs extra font packages that ubuntu-26.04 runners no longer carry (exit code 100), so the
+      # browser download and its system libraries are separate steps; install-deps chromium works on every image.
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --only-shell chromium
-      - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-      - run: node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/4 --test-reporter=spec test/e2e/*.test.mjs
+        run: npx playwright install --only-shell chromium
+      - run: npx playwright install-deps chromium
+      - run: node scripts/ci-e2e.mjs ${{ matrix.shard }}/4
       - name: Upload failure screenshots
-        if: failure()
+        # Also when a file only passed on retry (flaky): its first-run screenshot and HTML are kept.
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-failures-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
-
-  smoke:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:smoke

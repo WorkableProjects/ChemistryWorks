@@ -4,6 +4,7 @@
 
 import { h, mount, icon } from '../../ui.js';
 import { csStudentCall } from '../../lib/api.js';
+import { pickTopic, topicMatches, noShowMessage, ATTENDANCE_LABEL } from '../../lib/cs-program.js';
 import { windowDays, hourRange, placement, offOn, fmtTime, fmtDay, fmtWhen, localDate, minutesBetween, inkFor } from '../../lib/cs-time.js';
 
 export const styles = ['scheduler'];
@@ -14,10 +15,14 @@ const ERRORS = {
   invalid_time: 'That time is no longer available.',
   cancel_closed: 'This session can no longer be cancelled here. Talk to your tutor.',
   no_backend_url: 'The scheduler is not connected yet.',
+  outside_window: 'You can only book times in this week\'s booking window, Saturday to Friday. Reload to see the current week.',
+  slot_open: 'That time has opened up. Close this and book it.',
+  already_waitlisted: 'You are already on the waitlist for that time.',
 };
-const errText = (res) => (res.error === 'limit_reached'
-  ? `You can book ${res.data?.max || 1} session${(res.data?.max || 1) === 1 ? '' : 's'} per week.`
-  : ERRORS[res.error] || 'Something went wrong. Try again in a moment.');
+const OFFLINE = 'Could not reach the server. Check your connection and try again.';
+const errText = (res) => (res.error === 'no_show_limit' ? noShowMessage(res.data?.limit || 3, res.data?.count || 3) : res.error === 'limit_reached'
+  ? `You can book ${res.data?.max || 1} session${(res.data?.max || 1) === 1 ? '' : 's'} per week (Saturday to Friday).`
+  : ERRORS[res.error] || (res.unavailable ? OFFLINE : 'Something went wrong. Try again in a moment.'));
 
 /** A one-event .ics file for a booked session (client-side only; works with Google, Apple and Outlook calendars). */
 export function icsFor(sess) {
@@ -56,6 +61,7 @@ export function render(root, ctx, params = {}) {
     dataset: { testid: `cs-tab-${id}` }, on: { click: () => { tab = id; history.replaceState(null, '', id === 'sessions' ? '#sessions' : location.pathname + location.search); paint(); } } }, label);
   const tabs = h('div', { class: 'seg cs-segtabs', role: 'tablist', 'aria-label': 'Chem Scheduler' }, tabBtn('week', 'Open times'), tabBtn('sessions', 'My sessions'));
   const nextHost = h('div', { class: 'cs-nexthost' });
+  const noteHost = h('div', { class: 'cs-notehost' });
   const lockup = (dark) => h('img', { class: `cs-page__lockup ${dark ? 'cs-lockup-dark' : 'cs-lockup-light'}`, src: `assets/brand/cs/cs-lockup${dark ? '-dark' : ''}.svg`, alt: dark ? '' : 'Chem Scheduler', width: 180, height: 32 });
 
   mount(root, h('main', { class: 'cs cs-page', dataset: { testid: 'cs-page' } },
@@ -67,6 +73,7 @@ export function render(root, ctx, params = {}) {
       h('div', { class: 'cs-page__head' },
         h('div', {}, h('h1', {}, 'Book tutoring'), h('p', { class: 'cs-meta' }, 'Pick an open time. A peer tutor will meet you there.')),
         tabs),
+      noteHost,
       nextHost,
       body),
     toasts));
@@ -89,6 +96,7 @@ export function render(root, ctx, params = {}) {
         h('strong', { class: 'cs-num' }, fmtWhen(nx.start)),
         h('span', { class: 'cs-meta' }, [nx.location, nx.tutor ? `with ${nx.tutor}` : '', nx.note].filter(Boolean).join(' · '))),
       icsBtn(nx)) : null);
+    mount(noteHost, data.noShow && data.noShow.blocked ? h('div', { class: 'cs-notice-bar', role: 'status', dataset: { testid: 'cs-noshow' } }, icon('alert', { size: 16 }), noShowMessage(data.noShow.limit, data.noShow.count)) : null);
     if (data.error) {
       mount(body, h('div', { class: 'cs-empty', dataset: { testid: 'cs-empty' } }, h('p', {}, data.error),
         h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', on: { click: load } }, 'Try again')));
@@ -135,17 +143,17 @@ export function render(root, ctx, params = {}) {
     for (const t of data.times) (byDay[localDate(t.start)] ||= []).push(t);
     if (!data.times.length && !mine.length) {
       return h('div', { class: 'cs-empty cs-panel', dataset: { testid: 'cs-empty' } }, icon('calendar', { size: 20 }),
-        h('p', {}, 'No open times this week. New times are usually posted by Sunday.'));
+        h('p', {}, 'No open times this week. New times are usually posted by Sunday.'), windowNote(days));
     }
     const { first, last } = hourRange([...data.times, ...mine]);
     const hours = last - first;
 
     const slotBtn = (t) => {
       const p = placement(t, first);
-      return h('button', { type: 'button', class: 'cs-slot cs-slot--open', style: `--start: ${p.start}; --dur: ${p.dur}`, 'aria-pressed': 'false',
-        'aria-label': `Open: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}, ${p.dur} minutes`, dataset: { testid: 'cs-slot' }, on: { click: (e) => openBooking(t, e.currentTarget) } },
+      return h('button', { type: 'button', class: ['cs-slot', 'cs-slot--open', t.full ? 'cs-slot--full' : ''], style: `--start: ${p.start}; --dur: ${p.dur}`, 'aria-pressed': 'false',
+        'aria-label': `${t.full ? (t.waitlisted ? 'Full, you are on the waitlist' : 'Full, join the waitlist') : 'Open'}: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}, ${p.dur} minutes`, dataset: { testid: t.full ? 'cs-slot-full' : 'cs-slot' }, on: { click: (e) => openBooking(t, e.currentTarget) } },
       h('strong', {}, fmtTime(t.start)), (t.titles || []).length ? h('span', { class: 'cs-slot__title' }, t.titles.join(' / ')) : null, h('span', {}, t.locations.join(', ')),
-      h('span', { class: 'cs-slot__book', 'aria-hidden': 'true' }, icon('plus', { size: 12 }), 'Book'));
+      h('span', { class: 'cs-slot__book', 'aria-hidden': 'true' }, t.full ? (t.waitlisted ? 'Waitlisted' : 'Full') : [icon('plus', { size: 12 }), 'Book']));
     };
     const mineBlock = (s) => {
       const p = placement(s, first);
@@ -178,30 +186,52 @@ export function render(root, ctx, params = {}) {
           notes.length ? h('div', { class: 'cs-notices' }, ...notes.map(notice)) : null,
           off ? h('div', { class: 'cs-agenda__off' }, off.title)
             : h('div', { class: 'cs-agenda__times' }, ...list.map((t) => h('button', { type: 'button', class: 'cs-chip', 'aria-pressed': 'false',
-              'aria-label': `Open: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } },
-              fmtTime(t.start), (t.titles || []).length ? ` · ${t.titles.join(' / ')}` : ''))));
+              'aria-label': `${t.full ? (t.waitlisted ? 'Full, you are on the waitlist' : 'Full, join the waitlist') : 'Open'}: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } },
+              fmtTime(t.start), (t.titles || []).length ? ` · ${t.titles.join(' / ')}` : '', t.full ? (t.waitlisted ? ' · Waitlisted' : ' · Full') : ''))));
       }));
-    return h('div', {}, week, agenda);
+    return h('div', {}, windowNote(days), week, agenda);
   }
+  /** Which days can be booked: students may book only this Saturday-to-Friday window, and new times open each week. */
+  const windowNote = (days) => h('p', { class: 'cs-meta cs-window', dataset: { testid: 'cs-window' } },
+    `You can book times from ${fmtDay(days[0])} to ${fmtDay(days.at(-1))}. Next week's times open on Saturday.`);
 
   // ----- Booking dialog -----
   function openBooking(t, trigger) {
     trigger.setAttribute('aria-pressed', 'true');
+    const topics = data.policies?.topics || [];
+    const blocked = !!(data.noShow && data.noShow.blocked);
     const topic = h('input', { class: 'cs-input', id: 'cs-topic', required: true, maxlength: 120,
-      value: params.testId ? `Help after test ${params.testId}` : '' });
+      value: params.topic || (params.testId ? `Help after test ${params.testId}` : '') });
     const note = h('textarea', { class: 'cs-textarea', id: 'cs-note', maxlength: 360 });
-    const topicField = h('div', { class: 'cs-field' }, h('label', { class: 'cs-label', for: 'cs-topic' }, 'Topic'), topic);
+    // Topic picker: the owner's topic list as one-tap chips (tutors strong in a topic are matched first); free text still works.
+    const chips = topics.map((tp) => h('button', { type: 'button', class: 'cs-chip', 'aria-pressed': String(pickTopic(topic.value, topics) === tp), dataset: { testid: 'cs-topic-chip' },
+      on: { click: () => { topic.value = tp; syncChips(); } } }, tp));
+    const match = h('p', { class: 'cs-hint', 'aria-live': 'polite', dataset: { testid: 'cs-topic-match' } });
+    function syncChips() {
+      const cur = pickTopic(topic.value, topics);
+      chips.forEach((c, i) => c.setAttribute('aria-pressed', String(topics[i] === cur)));
+      match.textContent = cur && (t.topics || []).length ? (topicMatches(t.topics, cur) ? `A tutor who is strong in ${cur} is here at this time.` : `No tutor listed as strong in ${cur} at this time. You can still book.`) : '';
+    }
+    topic.addEventListener('input', syncChips);
+    const topicField = h('div', { class: 'cs-field' }, h('label', { class: 'cs-label', for: 'cs-topic' }, 'Topic'),
+      chips.length ? h('div', { class: 'cs-chips', role: 'group', 'aria-label': 'Pick a topic' }, ...chips) : null, topic, match);
     const err = h('p', { class: 'cs-error', role: 'alert' });
-    const label = `Book ${fmtTime(t.start)}`;
-    const book = h('button', { type: 'submit', class: 'cs-btn cs-btn--primary', dataset: { testid: 'cs-book' } }, label);
+    if (blocked) err.textContent = noShowMessage(data.noShow.limit, data.noShow.count);
+    const full = !!t.full;
+    const label = full ? (t.waitlisted ? 'Leave waitlist' : 'Join waitlist') : `Book ${fmtTime(t.start)}`;
+    const book = h('button', { type: 'submit', class: 'cs-btn cs-btn--primary', disabled: blocked && !(full && t.waitlisted), dataset: { testid: full ? 'cs-waitlist' : 'cs-book' } }, label);
+    const fullNote = t.waitlisted
+      ? 'This time is full and you are on the waitlist. If someone cancels you are booked automatically and we email you.'
+      : 'This time is full. Join the waitlist: if someone cancels, you are booked automatically and we email you.';
     const dlg = h('dialog', { class: 'cs-dialog cs', 'aria-labelledby': 'cs-dlg-title', dataset: { testid: 'cs-dialog' } },
       h('form', { method: 'dialog', on: { submit: submit } },
         h('div', { class: 'cs-dialog__body' },
           h('h2', { class: 'cs-dialog__title', id: 'cs-dlg-title' }, fmtWhen(t.start)),
           (t.titles || []).length ? h('p', { class: 'cs-dialog__sub' }, t.titles.join(' / ')) : null,
           h('p', { class: 'cs-meta' }, `${minutesBetween(t.start, t.end)} minutes · ${t.locations.join(' or ')}`),
-          topicField,
-          h('div', { class: 'cs-field' }, h('label', { class: 'cs-label', for: 'cs-note' }, 'Note (optional)'), note,
+          full ? h('p', { class: 'cs-notice-bar', dataset: { testid: 'cs-full-note' } }, fullNote) : null,
+          t.waitlisted ? null : topicField,
+          t.waitlisted ? null : h('div', { class: 'cs-field' }, h('label', { class: 'cs-label', for: 'cs-note' }, 'Note (optional)'), note,
             h('span', { class: 'cs-hint' }, 'What you are stuck on helps your tutor prepare.')),
           err),
         h('div', { class: 'cs-dialog__foot' },
@@ -209,17 +239,30 @@ export function render(root, ctx, params = {}) {
     dlg.addEventListener('close', () => { trigger.setAttribute('aria-pressed', 'false'); dlg.remove(); if (trigger.isConnected) trigger.focus(); });
     root.querySelector('.cs-page').append(dlg);
     dlg.showModal();
-    topic.focus();
+    syncChips();
+    (t.waitlisted ? book : topic).focus();
 
     async function submit(e) {
       e.preventDefault();
+      if (t.waitlisted) {
+        const w = (data.waitlist || []).find((x) => x.start === t.start && x.end === t.end);
+        book.disabled = true;
+        const r = await call('csLeaveWaitlist', { id: w ? w.id : '' });
+        book.disabled = false;
+        if (!r.ok) { err.textContent = errText(r); return; }
+        dlg.close(); showToast('You left the waitlist'); load({ quiet: true });
+        return;
+      }
       if (!topic.value.trim()) { topicField.setAttribute('data-invalid', ''); err.textContent = 'Add a topic so your tutor knows what to bring.'; topic.focus(); return; }
       book.setAttribute('aria-busy', 'true'); book.disabled = true; err.textContent = '';
-      const res = await call('csBook', { start: t.start, end: t.end, testId: params.testId || '',
-        note: [topic.value.trim(), note.value.trim()].filter(Boolean).join(' — ') });
+      const note2 = [topic.value.trim(), note.value.trim()].filter(Boolean).join(' — ');
+      const res = full
+        ? await call('csJoinWaitlist', { start: t.start, end: t.end, topic: pickTopic(topic.value, topics), note: note2 })
+        : await call('csBook', { start: t.start, end: t.end, testId: params.testId || '', topic: pickTopic(topic.value, topics), note: note2 });
       book.removeAttribute('aria-busy'); book.disabled = false;
-      if (!res.ok) { err.textContent = errText(res); if (res.error === 'slot_taken') load(); return; }
+      if (!res.ok) { err.textContent = errText(res); if (['slot_taken', 'outside_window', 'slot_open'].includes(res.error)) load(); return; }
       dlg.close();
+      if (full) { showToast(`On the waitlist for ${fmtWhen(t.start)}`); load({ quiet: true }); return; }
       showToast(`Booked for ${fmtWhen(res.data.booking.start)}`);
       tab = 'sessions';
       load();
@@ -230,10 +273,20 @@ export function render(root, ctx, params = {}) {
   function sessionsView() {
     const now = Date.now();
     const list = data.sessions.filter((s) => s.start && (s.status === 'booked' || new Date(s.start) > now - 86400000 * 14));
-    if (!list.length) {
+    const waiting = (data.waitlist || []).filter((w) => new Date(w.end) > now);
+    if (!list.length && !waiting.length) {
       return h('div', { class: 'cs-empty cs-panel', dataset: { testid: 'cs-empty' } }, h('p', {}, 'No sessions yet. Pick a time in the Week tab.'));
     }
-    return h('div', { class: 'cs-sessions', dataset: { testid: 'cs-sessions' } }, ...list.map((s) => {
+    const waitCard = (w) => h('article', { class: 'cs-card cs-session', dataset: { testid: 'cs-waiting' } },
+      h('div', { class: 'cs-session__main' }, h('span', { class: 'cs-time' }, fmtWhen(w.start)), h('span', { class: 'cs-meta' }, 'This time is full. You are booked automatically if someone cancels.')),
+      h('div', { class: 'cs-session__actions' }, h('span', { class: 'cs-tag cs-tag--holiday' }, 'On the waitlist'),
+        h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', 'aria-label': `Leave the waitlist for ${fmtWhen(w.start)}`, on: { click: async (e) => {
+          e.currentTarget.disabled = true;
+          const r = await call('csLeaveWaitlist', { id: w.id });
+          if (!r.ok) { showToast(errText(r)); e.currentTarget.disabled = false; return; }
+          showToast('You left the waitlist'); load({ quiet: true });
+        } } }, 'Leave waitlist')));
+    return h('div', { class: 'cs-sessions', dataset: { testid: 'cs-sessions' } }, ...waiting.map(waitCard), ...list.map((s) => {
       const past = new Date(s.end) < now;
       const tag = s.status === 'cancelled' ? ['cancelled', 'Cancelled'] : past ? ['', 'Done'] : ['booked', 'Booked'];
       return h('article', { class: 'cs-card cs-session' },
@@ -241,12 +294,38 @@ export function render(root, ctx, params = {}) {
           h('span', { class: 'cs-time' }, fmtWhen(s.start)),
           s.title ? h('strong', { class: 'cs-session__title' }, s.title) : null,
           h('span', {}, `${minutesBetween(s.start, s.end)} minutes · ${s.location || 'Location to be confirmed'}`),
-          h('span', { class: 'cs-meta' }, s.tutor ? `Tutor${s.tutor.includes(' and ') ? 's' : ''}: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : '')),
+          s.topic ? h('span', { class: 'cs-meta' }, `Topic: ${s.topic}`) : null,
+          h('span', { class: 'cs-meta' }, s.tutor ? `Tutor${s.tutor.includes(' and ') ? 's' : ''}: ${s.tutor}` : s.status === 'booked' ? 'Your tutor\'s name shows closer to the session.' : ''),
+          s.canFeedback ? feedbackBox(s) : s.feedback ? h('span', { class: 'cs-meta' }, 'Thanks for your feedback.') : null),
         h('div', { class: 'cs-session__actions' },
           h('span', { class: ['cs-tag', tag[0] ? `cs-tag--${tag[0]}` : ''] }, tag[1]),
+          s.attendance ? h('span', { class: ['cs-tag', s.attendance === 'no_show' ? 'cs-tag--cancelled' : 'cs-tag--booked'], dataset: { testid: 'cs-attendance' } }, ATTENDANCE_LABEL[s.attendance]) : null,
           !past && s.status === 'booked' ? icsBtn(s) : null,
           s.canCancel ? h('button', { type: 'button', class: 'cs-btn cs-btn--danger cs-btn--sm', on: { click: (e) => cancel(s, e.currentTarget) } }, 'Cancel session') : null));
     }));
+  }
+  /** "Was this helpful?" after an attended session: one tap on Yes or No, then an optional comment. */
+  function feedbackBox(s) {
+    const box = h('div', { class: 'cs-feedback', role: 'group', 'aria-label': 'Was this helpful?', dataset: { testid: 'cs-feedback' } });
+    const send = async (helpful, comment = '') => {
+      const r = await call('csFeedback', { bookingId: s.id, helpful, comment });
+      if (!alive) return false;
+      if (!r.ok) { showToast(errText(r)); return false; }
+      return true;
+    };
+    const askComment = (helpful) => {
+      const input = h('input', { class: 'cs-input', maxlength: 500, 'aria-label': 'Add a comment (optional)', placeholder: 'Add a comment (optional)', dataset: { testid: 'cs-feedback-comment' } });
+      mount(box, h('span', { class: 'cs-meta', role: 'status' }, 'Thanks for telling us.'), input,
+        h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', dataset: { testid: 'cs-feedback-send' }, on: { click: async (e) => {
+          if (!input.value.trim()) { s.canFeedback = false; s.feedback = helpful ? 'yes' : 'no'; paint(); return; }
+          e.currentTarget.disabled = true;
+          if (await send(helpful, input.value.trim())) { s.canFeedback = false; s.feedback = helpful ? 'yes' : 'no'; paint(); showToast('Comment sent'); } else e.currentTarget.disabled = false;
+        } } }, 'Send comment'));
+      input.focus();
+    };
+    const tap = (helpful, label) => h('button', { type: 'button', class: 'cs-btn cs-btn--secondary cs-btn--sm', dataset: { testid: helpful ? 'cs-feedback-yes' : 'cs-feedback-no' }, on: { click: async () => { if (await send(helpful)) askComment(helpful); } } }, label);
+    mount(box, h('span', { class: 'cs-label' }, 'Was this helpful?'), tap(true, 'Yes'), tap(false, 'No'));
+    return box;
   }
   /** Optimistic cancel: the session shows as cancelled at once and rolls back if the server says no. */
   async function cancel(s, btn) {

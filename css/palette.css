@@ -1,0 +1,29 @@
+/* Command palettes (teacher and student, Ctrl/Cmd K) and the "?" shortcut map. Loaded on demand (ensureCss('palette')). */
+dialog.cmdk { position: fixed; inset: 0; margin: 12vh auto 0; width: min(560px, calc(100vw - 2 * var(--space-4))); max-height: 76vh; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow-lg); overflow: hidden; flex-direction: column; animation: cmdk-in var(--dur-base) var(--ease-out); }
+dialog.cmdk[open] { display: flex; }
+dialog.cmdk::backdrop { background: color-mix(in srgb, var(--text) 40%, transparent); }
+.cmdk__input { width: 100%; flex: none; height: 52px; padding: 0 var(--space-4); border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; }
+.cmdk__input:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cmdk__list { list-style: none; margin: 0; padding: var(--space-2); flex: 1; min-height: 0; overflow: auto; }
+.cmdk__item { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--text); font-size: 14px; cursor: pointer; }
+.cmdk__item[aria-selected="true"] { background: var(--selected-bg); color: var(--primary-ink); outline: 2px solid var(--primary); outline-offset: -2px; }
+.cmdk__item .icon { flex: none; color: var(--text-muted); }
+.cmdk__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk__sub { color: var(--text-muted); font-size: 13px; }
+.cmdk__kind { margin-left: auto; flex: none; font-size: 13px; color: var(--text-muted); }
+.cmdk__empty { padding: var(--space-4); font-size: 14px; color: var(--text-muted); }
+.cmdk__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex: none; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); }
+.cmdk__hint { margin: 0; font-size: 13px; color: var(--text-muted); }
+.cmdk__pin { min-height: 44px; }
+@keyframes cmdk-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+html[data-motion="reduce"] dialog.cmdk { animation: none; }
+@media (prefers-reduced-motion: reduce) { dialog.cmdk { animation: none; } }
+
+/* Shortcut map */
+.kbd-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.kbd-section { display: flex; flex-direction: column; gap: 10px; }
+.kbd-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.kbd-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 14px; }
+.kbd-keys { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.kbd-then { font-size: 12px; color: var(--text-muted); }
+.kbd-list kbd { min-width: 26px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--border-strong); border-bottom-width: 2px; background: var(--bg-sunken); font: 600 12px var(--mono); text-align: center; color: var(--text); }

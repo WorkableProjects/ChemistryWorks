@@ -303,11 +303,14 @@ test('pruneSheets: an empty database is fine', () => {
   assert.deepEqual(res.removed, { Live: 0, Log: 0, Errors: 0 });
 });
 
-test('setupTriggers: installs a daily pruneSheets, an hourly Classroom publish and an hourly Chem Scheduler reminder check, and can run twice', () => {
+test('setupTriggers: installs a daily pruneSheets, an hourly Classroom publish and an hourly Chem Scheduler weekend reminder check an hourly tutoring session reminder and a daily guardian digest, and can run twice', () => {
   g.run('setupTriggers()');
   g.run('setupTriggers()');
-  assert.equal(g.triggers.length, 3);
+  assert.equal(g.triggers.length, 5);
+  assert.equal(g.triggers[4].getHandlerFunction(), 'guardianDigestRun');
+  assert.deepEqual(plain(g.triggers[4].spec), { everyDays: 1, atHour: 7 });
   assert.equal(g.triggers[2].getHandlerFunction(), 'csWeekendReminder');
+  assert.equal(g.triggers[3].getHandlerFunction(), 'cspSendReminders');
   assert.equal(g.triggers[0].getHandlerFunction(), 'pruneSheets');
   assert.deepEqual(plain(g.triggers[0].spec), { everyDays: 1, atHour: 3 });
   assert.equal(g.triggers[1].getHandlerFunction(), 'publishDueClassroomWork');
@@ -318,7 +321,7 @@ test('setupTriggers: leaves triggers it does not own alone', () => {
   g.triggers.push({ getHandlerFunction: () => 'somethingElse', spec: {} });
   g.run('setupTriggers()');
   g.run('setupTriggers()');
-  assert.deepEqual(g.triggers.map((t) => t.getHandlerFunction()).sort(), ['csWeekendReminder', 'pruneSheets', 'publishDueClassroomWork', 'somethingElse']);
+  assert.deepEqual(g.triggers.map((t) => t.getHandlerFunction()).sort(), ['csWeekendReminder', 'cspSendReminders', 'guardianDigestRun', 'pruneSheets', 'publishDueClassroomWork', 'somethingElse']);
 });
 
 test('setup(): installs the trigger, and running it twice still leaves one', () => {

@@ -10,9 +10,17 @@
 
 import { h, mount, icon } from '../../ui.js';
 import { ensureCss } from '../../lib/css-loader.js';
+import { openCommandPalette } from '../widgets/command-palette.js';
 import { csStudentCall } from '../../lib/api.js';
 import { getUser } from '../../lib/auth.js';
-import { fmtTime, fmtWhen, fmtDay, minutesBetween, localDate, inkFor } from '../../lib/cs-time.js';
+import { load as loadPref, save as savePref } from '../../lib/storage.js';
+import { fmtTime, fmtWhen, fmtDay, minutesBetween, localDate, inkFor, PRESET_LENGTHS, isPresetLength, parseClock, clockStr, fmtLength, validateRange, fitsInDay,
+  dragStep, snapTo, buildTimes, clampMove, resizeLength, parseWhen, layoutBanners } from '../../lib/cs-time.js';
+import { makeSeriesId, splitBlocked, seriesFrom, ATTENDANCE_LABEL, topicMatches } from '../../lib/cs-program.js';
+import { logSessionDialog, studentsPage, resourcesPage, analyticsPage, helpPage, onboardingCard, policyProgramFields } from './program.js';
+import { workspacePage } from './workspace.js';
+import { hoursPage } from './hours.js';
+import { MAX_LOCATIONS, MAX_LOCATION_LEN, cleanLocations, canonLocation, isPresetLocation, listProblems, addLocation, moveItem, initialLocation } from './locations.js';
 
 const ERR = {
   forbidden: 'You do not have permission to do that.', not_scheduler: 'This account is not on the Chem Scheduler list. Ask the owner to add you.',
@@ -22,9 +30,10 @@ const ERR = {
   invalid_slots: 'Add between 1 and 60 slots at a time.', too_many_tutors: 'A session can have up to 10 tutors.',
   already_booked: 'That student is already in that session.', invalid_capacity: 'Max students is 1 to 500, or empty for no limit.',
   capacity_below_booked: 'More students are already booked than that. Raise the limit or move some first.', lead_cannot_leave: 'The lead tutor can\'t leave. Edit the session to change the lead.',
-  slot_past: 'That session is over.', no_backend_url: 'The scheduler is not connected yet.',
+  slot_past: 'That session is over.', no_backend_url: 'The scheduler is not connected yet.', invalid_location: 'Pick a location from the list.',
 };
-const errText = (r) => ERR[r.error] || 'Something went wrong. Try again.';
+const OFFLINE = 'Could not reach the server. Check your connection and try again.';
+const errText = (r) => ERR[r.error] || (r.unavailable ? OFFLINE : 'Something went wrong. Try again.');
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dateOf = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -36,7 +45,10 @@ const fmtMins = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
 const hours = (m) => `${Math.round(m / 6) / 10}h`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const SNAP = 15;
+const SNAP = 15; // grid drag step in minutes; hold Alt/Option for 5 (cs-time dragStep)
+const LOC_CUSTOM = '__custom';
+const LANE_CAP = 4; // sessions shown in one Tutors-view cell before "+N more"
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 const HOUR_PX = 64;
 const MAX_BULK = 60;
 const MAX_TUTORS = 10; // per session: the lead tutor plus up to 9 co-tutors
@@ -92,6 +104,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   let bookingFilter = 'upcoming';
   const show = { open: true, booked: true, off: true };
   const hiddenTutors = new Set();
+  let locFilter = ''; // show only sessions in this location ('' = all)
   let pop = null;
   let sideOpen = false;
   const call = (action, payload) => csStudentCall(action, payload, { gasUrl: ctx.config.GAS_WEB_APP_URL });
@@ -124,6 +137,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   // v2 frame: icon rail | content (Up-next strip, filter bar, calendar) | inspector.
   const side = h('nav', { class: 'csa-rail', 'aria-label': 'Chem Scheduler pages' });
   const strip = h('section', { class: 'csa-strip', 'aria-label': 'Up next and this week' });
+  const onboardHost = h('div', { class: 'csa-onboard' });
   const fbar = h('div', { class: 'csa-fbar', role: 'toolbar', 'aria-label': 'Filters' });
   const insp = h('aside', { class: 'csa-insp', 'aria-label': 'Details', hidden: true });
   const createBtn = h('button', { type: 'button', class: 'csa-create', dataset: { testid: 'csa-create' }, title: 'Create (C)', hidden: true,
@@ -140,7 +154,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           data ? h('div', { class: 'csa-menuwho' }, avatar(data.me.email), h('span', {}, h('strong', {}, nameOf(data.me.email)), h('small', {}, `${data.me.email} · ${data.me.role}`))) : null,
           isOwner() ? menuItem('Policies', 'settings', 'csa-tab-policies', () => setPage('policies')) : null,
           canWrite() ? menuItem('Calendar feed link', 'external', 'csa-tab-feed', () => setPage('feed')) : null,
-          menuItem('Command palette (Ctrl+K)', 'keyboard', 'csa-open-palette', () => openPalette()),
+          menuItem(`Command palette (${IS_MAC ? '⌘K' : 'Ctrl+K'})`, 'keyboard', 'csa-open-palette', () => openPalette()),
           menuItem('All apps', 'grid', 'csa-apps', () => ctx.navigate(ctx.__fromApps ? 'apps' : 'landing'))), e.currentTarget, { below: true, label: 'Settings and apps' });
       } } }, icon('settings', { size: 20 }));
   /** Put the signed-in user's Google photo on the menu button (gear stays as a small badge). */
@@ -161,7 +175,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     h('div', { class: 'csa-top__right' }, viewBtns, searchIn, createBtn, back));
   const scrim = h('div', { class: 'csa-scrim', 'aria-hidden': 'true', on: { click: () => menuBtn.click() } });
   const root = h('main', { class: ['cs', 'csa', 'csa-app', 'csa-v2'], dataset: { testid: 'csa-root' } }, top,
-    h('div', { class: 'csa-layout' }, side, scrim, h('div', { class: 'csa-content' }, strip, fbar, body), insp), toasts);
+    h('div', { class: 'csa-layout' }, side, scrim, h('div', { class: 'csa-content' }, strip, fbar, onboardHost, body), insp), toasts);
   mount(host, root);
 
   // ----- data helpers -----
@@ -196,6 +210,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   const canEditEvent = (e) => canWrite() && (isOwner() || lc(e.tutor_email) === me());
   // A slot is one session: a lead tutor plus up to MAX_TUTORS - 1 co-tutors, and any number of students.
   const bookingsOf = (s) => data.bookings.filter((b) => b.slot_id === s.id && b.status === 'booked');
+  const waitingOn = (s) => (data.waitlist || []).filter((w) => w.slot_id === s.id);
+  /** A session in the shape the notes dialog wants (same as the workspace). */
+  const sessionForLog = (s) => ({ slot: s, log: (data.logs || []).find((l) => l.slot_id === s.id) || null,
+    students: bookingsOf(s).map((b) => ({ bookingId: b.id, email: b.student_email, name: b.student_name || b.student_email, topic: b.topic || '', note: b.note || '', attendance: b.attendance || '' })) });
   const tutorsOf = (s) => (s.tutors && s.tutors.length ? s.tutors : [s.tutor_email]).filter(Boolean);
   const hasTutor = (s, email) => tutorsOf(s).some((t) => lc(t) === lc(email));
   const tutorNames = (s) => joinNames(tutorsOf(s).map(nameOf));
@@ -214,6 +232,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
 
   function slotVisible(s) {
     if (s.status === 'cancelled' || tutorsOf(s).every((t) => hiddenTutors.has(lc(t)))) return false;
+    if (locFilter && lc(s.location) !== lc(locFilter)) return false;
     const list = bookingsOf(s);
     if (list.length ? !show.booked : !show.open) return false;
     return matches(tutorNames(s), s.location, s.title, ...list.flatMap((b) => [b.student_name, b.student_email, b.note]));
@@ -249,6 +268,37 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     return [...new Set(out)];
   }
 
+  // ----- tutor program (program.js, workspace.js, hours.js) -----
+  const marking = new Set();
+  const programEnv = {
+    ctx, call, say, errText,
+    data: () => data, reload: () => load({ quiet: true }), isOwner: () => isOwner(), canWrite: () => canWrite(), nameOf: (e) => nameOf(e), avatar: (e) => avatar(e),
+    dialog: (o) => dialog(o), field: (l, c, hint) => field(l, c, hint), setPage: (id) => setPage(id),
+    setProfile: (p) => { if (data) data.profile = p; paintOnboarding(); },
+    markDone: (id) => markDone(id), dismissOnboarding: () => saveOnboarding({ dismissed: true }),
+  };
+  /** Save the tutor's checklist state; the card updates at once and rolls back if the server says no. */
+  async function saveOnboarding(patch) {
+    if (!data || !data.profile) return;
+    const prev = data.profile.onboarding || { dismissed: false, done: [] };
+    const next = { dismissed: patch.dismissed === undefined ? prev.dismissed === true : patch.dismissed, done: patch.done || prev.done || [] };
+    data.profile.onboarding = next; paintOnboarding();
+    const r = await call('csSaveProfile', { onboarding: next });
+    if (!alive) return;
+    if (!r.ok) { data.profile.onboarding = prev; paintOnboarding(); say(errText(r)); }
+  }
+  function markDone(id) {
+    const ob = data && data.profile && data.profile.onboarding;
+    if (!ob || ob.dismissed || (ob.done || []).includes(id) || marking.has(id)) return;
+    marking.add(id);
+    saveOnboarding({ done: [...(ob.done || []), id] }).finally(() => marking.delete(id));
+  }
+  function paintOnboarding() {
+    const show = data && (page === 'calendar' || page === 'workspace');
+    const card = show ? onboardingCard(programEnv) : null;
+    mount(onboardHost, card);
+  }
+
   // ----- load / act -----
   async function load({ quiet = false } = {}) {
     if (!quiet || !data) mount(body, skeleton());
@@ -278,6 +328,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     meLine.textContent = `${data.me.email} · ${data.me.role}`;
     paintMe();
     paintViews(); paintSide(); paintBody();
+    if (data.profile && data.slots.some((x) => lc(x.tutor_email) === me() && x.status !== 'cancelled')) markDone('slot');
+    paintOnboarding();
   }
   function paintViews() {
     const onCal = page === 'calendar';
@@ -289,7 +341,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         on: { click: () => setView(id) } }, label)));
   }
   function paintTitle() {
-    if (page !== 'calendar') { titleText.textContent = { bookings: 'Bookings', assignments: 'Assignments', people: 'People', policies: 'Policies', feed: 'Calendar feed' }[page]; return; }
+    if (page !== 'calendar') { titleText.textContent = { bookings: 'Bookings', assignments: 'Assignments', people: 'People', policies: 'Policies', feed: 'Calendar feed', workspace: 'Workspace', students: isOwner() ? 'Students' : 'My students',
+      hours: 'Volunteer hours', resources: 'Resources', analytics: 'Analytics', help: 'Help' }[page]; return; }
     if (view === 'day') titleText.textContent = cursor.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     else if (view === 'week' || view === 'tutors') {
       const a = weekStart(cursor), b = addDays(a, 6);
@@ -301,7 +354,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     if (!data) return;
     closePop();
     paintTitle();
-    const pages = { calendar: calendarPage, bookings, assignments, people: peopleView, policies, feed };
+    const pages = { calendar: calendarPage, bookings, assignments, people: peopleView, policies, feed, workspace: () => workspacePage(programEnv), students: () => studentsPage(programEnv),
+      hours: () => hoursPage(programEnv), resources: () => resourcesPage(programEnv), analytics: () => analyticsPage(programEnv), help: () => helpPage(programEnv) };
     const prevKey = lastPaintKey;
     lastPaintKey = `${page}|${view}|${cursor.getTime()}`;
     const fwd = prevKey && prevKey.split('|')[0] === page && Number(prevKey.split('|')[2]) < cursor.getTime();
@@ -315,7 +369,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     mount(body, next);
   }
   function setView(id) { view = id; page = 'calendar'; paintViews(); paintSide(); paintBody(); }
-  function setPage(id) { page = id; if (sideOpen) menuBtn.click(); paintViews(); paintSide(); paintBody(); }
+  function setPage(id) { page = id; if (sideOpen) menuBtn.click(); paintViews(); paintSide(); paintBody(); paintOnboarding(); }
   function goToday() { const n = new Date(); cursor = new Date(n.getFullYear(), n.getMonth(), n.getDate()); miniMonth = new Date(n.getFullYear(), n.getMonth(), 1); paintSide(); paintBody(); }
   function step(dir) {
     if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
@@ -340,7 +394,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       badge ? h('span', { class: 'csa-nav__badge cs-num', 'aria-label': `${badge} to check` }, String(badge)) : null), h('span', { class: 'csa-nav__label' }, label));
     mount(side,
       pageBtn('calendar', 'Calendar', 'calendar'), pageBtn('bookings', 'Bookings', 'list', flaggedCount()),
-      isOwner() ? [pageBtn('assignments', 'Assignments', 'layers'), pageBtn('people', 'People', 'user')] : null,
+      canWrite() ? [pageBtn('workspace', 'Workspace', 'pencil'), pageBtn('students', isOwner() ? 'Students' : 'My students', 'user'), pageBtn('hours', 'Hours', 'clock')] : null,
+      pageBtn('resources', 'Resources', 'book'),
+      isOwner() ? [pageBtn('analytics', 'Analytics', 'chart'), pageBtn('assignments', 'Assignments', 'layers'), pageBtn('people', 'People', 'user')] : null,
+      pageBtn('help', 'Help', 'info'),
       h('span', { class: 'csa-rail__spacer' }), meLine);
     // Filter bar: toggle pills, then one chip per tutor (accent dot, short name, weekly hours ring). Click a chip to hide or show that tutor.
     mount(fbar,
@@ -358,8 +415,21 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           h('span', { class: 'csa-tutor__ring', style: `--p: ${pct}`, 'aria-hidden': 'true' }, avatar(p.email)),
           h('span', { class: 'csa-tutor__name' }, shortName(p.email)),
           h('span', { class: 'csa-tutor__load cs-num', 'aria-hidden': 'true' }, hours(w.mins)));
-        })) : null);
+        })) : null,
+      locationFilter());
     paintStrip();
+  }
+  /** "All locations" list in the filter bar; only when sessions use two or more different locations. */
+  function locationFilter() {
+    const seen = new Map();
+    for (const s of data.slots) if (s.status !== 'cancelled' && String(s.location || '').trim() && !seen.has(lc(s.location.trim()))) seen.set(lc(s.location.trim()), s.location.trim());
+    const names = [...seen.values()].sort((a, b) => a.localeCompare(b));
+    if (locFilter && !seen.has(lc(locFilter))) locFilter = '';
+    if (names.length < 2) return null;
+    const sel = h('select', { class: 'cs-select csa-locfilter', 'aria-label': 'Filter by location', dataset: { testid: 'csa-loc-filter' },
+      on: { change: () => { locFilter = sel.value; paintBody(); } } }, h('option', { value: '' }, 'All locations'), ...names.map((n) => h('option', { value: n }, n)));
+    sel.value = locFilter;
+    return sel;
   }
   /** Up-next strip: the next three booked sessions, then this week's coverage (open, booked, hours). */
   function paintStrip() {
@@ -372,7 +442,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const mins = week.reduce((n, x) => n + minutesBetween(x.start, x.end), 0);
     const until = (iso) => {
       const m = Math.round((new Date(iso) - now) / 60000);
-      if (m <= 0) return 'now';
+      if (m <= 0) return 'in progress';
       if (m < 60) return `in ${m} min`;
       if (m < 24 * 60) return `in ${Math.round(m / 60)} h`;
       return fmtDay(localDate(iso));
@@ -444,24 +514,12 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     on: { click: (ev) => { ev.stopPropagation(); openPop(eventCard(e), ev.currentTarget); } } },
   e.start_time ? h('b', { class: 'csa-bar__time' }, `${e.start_time} `) : null, e.title, e.tutor_email && e.type === 'dayoff' ? h('span', { class: 'csa-bar__who' }, ` · ${shortName(e.tutor_email)}`) : null);
 
-  /** Multi-day (and one-day) events for a run of days as continuous banners: [{ e, from, to, lane }], lanes packed greedily. */
-  function bannersFor(keys) {
-    const first = keys[0], last = keys.at(-1);
-    const evs = data.events.filter((e) => eventVisible(e) && e.start_date <= last && (e.end_date || e.start_date) >= first)
-      .sort((x, y) => (x.start_date < y.start_date ? -1 : x.start_date > y.start_date ? 1 : (y.end_date || y.start_date).localeCompare(x.end_date || x.start_date)));
-    const lanes = [];
-    return evs.map((e) => {
-      const from = Math.max(0, keys.indexOf(e.start_date < first ? first : e.start_date));
-      const endK = (e.end_date || e.start_date) > last ? last : (e.end_date || e.start_date);
-      const to = keys.indexOf(endK) < 0 ? keys.length - 1 : keys.indexOf(endK);
-      let lane = lanes.findIndex((end) => end < from);
-      if (lane < 0) { lane = lanes.length; lanes.push(to); } else lanes[lane] = to;
-      return { e, from, to, lane };
-    });
-  }
+  /** Multi-day (and one-day) events for a run of days as continuous banners: [{ e, from, to, lane, contFrom, contTo }] (cs-time layoutBanners). */
+  const bannersFor = (keys) => layoutBanners(data.events.filter(eventVisible), keys);
   const bannerEl = (b, keys) => {
     const el = barFor(b.e, keys[b.from]);
-    el.classList.toggle('is-more', (b.e.end_date || b.e.start_date) > keys[b.to]);
+    el.classList.toggle('is-more', b.contTo || (b.e.end_date || b.e.start_date) > keys[b.to]);
+    el.classList.toggle('is-cont', b.contFrom);
     el.classList.add('csa-banner');
     el.style.gridColumn = `${b.from + 1} / ${b.to + 2}`;
     el.style.gridRow = String(b.lane + 1);
@@ -535,7 +593,9 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           mins += sl.reduce((n, x) => n + minutesBetween(x.start, x.end), 0);
           const off = offFor(k, p.email);
           return h('div', { class: ['csa-lanes__cell', off ? 'is-off' : '', k < today ? 'is-past' : ''], role: 'gridcell', 'aria-label': `${p.name || p.email}, ${fmtDay(k)}: ${sl.length ? `${sl.length} slot${sl.length === 1 ? '' : 's'}` : off ? off.title : 'nothing'}` },
-            ...sl.map(chipFor),
+            ...sl.slice(0, sl.length > LANE_CAP ? LANE_CAP - 1 : sl.length).map(chipFor),
+            sl.length > LANE_CAP ? h('button', { type: 'button', class: 'csa-lanes__more', 'aria-label': `${sl.length - LANE_CAP + 1} more for ${p.name || p.email} on ${fmtDay(k)}, open day view`,
+              dataset: { testid: 'csa-lanes-more' }, on: { click: () => { cursor = dateOf(k); setView('day'); } } }, `+${sl.length - LANE_CAP + 1} more`) : null,
             !sl.length && canWrite() && (isOwner() || lc(p.email) === me()) && !off ? h('button', { type: 'button', class: 'csa-lanes__add', 'aria-label': `Add a slot for ${p.name || p.email} on ${fmtDay(k)}`, on: { click: () => openCreate({ day: k }) } }, icon('plus', { size: 14 })) : null);
         });
         return h('div', { class: ['csa-lanes__row', colorOf(p.email)], role: 'row' },
@@ -606,15 +666,16 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const mode = s ? (e.target.classList.contains('csa-block__grip') ? 'resize' : 'move') : 'create';
     if (mode === 'create' && !canWrite()) return;
     const y0 = e.clientY, x0 = e.clientX;
-    const minAt = (clientY, c = col) => {
+    const gridMins = (last - first) * 60;
+    // Alt/Option while dragging snaps to 5 minutes instead of 15 (for odd times like 3:10 to 4:25).
+    const minAt = (clientY, c = col, step = SNAP) => {
       const r = c.getBoundingClientRect();
-      const m = Math.round(((clientY - r.top) / HOUR_PX * 60) / SNAP) * SNAP;
-      return Math.max(0, Math.min((last - first) * 60, m));
+      return Math.max(0, Math.min(gridMins, snapTo((clientY - r.top) / HOUR_PX * 60, step)));
     };
-    const startMin = minAt(y0);
+    const startMin = minAt(y0, col, dragStep(e.altKey));
     const sDur = s ? minutesBetween(s.start, s.end) : 0;
     const sStart = s ? minsOf(s.start) - first * 60 : 0;
-    const grab = s ? minAt(y0) - sStart : 0;
+    const grab = s ? minAt(y0, col, 5) - sStart : 0;
     let moved = false;
     let ghost = null;
     let target = { col, start: startMin, dur: 30 };
@@ -625,22 +686,24 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       moved = true;
       ev.preventDefault();
       if (mode === 'create') {
-        const m = minAt(ev.clientY);
+        const step = dragStep(ev.altKey || e.altKey);
+        const m = minAt(ev.clientY, col, step);
         const a = Math.min(startMin, m), b = Math.max(startMin, m);
-        target = { col, start: a, dur: Math.max(SNAP, b - a) };
+        target = { col, start: a, dur: Math.max(step, b - a) };
         if (!ghost) { ghost = h('div', { class: 'csa-block csa-ghost', 'aria-hidden': 'true' }); col.append(ghost); }
         ghost.style.cssText = `--start: ${target.start}; --dur: ${target.dur}`;
         ghost.textContent = `${fmtMins(first * 60 + target.start)} – ${fmtMins(first * 60 + target.start + target.dur)}`;
       } else if (mode === 'move') {
         const over = document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.classList?.contains('csa-tg__col')) || target.col;
-        const st = Math.max(0, Math.min((last - first) * 60 - sDur, minAt(ev.clientY, over) - grab));
-        target = { col: over, start: Math.round(st / SNAP) * SNAP, dur: sDur };
+        const step = dragStep(ev.altKey);
+        const st = clampMove(minAt(ev.clientY, over, 5) - grab, sDur, gridMins);
+        target = { col: over, start: clampMove(snapTo(st, step), sDur, gridMins), dur: sDur };
         if (blockEl.parentElement !== over) over.append(blockEl);
         blockEl.style.setProperty('--start', target.start);
         blockEl.classList.add('is-dragging');
       } else {
-        const end = Math.max(sStart + SNAP, Math.min(sStart + 240, minAt(ev.clientY)));
-        target = { col, start: sStart, dur: end - sStart };
+        const step = dragStep(ev.altKey);
+        target = { col, start: sStart, dur: resizeLength(sStart, minAt(ev.clientY, col, step), step, gridMins) };
         blockEl.style.setProperty('--dur', target.dur);
         blockEl.classList.add('is-dragging');
       }
@@ -665,6 +728,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   }
 
   /** Save slots after a conflict check; a second press saves anyway. `previous` enables Undo for a move. */
+  const slotSnapshot = (s) => ({ id: s.id, start: s.start, end: s.end, location: s.location, tutor_email: s.tutor_email, co_tutors: tutorsOf(s).slice(1),
+    color: s.color || '', title: s.title || '', capacity: s.capacity || '' });
   async function saveSlots(list, btn, okMsg, { previous, onWarn } = {}) {
     const warn = conflicts(list);
     if (warn.length && !(onWarn && onWarn.confirmed)) {
@@ -672,7 +737,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       return new Promise((resolve) => confirmDialog('Save with these conflicts?', h('ul', { class: 'csa-warn' }, ...warn.map((w) => h('li', {}, w))), 'Save anyway',
         async () => resolve(await saveSlots(list, btn, okMsg, { previous, onWarn: { confirmed: true } })), () => { paintBody(); resolve(null); }));
     }
-    const undo = previous ? () => act(null, 'csSaveSlots', { slots: [{ id: previous.id, start: previous.start, end: previous.end, location: previous.location, tutor_email: previous.tutor_email }] }, 'Change undone') : null;
+    // Undo puts back everything the session had (time, room, lead, co-tutors, color, name and limit), not just the time.
+    const undo = previous ? () => act(null, 'csSaveSlots', { slots: [slotSnapshot(previous)] }, 'Change undone') : null;
     return act(btn, 'csSaveSlots', { slots: list }, okMsg, undo ? { undo } : undefined);
   }
 
@@ -752,7 +818,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const future = new Date(s.end) > Date.now();
     const student = (x) => h('li', { class: 'csa-pop__student', dataset: { testid: 'csa-student' } },
       h('div', {}, h('b', {}, x.student_name || x.student_email),
-        h('div', { class: 'cs-meta' }, [x.note || 'No topic given', x.class_id ? cls[x.class_id] : '', x.test_id ? `after ${x.test_id}` : ''].filter(Boolean).join(' · '))),
+        h('div', { class: 'cs-meta' }, [x.note || x.topic || 'No topic given', x.class_id ? cls[x.class_id] : '', x.test_id ? `after ${x.test_id}` : ''].filter(Boolean).join(' · ')),
+        x.attendance ? h('span', { class: ['cs-tag', x.attendance === 'no_show' ? 'cs-tag--cancelled' : 'cs-tag--booked'] }, ATTENDANCE_LABEL[x.attendance]) : null),
       h('div', { class: 'csa-pop__studentacts' },
         h('a', { class: 'cs-btn cs-btn--ghost cs-btn--sm', href: mailto(x), 'aria-label': `Email ${x.student_name || x.student_email}` }, 'Email'),
         canWrite() && future ? popBtn('Move', () => { closePop(); moveDialog(x); }) : null,
@@ -767,7 +834,11 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('ul', { class: 'csa-pop__students' }, ...list.map(student))) : null,
       off ? popRow('alert', h('span', { class: 'cs-tag cs-tag--holiday' }, `${typeName[off.type] || 'Time off'}: ${off.title}`), h('div', { class: 'cs-meta' }, b ? 'Students were booked before this was added. Move or cancel.' : 'Hidden from students.')) : null,
       !b && capOf(s) ? popRow('book', h('span', { class: 'cs-meta' }, `Up to ${capOf(s)} student${capOf(s) === 1 ? '' : 's'}`)) : null,
+      waitingOn(s).length ? popRow('clock', h('span', { class: 'cs-meta', dataset: { testid: 'csa-waiting' } }, `${waitingOn(s).length} on the waitlist: ${waitingOn(s).map((w) => w.student_name || w.student_email).join(', ')}`)) : null,
+      s.series_id ? popRow('refresh', h('span', { class: 'cs-meta' }, seriesFrom(data.slots, s).length > 1 ? `Repeating session, ${seriesFrom(data.slots, s).length} from this one on` : 'Last one in a repeating series')) : null,
       h('div', { class: 'csa-pop__actions' },
+        canWrite() && b && new Date(s.start) <= Date.now() && (isOwner() || hasTutor(s, me()))
+          ? h('button', { type: 'button', class: 'cs-btn cs-btn--sm cs-btn--primary', dataset: { testid: 'csa-log' }, on: { click: () => { closePop(); logSessionDialog(programEnv, sessionForLog(s), () => load({ quiet: true })); } } }, 'Log session') : null,
         canWrite() && future && !hasTutor(s, me()) && tutorsOf(s).length < MAX_TUTORS
           ? h('button', { type: 'button', class: 'cs-btn cs-btn--sm cs-btn--primary', dataset: { testid: 'csa-metoo' }, title: 'Add yourself as a tutor for this session',
             on: { click: () => { closePop(); act(null, 'csJoinSlot', { id: s.id }, 'You\'re on this session', { undo: () => act(null, 'csJoinSlot', { id: s.id, leave: true }, 'Undone') }); } } }, icon('plus', { size: 14 }), 'Me too') : null,
@@ -797,8 +868,28 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         canEditEvent(e) ? popBtn('Delete', () => { closePop(); act(null, 'csDeleteEvent', { id: e.id }, `${e.title} removed`, { undo: () => act(null, 'csSaveEvent', { event: { ...e, id: '' } }, 'Restored') }); }, 'cs-btn--danger') : null));
   }
   function deleteSlot(s) {
-    act(null, 'csDeleteSlot', { id: s.id }, 'Slot deleted', {
-      undo: () => act(null, 'csSaveSlots', { slots: [{ start: s.start, end: s.end, location: s.location, tutor_email: s.tutor_email, co_tutors: tutorsOf(s).slice(1), color: s.color || '', title: s.title || '', capacity: s.capacity || '' }] }, 'Slot restored') });
+    const later = seriesFrom(data.slots, s);
+    if (later.length < 2) {
+      act(null, 'csDeleteSlot', { id: s.id }, 'Slot deleted', {
+        undo: () => act(null, 'csSaveSlots', { slots: [{ ...slotSnapshot(s), id: undefined }], series: s.series_id ? { id: s.series_id, skipBlocked: false } : undefined }, 'Slot restored') });
+      return;
+    }
+    // A repeating series: this one, or this and every later one (sessions that already have students stay).
+    const withStudents = later.filter((x) => bookingsOf(x).length).length;
+    let scope = 'this';
+    const radio = (v, label, hint) => h('label', { class: 'csp-scope' }, h('input', { type: 'radio', name: 'csa-del-scope', value: v, checked: v === scope, dataset: { testid: `csa-del-${v}` }, on: { change: () => { scope = v; } } }),
+      h('span', {}, h('b', {}, label), h('small', {}, hint)));
+    dialog({ title: 'Delete a repeating session', okLabel: 'Delete', danger: true, testid: 'csa-del-series',
+      content: h('div', { class: 'csa-stack' }, radio('this', 'Only this session', fmtWhen(s.start)),
+        radio('future', `This and all later sessions (${later.length})`, withStudents ? `${withStudents} with students stay and must be moved or cancelled first.` : 'Every later session in this series.')),
+      onOk: async (btn) => {
+        if (scope === 'this') { if (bookingsOf(s).length) { say(errText({ error: 'slot_booked' })); return false; } return !!(await act(btn, 'csDeleteSlot', { id: s.id }, 'Session deleted')); }
+        const r = await act(btn, 'csDeleteSlot', { id: s.id, scope: 'future' }, null);
+        if (!r) return false;
+        const d = r.data || {};
+        say(`${d.deleted ?? later.length} session${d.deleted === 1 ? '' : 's'} deleted${d.kept ? `, ${d.kept} kept because students are booked` : ''}`);
+        return true;
+      } });
   }
 
   // ----- dialogs -----
@@ -816,6 +907,59 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   }
   const confirmDialog = (title, content, okLabel, onOk, onCancel) => dialog({ title, content, okLabel, danger: true, onOk: async () => { await onOk(); }, onCancel });
   const field = (label, control, hint) => h('label', { class: 'cs-field' }, h('span', { class: 'cs-label' }, label), control, hint ? h('span', { class: 'cs-hint' }, hint) : null);
+  /**
+   * Location control for the slot and event forms. With preset locations (Policies) it is a list plus "Custom…" (when custom is allowed);
+   * with none it is a plain text box. value() is the text to save; problem() is '' or a message; persist() saves "Save as preset" (owner).
+   */
+  let locSeq = 0;
+  function locationField({ current = null, last = '', owner = false, label = 'Location', useDefault = true } = {}) {
+    const pol = data.policies || {};
+    const presets = cleanLocations(pol.locations);
+    const allowCustom = pol.allow_custom_location !== false;
+    const init = initialLocation({ presets, current, last: useDefault ? last : '', defaultLocation: useDefault ? pol.default_location || '' : '' });
+    let changed = () => {};
+    let onText = () => changed(); // select mode also refreshes "Save as preset" while typing
+    const text = h('input', { class: 'cs-input', maxlength: MAX_LOCATION_LEN, placeholder: presets.length ? 'Type a location' : 'Room 12', value: init.text,
+      'aria-label': presets.length ? `${label} (custom)` : label, dataset: { testid: 'csa-loc-text' }, on: { input: () => onText() } });
+    if (init.mode === 'text') {
+      return { el: field(label, text), value: () => text.value.trim(), problem: () => '', focus: () => text.focus(), onChange: (fn) => { changed = fn; }, persist: async () => {} };
+    }
+    const selId = `csa-loc-${++locSeq}`;
+    const sel = h('select', { class: 'cs-select', id: selId, dataset: { testid: 'csa-loc-select' } },
+      h('option', { value: '' }, 'No location'), ...presets.map((p) => h('option', { value: p }, p)),
+      allowCustom || init.select === LOC_CUSTOM ? h('option', { value: LOC_CUSTOM }, 'Custom…') : null);
+    sel.value = init.select;
+    const save = h('input', { type: 'checkbox', dataset: { testid: 'csa-loc-save' }, on: { change: () => changed() } });
+    const saveRow = h('label', { class: 'csa-check', hidden: true }, save, h('span', {}, 'Save as a preset location'));
+    const textBox = h('div', { class: 'csa-loc-custom', hidden: init.select !== LOC_CUSTOM }, text, owner ? saveRow : null);
+    const customOn = () => sel.value === LOC_CUSTOM;
+    function syncPreset() {
+      const t = text.value.trim();
+      saveRow.hidden = !(owner && customOn() && t && !isPresetLocation(t, presets) && presets.length < MAX_LOCATIONS);
+      if (saveRow.hidden) save.checked = false;
+    }
+    sel.addEventListener('change', () => { textBox.hidden = !customOn(); syncPreset(); if (customOn()) text.focus(); changed(); });
+    onText = () => { syncPreset(); changed(); };
+    syncPreset();
+    const value = () => (customOn() ? canonLocation(text.value, presets) : sel.value);
+    return {
+      el: h('div', { class: 'cs-field csa-loc' }, h('label', { class: 'cs-label', for: selId }, label), sel, textBox),
+      value,
+      problem: () => {
+        const v = value();
+        if (!v) return customOn() ? 'Type a location, or pick one from the list.' : '';
+        return !allowCustom && !isPresetLocation(v, presets) && v !== String(current || '') ? 'Pick a location from the list.' : '';
+      },
+      focus: () => (customOn() ? text : sel).focus(),
+      onChange: (fn) => { changed = fn; },
+      persist: async () => {
+        const v = value();
+        if (!owner || !customOn() || !save.checked || !v || isPresetLocation(v, presets) || presets.length >= MAX_LOCATIONS) return;
+        const r = await call('csSavePolicies', { policies: { locations: [...presets, v] } });
+        if (r.ok) { say(`“${v}” saved as a preset location`); await load({ quiet: true }); } else say(errText(r));
+      },
+    };
+  }
   const timeSelect = (mins, label) => h('select', { class: 'cs-select', 'aria-label': label },
     ...Array.from({ length: (22 - 6) * 4 + 1 }, (_, i) => 6 * 60 + i * 15).map((m) => h('option', { value: m, selected: m === mins }, fmtMins(m))));
 
@@ -843,12 +987,51 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const s0 = slot ? new Date(slot.start) : null;
     const dateIn = h('input', { class: 'cs-input', type: 'date', required: true, value: slot ? ymd(s0) : day || ymd(new Date()) });
     const time = timeSelect(slot ? minsOf(slot.start) : startMin, 'Start time');
-    const lengths = [15, 30, 45, 60, 90, 120];
+    const curStart = slot ? minsOf(slot.start) : startMin;
     const curLen = slot ? minutesBetween(slot.start, slot.end) : len;
-    if (!lengths.includes(curLen)) lengths.push(curLen);
-    const lenSel = h('select', { class: 'cs-select', 'aria-label': 'Length' }, ...lengths.sort((a, b) => a - b).map((m) => h('option', { value: m, selected: m === curLen }, m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`)));
+    const lenLabel = (m) => (m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`);
+    const lenSel = h('select', { class: 'cs-select', 'aria-label': 'Length' }, ...PRESET_LENGTHS.map((m) => h('option', { value: m, selected: m === curLen }, lenLabel(m))));
+    // Time mode: "Preset length" (start + length lists) or "Custom range" (any start and end, 5-minute steps). The last mode is remembered.
+    // A session whose start is off the 15-minute grid or whose length is not a preset (a 75-minute session, a 3:10 start) opens in Custom.
+    const lastLen = Number(loadPref('cs.lastLen', 0)) || 30;
+    const needsCustom = (curStart % 15 !== 0) || !isPresetLength(curLen);
+    let timeMode = needsCustom ? 'custom' : (loadPref('cs.timeMode', 'preset') === 'custom' ? 'custom' : 'preset');
+    const startT = h('input', { class: 'cs-input', type: 'time', step: 300, required: true, value: clockStr(curStart), 'aria-describedby': 'csa-len-label', dataset: { testid: 'csa-start-time' } });
+    // New session: the end defaults to start + the last length used. Editing (or a dragged range): its own length.
+    const endDefault = slot || len !== 30 ? curLen : lastLen;
+    const endT = h('input', { class: 'cs-input', type: 'time', step: 300, required: true, 'aria-describedby': 'csa-len-label', dataset: { testid: 'csa-end-time' },
+      value: clockStr(Math.min(24 * 60 - 5, curStart + endDefault)) });
+    const lengthText = h('p', { class: 'cs-hint csa-len', id: 'csa-len-label', 'aria-live': 'polite', dataset: { testid: 'csa-len-label' } });
+    const timeErr = h('p', { class: 'cs-error csa-time-err', role: 'alert', dataset: { testid: 'csa-time-error' } });
+    const modeBtns = [['preset', 'Preset length'], ['custom', 'Custom range']].map(([id, label]) => h('button', { type: 'button', class: 'seg__btn', 'aria-pressed': String(timeMode === id),
+      dataset: { testid: `csa-time-mode-${id}` }, on: { click: () => setTimeMode(id) } }, label));
+    const modeSeg = h('div', { class: 'seg csa-timemode', role: 'group', 'aria-label': 'How to set the time' }, ...modeBtns);
+    const presetBox = h('div', { class: 'csa-grid' }, field('Start', time), field('Length', lenSel));
+    const customBox = h('div', { class: 'csa-grid' }, field('Start', startT), field('End', endT));
+    /** { start, len, end } in minutes from the active mode (len is NaN while a custom time is incomplete). */
+    function timeNow() {
+      if (timeMode === 'custom') { const a = parseClock(startT.value), b = parseClock(endT.value); return { start: a, len: a == null || b == null ? NaN : b - a, end: b }; }
+      return { start: Number(time.value), len: Number(lenSel.value), end: Number(time.value) + Number(lenSel.value) };
+    }
+    function setTimeMode(id) {
+      if (id === timeMode) return;
+      const t = timeNow();
+      timeMode = id;
+      if (id === 'custom') {
+        if (t.start != null && !Number.isNaN(t.start)) { startT.value = clockStr(t.start); if (!Number.isNaN(t.len) && t.len > 0) endT.value = clockStr(Math.min(24 * 60 - 5, t.start + t.len)); }
+        lastStart = parseClock(startT.value); endTouched = false;
+      } else {
+        // Back to presets: snap to the nearest start on the list and a preset length.
+        const st = t.start == null || Number.isNaN(t.start) ? Number(time.value) : snapTo(t.start, 15);
+        time.value = String(Math.max(6 * 60, Math.min(22 * 60, st)));
+        const want = Number.isNaN(t.len) ? 30 : t.len;
+        lenSel.value = String(PRESET_LENGTHS.reduce((best, m) => (Math.abs(m - want) < Math.abs(best - want) ? m : best), PRESET_LENGTHS[0]));
+      }
+      modeBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(['preset', 'custom'][i] === timeMode)));
+      update();
+    }
     const lastLoc = data.slots.filter((x) => lc(x.tutor_email) === me()).sort((a, b) => (a.start < b.start ? 1 : -1))[0]?.location || '';
-    const loc = h('input', { class: 'cs-input', maxlength: 120, placeholder: 'Room 12', value: slot ? slot.location : lastLoc });
+    const locField = locationField({ current: slot ? slot.location || '' : null, last: lastLoc, owner: isOwner() });
     const tutorSel = isOwner() ? h('select', { class: 'cs-select' }, ...tutors().map((p) => h('option', { value: p.email, selected: lc(p.email) === lc(slot ? slot.tutor_email : data.me.email) }, p.name || p.email))) : null;
     // Co-tutors: up to MAX_TUTORS - 1 more tutors teaching the same session.
     const coSet = new Set(slot ? tutorsOf(slot).slice(1).map(lc) : []);
@@ -879,6 +1062,27 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const count = h('input', { class: 'cs-input', type: 'number', min: 1, step: 1, value: 1, inputmode: 'numeric', 'aria-label': 'How many back to back' });
     const gap = h('select', { class: 'cs-select' }, ...[0, 5, 10, 15].map((n) => h('option', { value: n }, n ? `${n} minutes` : 'No break')));
     const summary = h('p', { class: 'cs-hint csa-summary', 'aria-live': 'polite' });
+    // Editing one session of a repeating series: change only this one, or this and all later ones.
+    const seriesLeft = slot && slot.series_id ? seriesFrom(data.slots, slot) : [];
+    let editScope = 'this';
+    const scopeBox = seriesLeft.length > 1 ? h('fieldset', { class: 'cs-field csa-cofield', dataset: { testid: 'csa-edit-scope' } }, h('legend', { class: 'cs-label' }, 'This is a repeating session'),
+      ...[['this', 'Only this session'], ['future', `This and all later sessions (${seriesLeft.length})`]].map(([v, label]) => h('label', { class: 'csp-scope' },
+        h('input', { type: 'radio', name: 'csa-edit-scope', value: v, checked: v === editScope, dataset: { testid: `csa-edit-${v}` }, on: { change: () => { editScope = v; update(); } } }), h('span', {}, h('b', {}, label)))),
+      h('span', { class: 'cs-hint' }, 'Sessions that already have students keep their time.')) : null;
+    const seriesId = makeSeriesId();
+    /** The edited session plus every later session of its series with the same changes. Times change only for sessions without students. */
+    function seriesBatch(first) {
+      const t = timeNow();
+      const timeChanged = t.start !== minsOf(slot.start) || t.len !== minutesBetween(slot.start, slot.end);
+      const rest = seriesLeft.filter((x) => x.id !== slot.id).map((x) => {
+        const bk = bookingsOf(x).length;
+        const day = localDate(x.start);
+        const move = timeChanged && !bk;
+        return { id: x.id, start: move ? isoAt(day, t.start) : x.start, end: move ? isoAt(day, t.start + t.len) : x.end, location: first.location, tutor_email: first.tutor_email,
+          co_tutors: first.co_tutors, title: first.title, color: first.color, capacity: first.capacity === '' ? '' : Math.max(Number(first.capacity), bk) };
+      });
+      return [first, ...rest];
+    }
     const warnEl = h('ul', { class: 'csa-warn', hidden: true });
     const err = h('p', { class: 'cs-error', role: 'alert' });
     let confirmed = false;
@@ -888,70 +1092,120 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       if (!slot && repeat.value === 'weekly' && until.value) {
         for (let d = dateOf(dateIn.value); ymd(d) <= until.value && dates.length <= 400; d = addDays(d, 1)) if (wdSet.has(d.getDay())) dates.push(ymd(d));
       } else if (dateIn.value) dates.push(dateIn.value);
-      const n = slot ? 1 : Math.max(1, Math.floor(Number(count.value)) || 1), L = Number(lenSel.value), G = Number(gap.value), t0 = Number(time.value);
-      const out = [];
-      for (const d of dates) for (let i = 0; i < n; i++) {
-        const start = isoAt(d, t0 + i * (L + G));
-        out.push({ id: slot?.id, start, end: new Date(new Date(start).getTime() + L * 60000).toISOString(), location: loc.value.trim(), tutor_email: tutorSel ? tutorSel.value : (slot?.tutor_email || data.me.email), co_tutors: [...coSet],
-          title: titleIn.value.trim(), capacity: capIn.value ? Math.floor(Number(capIn.value)) : '', color: picker.value() });
+      const n = slot ? 1 : Math.max(1, Math.floor(Number(count.value)) || 1), G = Number(gap.value);
+      const t = timeNow();
+      if (!Number.isFinite(t.start) || !Number.isFinite(t.len) || t.len <= 0) return [];
+      // Every date and every back-to-back session keeps the same clock times (local time, also across a daylight-saving change).
+      return buildTimes({ dates, startMin: t.start, len: t.len, count: n, gap: G }).map(({ start, end }) => ({ id: slot?.id, start, end, location: locField.value(),
+        tutor_email: tutorSel ? tutorSel.value : (slot?.tutor_email || data.me.email), co_tutors: [...coSet],
+        title: titleIn.value.trim(), capacity: capIn.value ? Math.floor(Number(capIn.value)) : '', color: picker.value() }));
+    }
+    /** The message for a time that cannot be saved ('' when fine): range rules, and a back-to-back series that would run past midnight. */
+    function timeProblem() {
+      const t = timeNow();
+      if (timeMode === 'custom') { const v = validateRange(t.start, t.end); if (!v.ok) return v.message; }
+      if (!slot) {
+        const n = Math.max(1, Math.floor(Number(count.value)) || 1), G = Number(gap.value);
+        if (Number.isFinite(t.len) && !fitsInDay(t.start + (n - 1) * (t.len + G), t.len)) return 'The last session would run past midnight. Start earlier or add fewer.';
       }
-      return out;
+      return '';
     }
     function update() {
       confirmed = false; warnEl.hidden = true; err.textContent = '';
       repeatBox.hidden = slot || repeat.value !== 'weekly';
+      presetBox.hidden = timeMode !== 'preset'; customBox.hidden = timeMode !== 'custom';
+      const t = timeNow();
+      lengthText.textContent = timeMode === 'custom' ? (Number.isFinite(t.len) && t.len > 0 ? `Length: ${fmtLength(t.len)}` : 'Length: set a start and an end') : '';
+      lengthText.hidden = timeMode !== 'custom';
+      timeErr.textContent = timeProblem();
+      endT.setAttribute('aria-invalid', String(timeMode === 'custom' && !!timeErr.textContent));
       const list = build();
-      summary.textContent = list.length ? `${list.length} slot${list.length === 1 ? '' : 's'}: ${list.length > 1 ? `${fmtWhen(list[0].start)} to ${fmtWhen(list[list.length - 1].start)}` : `${fmtWhen(list[0].start)} – ${fmtTime(list[0].end)}`}` : 'Pick a date.';
+      const skip = !slot && repeat.value === 'weekly' ? splitBlocked(list, data.events, tutorSel ? tutorSel.value : data.me.email) : { keep: list, skipped: [] };
+      summary.textContent = list.length ? `${skip.keep.length} slot${skip.keep.length === 1 ? '' : 's'}: ${skip.keep.length > 1 ? `${fmtWhen(skip.keep[0].start)} to ${fmtWhen(skip.keep.at(-1).start)}` : skip.keep.length ? `${fmtWhen(skip.keep[0].start)} – ${fmtTime(skip.keep[0].end)}` : 'none'}${skip.skipped.length ? `. ${skip.skipped.length} skipped for holidays or days off.` : ''}` : 'Pick a date.';
       api.onLabel?.();
     }
-    [dateIn, time, lenSel, loc, repeat, until, count, gap, tutorSel].forEach((el) => el?.addEventListener('change', update));
+    [dateIn, time, lenSel, repeat, until, count, gap, tutorSel].forEach((el) => el?.addEventListener('change', update));
+    // Changing the start in Custom mode moves the end with it (same length), unless the end was typed by hand afterwards.
+    let lastStart = parseClock(startT.value);
+    let endTouched = false;
+    startT.addEventListener('input', () => {
+      const a = parseClock(startT.value), b = parseClock(endT.value);
+      if (a != null && lastStart != null && b != null && !endTouched) endT.value = clockStr(Math.max(0, Math.min(24 * 60 - 5, b + (a - lastStart))));
+      if (a != null) lastStart = a;
+      update();
+    });
+    endT.addEventListener('input', () => { endTouched = true; update(); });
+    [startT, endT].forEach((el) => el.addEventListener('change', update));
+    locField.onChange(update);
     count.addEventListener('input', update);
     tutorSel?.addEventListener('change', drawCo);
-    if (booked) [dateIn, time, lenSel].forEach((el) => { el.disabled = true; });
+    if (booked) [dateIn, time, lenSel, startT, endT, ...modeBtns].forEach((el) => { el.disabled = true; });
     drawCo();
     dateIn.addEventListener('change', () => { if (repeat.value === 'none') { wdSet.clear(); wdSet.add(dateOf(dateIn.value).getDay()); drawWd(); } });
     drawWd();
 
     const api = {
       el: h('div', { class: 'csa-form', dataset: { testid: 'csa-slot-form' } },
-        h('div', { class: 'csa-grid' }, field('Date', dateIn), field('Start', time), field('Length', lenSel), field('Location', loc), tutorSel ? field('Lead tutor', tutorSel) : null),
+        h('div', { class: 'csa-grid' }, field('Date', dateIn), h('div', { class: 'cs-field' }, h('span', { class: 'cs-label' }, 'Time'), modeSeg), locField.el, tutorSel ? field('Lead tutor', tutorSel) : null),
+        presetBox, customBox, lengthText, timeErr,
         booked ? h('p', { class: 'cs-hint' }, `${booked} student${booked === 1 ? ' is' : 's are'} booked, so the time is locked. Move or cancel them to change it.`) : null,
         h('div', { class: 'csa-grid' }, field('Session name', titleIn, 'Students see it next to the time.'), field('Max students', capIn, 'Leave empty for no limit.')),
         h('fieldset', { class: 'cs-field csa-cofield' }, h('legend', { class: 'cs-label' }, 'Color'), picker.el, h('span', { class: 'cs-hint' }, 'Pick a preset or any custom color. Default uses the tutor\'s color.')),
         h('fieldset', { class: 'cs-field csa-cofield' }, h('legend', { class: 'cs-label' }, `Co-tutors (up to ${MAX_TUTORS - 1})`), coBox,
           h('span', { class: 'cs-hint' }, 'Tutors who run this session together. Any number of students can book it.')),
         slot ? null : h('div', { class: 'csa-grid' }, field('Repeat', repeat), field('How many', count, 'Back-to-back slots in a row.'), field('Break between', gap, 'Time to reset between back-to-back students.')),
-        repeatBox, summary, warnEl, err),
-      label: () => { const n = build().length; return slot ? 'Save' : confirmed ? 'Save anyway' : n > 1 ? `Add ${n} slots` : 'Add slot'; },
+        repeatBox, scopeBox, summary, warnEl, err),
+      label: () => { const n = (!slot && repeat.value === 'weekly' ? splitBlocked(build(), data.events, tutorSel ? tutorSel.value : data.me.email).keep : build()).length; return slot ? 'Save' : confirmed ? 'Save anyway' : n > 1 ? `Add ${n} slots` : 'Add slot'; },
       submit: async (btn) => {
         const list = build();
+        const tp = timeProblem();
+        if (tp) { timeErr.textContent = tp; (timeMode === 'custom' ? endT : time).focus(); return false; }
         if (!list.length) { err.textContent = 'Pick a date.'; return false; }
+        const locErr = locField.problem();
+        if (locErr) { err.textContent = locErr; locField.focus(); return false; }
         if (capIn.value && (Number(capIn.value) < Math.max(1, booked) || Number(capIn.value) > 500)) { err.textContent = booked ? `Max students can't be below the ${booked} already booked.` : 'Max students is 1 to 500, or empty for no limit.'; capIn.focus(); return false; }
         if (!slot && new Date(list[0].start) < Date.now() - 60000) { err.textContent = 'That time has passed.'; return false; }
-        const warn = conflicts(list);
+        // A weekly repeat becomes a series: holidays and days off are skipped. Editing "this and all later" changes the rest of the series too.
+        const isSeries = !slot && repeat.value === 'weekly';
+        let toSave = list, skipped = [];
+        if (isSeries) {
+          const sp = splitBlocked(list, data.events, tutorSel ? tutorSel.value : data.me.email);
+          toSave = sp.keep; skipped = sp.skipped;
+          if (!toSave.length) { err.textContent = 'Every one of those dates is a holiday or a day off.'; return false; }
+        } else if (slot && editScope === 'future' && seriesLeft.length > 1) toSave = seriesBatch(list[0]);
+        const series = isSeries ? { id: seriesId, skipBlocked: true } : undefined;
+        const addedMsg = (n) => `${n} slot${n === 1 ? '' : 's'} added${skipped.length ? `, ${skipped.length} skipped for holidays or days off` : ''}`;
+        const warn = conflicts(toSave);
         if (warn.length && !confirmed) {
           mount(warnEl, ...warn.slice(0, 6).map((w) => h('li', {}, w)), warn.length > 6 ? h('li', {}, `and ${warn.length - 6} more`) : null);
           warnEl.hidden = false; confirmed = true; api.onLabel?.(); return false;
         }
-        if (list.length > MAX_BULK) {
-          // The backend takes MAX_BULK per request, so send larger sets in batches.
+        if (toSave.length > MAX_BULK) {
+          // The backend takes MAX_BULK per request, so send larger sets in batches (a series keeps one id across them).
           btn?.setAttribute('aria-busy', 'true'); if (btn) btn.disabled = true;
           let done = 0, bad = null;
-          for (let i = 0; i < list.length && !bad; i += MAX_BULK) {
-            const r = await call('csSaveSlots', { slots: list.slice(i, i + MAX_BULK) });
-            if (r.ok) done += Math.min(MAX_BULK, list.length - i); else bad = r;
+          for (let i = 0; i < toSave.length && !bad; i += MAX_BULK) {
+            const r = await call('csSaveSlots', { slots: toSave.slice(i, i + MAX_BULK), series });
+            if (r.ok) done += Math.min(MAX_BULK, toSave.length - i); else bad = r;
           }
           if (btn && btn.isConnected) { btn.removeAttribute('aria-busy'); btn.disabled = false; }
-          say(bad ? `${done} of ${list.length} slots added. ${errText(bad)}` : `${list.length} slots added`);
+          say(bad ? `${done} of ${toSave.length} slots ${slot ? 'saved' : 'added'}. ${errText(bad)}` : slot ? `${toSave.length} sessions saved` : addedMsg(toSave.length));
           await load({ quiet: true });
+          if (!bad) { remember(); await locField.persist(); }
           return !bad;
         }
-        const r = await act(btn, 'csSaveSlots', { slots: list }, slot ? 'Slot saved' : `${list.length} slot${list.length === 1 ? '' : 's'} added`,
-          slot ? { undo: () => act(null, 'csSaveSlots', { slots: [{ id: slot.id, start: slot.start, end: slot.end, location: slot.location, tutor_email: slot.tutor_email, co_tutors: tutorsOf(slot).slice(1),
-            color: slot.color || '', title: slot.title || '', capacity: slot.capacity || '' }] }, 'Change undone') } : undefined);
+        const r = await act(btn, 'csSaveSlots', { slots: toSave, series }, slot ? (toSave.length > 1 ? `${toSave.length} sessions saved` : 'Slot saved') : addedMsg(toSave.length),
+          slot && toSave.length === 1 ? { undo: () => act(null, 'csSaveSlots', { slots: [slotSnapshot(slot)] }, 'Change undone') } : undefined);
+        if (r) { remember(); await locField.persist(); }
         return !!r;
       },
     };
+    /** Keep the tutor's last time mode and length for next time. */
+    function remember() {
+      const t = timeNow();
+      savePref('cs.timeMode', timeMode);
+      if (Number.isFinite(t.len) && t.len > 0) savePref('cs.lastLen', t.len);
+    }
     update();
     return api;
   }
@@ -964,7 +1218,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const to = h('input', { class: 'cs-input', type: 'date', value: event && event.end_date !== event.start_date ? event.end_date : '' });
     const who = isOwner() ? h('select', { class: 'cs-select' }, h('option', { value: '' }, 'Everyone'), ...tutors().map((p) => h('option', { value: p.email, selected: event && lc(event.tutor_email) === lc(p.email) }, p.name || p.email))) : null;
     const note = h('input', { class: 'cs-input', maxlength: 300, value: event?.note || '', placeholder: 'Optional' });
-    const place = h('input', { class: 'cs-input', maxlength: 120, value: event?.location || '', placeholder: 'Optional, e.g. Room 214' });
+    const place = locationField({ current: event ? event.location || '' : null, owner: isOwner(), useDefault: false });
     const link = h('input', { class: 'cs-input', type: 'url', maxlength: 500, value: event?.url || '', placeholder: 'https://… (optional)' });
     const startT = h('input', { class: 'cs-input', type: 'time', step: 300, value: event?.start_time || '' });
     const endT = h('input', { class: 'cs-input', type: 'time', step: 300, value: event?.end_time || '' });
@@ -994,7 +1248,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('div', { class: 'csa-row csa-presets' }, h('span', { class: 'cs-hint' }, 'Quick:'), preset('One day', 0), preset('3 days', 2), preset('1 week', 6), preset('2 weeks', 13)),
         h('div', { class: 'csa-grid' }, field('Starts', startT, 'Leave empty for all day.'), field('Ends', endT)),
         h('fieldset', { class: 'cs-field csa-cofield' }, h('legend', { class: 'cs-label' }, 'Color'), picker.el),
-        h('div', { class: 'csa-grid' }, field('Location', place), field('Link', link)),
+        h('div', { class: 'csa-grid' }, place.el, field('Link', link)),
         field('Note', note), studentsRow, effect, err),
       label: () => (event ? 'Save' : 'Add to calendar'),
       submit: async (btn) => {
@@ -1003,8 +1257,11 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         if (to.value && to.value < from.value) { err.textContent = '“To” is before “From”.'; to.focus(); return false; }
         if (endT.value && (!startT.value || endT.value <= startT.value)) { err.textContent = '“Ends” must be after “Starts”.'; endT.focus(); return false; }
         if (link.value.trim() && !safeUrl(link.value.trim())) { err.textContent = 'Links must start with https://'; link.focus(); return false; }
+        const placeErr = place.problem();
+        if (placeErr) { err.textContent = placeErr; place.focus(); return false; }
         const r = await act(btn, 'csSaveEvent', { event: { id: event?.id || '', title: title.value.trim(), type: type.value, start_date: from.value, end_date: to.value || from.value,
-          tutor_email: isOwner() ? who.value : data.me.email, note: note.value, color: picker.value(), location: place.value.trim(), url: link.value.trim(), start_time: startT.value, end_time: endT.value, students: type.value === 'event' && students.checked } }, event ? 'Saved' : 'Added to the calendar');
+          tutor_email: isOwner() ? who.value : data.me.email, note: note.value, color: picker.value(), location: place.value(), url: link.value.trim(), start_time: startT.value, end_time: endT.value, students: type.value === 'event' && students.checked } }, event ? 'Saved' : 'Added to the calendar');
+        if (r) await place.persist();
         return !!r;
       },
     };
@@ -1033,11 +1290,13 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       h('thead', {}, h('tr', {}, ...['When', 'Student', 'Class', 'Tutor', 'Where', 'Status', ''].map((x) => h('th', { scope: 'col' }, x || h('span', { class: 'sr-only' }, 'Actions'))))),
       h('tbody', {}, ...list.map((b) => h('tr', {},
         h('td', {}, h('span', { class: 'cs-time' }, fmtWhen(b.start)), h('div', { class: 'cs-meta' }, `${minutesBetween(b.start, b.end)} min`)),
-        h('td', {}, b.student_name || b.student_email, b.note ? h('div', { class: 'cs-meta' }, b.note) : null),
+        h('td', {}, b.student_name || b.student_email, b.note || b.topic ? h('div', { class: 'cs-meta' }, b.note || b.topic) : null),
         h('td', {}, cls[b.class_id] || '—', b.test_id ? h('div', { class: 'cs-meta' }, `After ${b.test_id}`) : null),
         h('td', {}, h('span', { class: 'csa-who' }, avatar(b.tutor_email), bt(b).map(nameOf).join(', '))),
         h('td', {}, b.location || '—'),
-        h('td', {}, tagFor(b.status), b.flagged && b.status === 'booked' ? h('span', { class: 'cs-tag cs-tag--holiday' }, 'On a day off') : null),
+        h('td', {}, tagFor(b.status), b.flagged && b.status === 'booked' ? h('span', { class: 'cs-tag cs-tag--holiday' }, 'On a day off') : null,
+          b.attendance ? h('span', { class: ['cs-tag', b.attendance === 'no_show' ? 'cs-tag--cancelled' : 'cs-tag--booked'], dataset: { testid: 'csa-attendance' } }, ATTENDANCE_LABEL[b.attendance]) : null,
+          b.feedback ? h('span', { class: 'cs-meta' }, b.feedback === 'yes' ? 'Helpful' : 'Not helpful') : null),
         h('td', { class: 'csa-actions' },
           h('a', { class: 'cs-btn cs-btn--ghost cs-btn--sm', href: mailto(b) }, 'Email student'),
           canWrite() && b.status === 'booked' && new Date(b.end) > now ? h('button', { type: 'button', class: 'cs-btn cs-btn--secondary cs-btn--sm', on: { click: () => moveDialog(b) } }, 'Move') : null,
@@ -1062,11 +1321,30 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const reason = h('input', { class: 'cs-input', maxlength: 300 });
     dialog({ title: `Cancel ${fmtWhen(b.start)}?`, okLabel: 'Cancel booking', danger: true,
       content: h('div', { class: 'csa-stack' }, h('p', {}, `${b.student_name || b.student_email} will see it as cancelled. Email them so they know.`), field('Reason (optional)', reason)),
-      onOk: async (btn) => !!(await act(btn, 'csCancelBooking', { bookingId: b.id, reason: reason.value }, 'Booking cancelled')) });
+      // Optimistic: the booking leaves the calendar at once; if the server says no it comes back with an error.
+      onOk: () => { cancelBooking(b, reason.value); return true; } });
+  }
+  async function cancelBooking(b, reason) {
+    const wasStatus = b.status;
+    b.status = 'cancelled';
+    paint();
+    const r = await call('csCancelBooking', { bookingId: b.id, reason });
+    if (!alive) return;
+    if (!r.ok) {
+      b.status = wasStatus;
+      paint();
+      say(`${errText(r)} The booking was not cancelled.`);
+      return;
+    }
+    say('Booking cancelled');
+    await load({ quiet: true });
   }
   function moveDialog(b) {
+    // Sessions whose tutors are strong in the student's topic come first (tutors' strong topics are in Workspace).
+    const strong = (s) => tutorsOf(s).flatMap((t) => (people().find((p) => lc(p.email) === lc(t)) || {}).topics || []);
     const open = data.slots.filter((s) => s.status !== 'cancelled' && !s.blocked && s.id !== b.slot_id && new Date(s.start) > Date.now()
-      && !bookingsOf(s).some((x) => lc(x.student_email) === lc(b.student_email))).sort((x, y) => (x.start < y.start ? -1 : 1));
+      && !bookingsOf(s).some((x) => lc(x.student_email) === lc(b.student_email)))
+      .sort((x, y) => (topicMatches(strong(y), b.topic) ? 1 : 0) - (topicMatches(strong(x), b.topic) ? 1 : 0) || (x.start < y.start ? -1 : 1));
     if (!open.length) { say('There are no other sessions to move to. Add one first.'); return; }
     const sel = h('select', { class: 'cs-select' }, ...open.map((s) => { const n = bookingsOf(s).length;
       return h('option', { value: s.id }, `${fmtWhen(s.start)} · ${tutorNames(s)}${s.location ? ` · ${s.location}` : ''}${n ? ` · ${n} booked` : ''}`); }));
@@ -1134,12 +1412,44 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const chk = (k) => h('input', { type: 'checkbox', checked: !!p[k], name: k });
     const f = { studentCancel: chk('studentCancel'), cancelCutoffHours: num('cancelCutoffHours', 0, 168), revealHours: num('revealHours', 0, 336), maxPerWindow: num('maxPerWindow', 1, 10),
       atRiskCount: num('atRiskCount', 1, 10), atRiskWindow: num('atRiskWindow', 1, 20), reminderHour: num('reminderHour', 0, 23), atRiskDiscord: chk('atRiskDiscord') };
+    const prog = policyProgramFields(programEnv, p, () => update());
     const save = h('button', { type: 'submit', class: 'cs-btn cs-btn--primary' }, 'Save policies');
     const dirty = h('span', { class: 'cs-meta', 'aria-live': 'polite' });
+    // Preset locations (owner only page): editable rows, an "allow custom" switch and an optional default.
+    let locs = cleanLocations(p.locations);
+    let defIdx = locs.findIndex((x) => lc(x) === lc(p.default_location));
+    const allowCustom = h('input', { type: 'checkbox', checked: p.allow_custom_location !== false, name: 'allow_custom_location', dataset: { testid: 'csa-loc-allow' } });
+    const locList = h('ul', { class: 'csa-locs', dataset: { testid: 'csa-loc-list' } });
+    const locAdd = h('input', { class: 'cs-input', maxlength: MAX_LOCATION_LEN, placeholder: 'Room 214, Library, Zoom…', 'aria-label': 'New location', dataset: { testid: 'csa-loc-add' } });
+    const locAddErr = h('p', { class: 'cs-error', role: 'alert' });
+    const locValues = () => ({ locations: cleanLocations(locs), allow_custom_location: allowCustom.checked,
+      default_location: defIdx >= 0 && locs[defIdx] && locs[defIdx].trim() ? canonLocation(locs[defIdx], cleanLocations(locs)) : '' });
+    function drawLocs() {
+      mount(locList, ...(locs.length ? locs.map((v, i) => h('li', { class: 'csa-locs__row' },
+        h('input', { class: 'cs-input', maxlength: MAX_LOCATION_LEN, value: v, 'aria-label': `Location ${i + 1}`, dataset: { testid: 'csa-loc-row' },
+          on: { input: (e) => { locs[i] = e.target.value; update(); } } }),
+        h('button', { type: 'button', class: 'csa-icon', 'aria-label': `Move ${v || `location ${i + 1}`} up`, disabled: i === 0, on: { click: () => { locs = moveItem(locs, i, -1); if (defIdx === i) defIdx = i - 1; else if (defIdx === i - 1) defIdx = i; drawLocs(); update(); locList.children[Math.max(0, i - 1)]?.querySelectorAll('button')[0]?.focus(); } } }, icon('up', { size: 16 })),
+        h('button', { type: 'button', class: 'csa-icon', 'aria-label': `Move ${v || `location ${i + 1}`} down`, disabled: i === locs.length - 1, on: { click: () => { locs = moveItem(locs, i, 1); if (defIdx === i) defIdx = i + 1; else if (defIdx === i + 1) defIdx = i; drawLocs(); update(); locList.children[Math.min(locs.length - 1, i + 1)]?.querySelectorAll('button')[1]?.focus(); } } }, icon('down', { size: 16 })),
+        h('button', { type: 'button', class: 'cs-chip csa-locs__def', 'aria-pressed': String(defIdx === i), title: 'Used for new sessions when the tutor has no last-used location',
+          on: { click: () => { defIdx = defIdx === i ? -1 : i; drawLocs(); update(); } } }, defIdx === i ? 'Default for new sessions' : 'Make default'),
+        h('button', { type: 'button', class: 'cs-btn cs-btn--danger cs-btn--sm', 'aria-label': `Remove ${v || `location ${i + 1}`}`,
+          on: { click: () => { locs.splice(i, 1); if (defIdx === i) defIdx = -1; else if (defIdx > i) defIdx--; drawLocs(); update(); locAdd.focus(); } } }, 'Remove')))
+        : [h('li', { class: 'cs-meta' }, 'No preset locations yet. Tutors type a location for each session.')]));
+    }
+    function addLoc() {
+      const r = addLocation(locs, locAdd.value);
+      locAddErr.textContent = r.error || '';
+      if (r.error) { locAdd.focus(); return; }
+      locs = r.list; locAdd.value = ''; drawLocs(); update(); locAdd.focus();
+    }
+    locAdd.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLoc(); } });
+    locAdd.addEventListener('input', () => { locAddErr.textContent = ''; });
+    drawLocs();
     const err = h('p', { class: 'cs-error', role: 'alert' });
     const preview = h('ul', { class: 'csa-preview', 'aria-live': 'polite' });
     const check = (k, label) => h('label', { class: 'csa-check' }, f[k], h('span', {}, label));
     const vals = () => { const out = {}; for (const [k, el] of Object.entries(f)) out[k] = el.type === 'checkbox' ? el.checked : Number(el.value); return out; };
+    const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
     const hr = (n) => (n === 1 ? '1 hour' : `${n} hours`);
     const clock = (h24) => fmtMins(h24 * 60);
     function update() {
@@ -1150,18 +1460,28 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
         h('li', {}, v.revealHours ? `Students see their tutor's name ${hr(v.revealHours)} before the session.` : 'Students see their tutor\'s name only when the session starts.'),
         h('li', {}, `Each student can book ${v.maxPerWindow} session${v.maxPerWindow === 1 ? '' : 's'} per week (Saturday to Friday).`),
         h('li', {}, `A student is flagged at risk after ${v.atRiskCount} F to D+ score${v.atRiskCount === 1 ? '' : 's'} in their last ${v.atRiskWindow} assignments${v.atRiskDiscord ? ', with a Discord alert' : ''}.`),
-        h('li', {}, `Weekend reminders go out at ${clock(v.reminderHour)}.`));
-      const bad = [];
+        h('li', {}, `Weekend reminders go out at ${clock(v.reminderHour)}.`),
+        (() => { const pv = prog.values(); return h('li', {}, pv.no_show_limit ? `Students who miss ${pv.no_show_limit} booked session${pv.no_show_limit === 1 ? '' : 's'} in a semester cannot book until you raise the limit.` : 'There is no limit on no-shows.'); })(),
+        h('li', {}, prog.values().share_scores_with_tutors ? 'Tutors see recent scores and missed questions on the topic a student picked.' : 'Tutors do not see scores. They see the topic and note a student wrote.'),
+        h('li', {}, locs.length ? `Tutors pick a location from ${locs.length} preset${locs.length === 1 ? '' : 's'}${allowCustom.checked ? ' or type their own' : ' and cannot type their own'}.`
+          : 'No preset locations: tutors type a location for each session.'));
+      const bad = listProblems(locs);
       if (v.cancelCutoffHours >= 168) bad.push('The cancel cutoff is a week or more, so students can never cancel. Turn cancelling off instead.');
       if (v.atRiskCount > v.atRiskWindow) bad.push('The at-risk count is larger than the number of assignments it looks at, so no one will be flagged.');
       if (v.maxPerWindow < 1) bad.push('Students need at least 1 session per week.');
       if (v.reminderHour < 0 || v.reminderHour > 23) bad.push('Pick a reminder hour from 0 to 23.');
+      bad.push(...prog.problems());
       err.textContent = bad.join(' ');
       save.disabled = bad.length > 0;
-      dirty.textContent = Object.entries(v).some(([k, x]) => x !== (typeof p[k] === 'boolean' ? p[k] : Number(p[k]))) ? 'Unsaved changes' : '';
+      const lv = locValues();
+      const locDirty = !sameList(lv.locations, cleanLocations(p.locations)) || lv.allow_custom_location !== (p.allow_custom_location !== false) || lv.default_location !== (p.default_location || '');
+      dirty.textContent = locDirty || prog.dirty() || Object.entries(v).some(([k, x]) => x !== (typeof p[k] === 'boolean' ? p[k] : Number(p[k]))) ? 'Unsaved changes' : '';
     }
     const form = h('form', { class: 'cs-card csa-form', dataset: { testid: 'csa-policies' }, on: { input: update, change: update, submit: (e) => { e.preventDefault();
-      act(save, 'csSavePolicies', { policies: vals() }, 'Policies saved'); } } },
+      act(save, 'csSavePolicies', { policies: { ...vals(), ...locValues(), ...prog.values() } }, 'Policies saved').then((r) => {
+        // A backend from before preset locations ignores them: say so instead of looking like it worked.
+        if (r && r.data && r.data.policies && r.data.policies.locations === undefined) say('Saved, but the locations were not kept. Redeploy the latest Code.gs to use preset locations.');
+      }); } } },
     h('h2', { class: 'cs-dialog__title' }, 'Tutoring policies'),
     h('fieldset', { class: 'csa-fs' }, h('legend', {}, 'Booking and cancelling'),
       h('div', { class: 'csa-grid' }, check('studentCancel', 'Students can cancel their own booking'), field('Cancel cutoff (hours before)', f.cancelCutoffHours),
@@ -1171,6 +1491,14 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     h('fieldset', { class: 'csa-fs' }, h('legend', {}, 'Alerts and reminders'),
       h('div', { class: 'csa-grid' }, field('At-risk alert: low scores', f.atRiskCount, 'How many F to D+ scores trigger the alert.'), field('… within the last N assignments', f.atRiskWindow),
         field('Weekend reminder hour (0–23)', f.reminderHour), check('atRiskDiscord', 'Post at-risk alerts to Discord'))),
+    prog.el,
+    h('fieldset', { class: 'csa-fs', dataset: { testid: 'csa-locations' } }, h('legend', {}, 'Locations'),
+      h('p', { class: 'cs-hint' }, 'Rooms and places tutors pick from when they add a session or an event. Students see the location the tutor chose.'),
+      locList,
+      h('div', { class: 'csa-row' }, locAdd, h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', dataset: { testid: 'csa-loc-add-btn' }, on: { click: addLoc } }, 'Add location')),
+      locAddErr,
+      h('label', { class: 'csa-check' }, allowCustom, h('span', {}, 'Allow custom locations (tutors can pick Custom… and type one)')),
+      h('p', { class: 'cs-hint' }, `Up to ${MAX_LOCATIONS} locations, ${MAX_LOCATION_LEN} characters each. Turn custom off to keep every session on a preset.`)),
     h('div', { class: 'csa-previewbox' }, h('h3', { class: 'cs-label' }, 'In plain words'), preview),
     err, h('div', { class: 'csa-row csa-row--center' }, save, dirty));
     update();
@@ -1179,6 +1507,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
 
   // ----- Feed link (iCal) -----
   function feed() {
+    markDone('feed');
     const box = h('div', { class: 'cs-card csa-form', dataset: { testid: 'csa-feed' } }, h('p', { class: 'cs-meta', 'aria-busy': 'true' }, 'Loading the feed link…'));
     const draw = (token) => {
       const url = `${ctx.config.GAS_WEB_APP_URL}?action=ical&k=${token}`;
@@ -1203,14 +1532,6 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
 
   // ----- command palette (Ctrl+K): jump to a date, switch view, find a student or tutor, create -----
   function openPalette() {
-    if (root.querySelector('.csa-palette')) return;
-    const input = h('input', { class: 'cs-input csa-palette__input', type: 'search', placeholder: 'Type a command, date, student or tutor…', 'aria-label': 'Command', role: 'combobox',
-      'aria-expanded': 'true', 'aria-controls': 'csa-palette-list', autocomplete: 'off', dataset: { testid: 'csa-palette-input' } });
-    const listEl = h('ul', { class: 'csa-palette__list', id: 'csa-palette-list', role: 'listbox', 'aria-label': 'Results' });
-    let items = [], sel = 0;
-    const dlg = h('dialog', { class: ['cs', 'cs-dialog', 'csa-palette'], 'aria-label': 'Command palette', dataset: { testid: 'csa-palette' } }, input, listEl,
-      h('p', { class: 'cs-meta csa-palette__hint' }, '↑ ↓ to move · Enter to run · Esc to close'));
-    const go = (it) => { dlg.close(); it.run(); };
     const base = () => [
       ...(canWrite() ? [{ label: 'Create a slot or time off', hint: 'C', ic: 'plus', run: () => openCreate({ day: ymd(cursor) }) }] : []),
       { label: 'Go to today', hint: 'T', ic: 'calendar', run: goToday },
@@ -1218,16 +1539,10 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       { label: 'Bookings', ic: 'list', run: () => setPage('bookings') },
       ...(isOwner() ? [{ label: 'People', ic: 'user', run: () => setPage('people') }, { label: 'Policies', ic: 'settings', run: () => setPage('policies') }] : []),
     ];
-    function parseDate(q) {
-      if (!/\d/.test(q)) return null;
-      const y = new Date().getFullYear();
-      const d = new Date(/\d{4}/.test(q) ? q : `${q} ${y}`);
-      return Number.isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    }
-    function update() {
-      const q = input.value.trim().toLowerCase();
+    function search(text) {
+      const q = String(text || '').trim().toLowerCase();
       const out = base().filter((it) => !q || it.label.toLowerCase().includes(q));
-      const d = parseDate(q);
+      const d = parseWhen(q);
       if (d) out.unshift({ label: `Go to ${d.toDateString()}`, ic: 'calendar', run: () => { cursor = d; page = 'calendar'; if (view === 'agenda') view = 'day'; paintViews(); paintSide(); paintBody(); } });
       if (q.length > 1) {
         tutors().filter((p) => lc(p.name).includes(q) || lc(p.email).includes(q)).slice(0, 4).forEach((p) => out.push({ label: `Show only ${p.name || p.email}`, ic: 'user',
@@ -1238,27 +1553,19 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           out.push({ label: `Find ${b.student_name || b.student_email}`, ic: 'list', run: () => { searchIn.value = b.student_name || b.student_email; query = lc(searchIn.value); page = 'calendar'; paintViews(); paintBody(); } });
         });
       }
-      items = out.slice(0, 12); sel = 0;
-      mount(listEl, ...items.map((it, i) => h('li', { role: 'option', id: `csa-pal-${i}`, 'aria-selected': String(i === sel), class: 'csa-palette__item', on: { click: () => go(it), pointermove: () => pick(i) } },
-        icon(it.ic, { size: 16 }), h('span', {}, it.label), it.hint ? h('kbd', {}, it.hint) : null)),
-      items.length ? null : h('li', { class: 'cs-meta csa-palette__none' }, 'Nothing matches. Try a date like "Dec 15", a student or a tutor.'));
-      input.setAttribute('aria-activedescendant', items.length ? 'csa-pal-0' : '');
+      return out.map((it) => ({ ...it, icon: it.ic }));
     }
-    function pick(i) { sel = i; listEl.querySelectorAll('[role="option"]').forEach((el, j) => el.setAttribute('aria-selected', String(j === i))); input.setAttribute('aria-activedescendant', `csa-pal-${i}`); }
-    input.addEventListener('input', update);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); pick((sel + 1) % items.length); listEl.children[sel]?.scrollIntoView({ block: 'nearest' }); }
-      if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); pick((sel - 1 + items.length) % items.length); listEl.children[sel]?.scrollIntoView({ block: 'nearest' }); }
-      if (e.key === 'Enter' && items[sel]) { e.preventDefault(); go(items[sel]); }
-    });
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    dlg.addEventListener('close', () => dlg.remove());
-    root.append(dlg); dlg.showModal(); update(); input.focus();
+    // The dialog, keyboard handling and ARIA are the shared component (js/views/widgets/command-palette.js); the commands stay here.
+    openCommandPalette({ host: root, filter: false, limit: 12, getItems: search, idPrefix: 'csa-pal', label: 'Command', placeholder: 'Type a command, date, student or tutor…',
+      hint: `${IS_MAC ? '⌘K' : 'Ctrl+K'} opens this · ↑ ↓ to move · Enter to run · Esc to close`, emptyText: 'Nothing matches. Try a date like "tomorrow", "next mon" or "12/15", a student or a tutor.',
+      classes: { dialog: ['cs', 'cs-dialog', 'csa-palette'], input: 'cs-input csa-palette__input', list: 'csa-palette__list', item: 'csa-palette__item', none: 'cs-meta csa-palette__none', hint: 'cs-meta csa-palette__hint' },
+      testids: { dialog: 'csa-palette', input: 'csa-palette-input', empty: 'csa-palette-empty' } });
   }
 
   // ----- keyboard -----
   function onKey(e) {
-    if (data && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+    // Ctrl+K on Windows, Linux and Chromebooks; Cmd+K on a Mac.
+    if (data && (e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
     if (!data || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape' && pop) { closePop(); return; }
     const t = e.target;

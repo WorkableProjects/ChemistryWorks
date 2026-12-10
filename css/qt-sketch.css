@@ -1,0 +1,44 @@
+/* `sketch` question type, the "Show your work" area and the teacher's marking layer. Tokens only. */
+.sk { display: grid; gap: var(--space-3); min-width: 0; }
+.sk__bar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+.sk__group { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.sk__btn { min-height: var(--touch, 44px); min-width: var(--touch, 44px); }
+.sk__btn[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+.sk__btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.sk__swatch { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong); }
+.sk__btn--swatch[aria-pressed="true"] .sk__swatch { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-ring); }
+.sk__stage { position: relative; max-width: 100%; border: 1.5px solid var(--border-control); border-radius: var(--radius); overflow: hidden; background: var(--sketch-paper); }
+.sk__canvas, .sk__view { display: block; width: 100%; height: auto; background: var(--sketch-paper); }
+.sk__canvas { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.sk__canvas:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+.sk__text { position: absolute; min-width: 8em; max-width: 60%; padding: 0 var(--space-1); height: auto; line-height: 1.2; background: var(--sketch-paper); color: var(--sketch-ink-0); border: 1.5px solid var(--primary); }
+.sk__text[hidden] { display: none; }
+.sk__status { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--text-muted); }
+.sk__status.is-warn { color: var(--danger-ink); font-weight: 600; }
+.sk__help { margin: 0; }
+.sk__alt { width: 100%; }
+.sk__img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--sketch-paper); }
+.sk--note .sk__stage { border-color: var(--sketch-note); }
+.sk-wrap { display: grid; gap: var(--space-3); min-width: 0; }
+.sk--compact .sk__bar { gap: var(--space-1) var(--space-3); }
+
+/* "Show your work" under a numeric question */
+.sw { margin-top: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.sw > summary { cursor: pointer; padding: var(--space-3) var(--space-4); min-height: var(--touch, 44px); display: flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--text); list-style: none; }
+.sw > summary::-webkit-details-marker { display: none; }
+.sw > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: var(--radius); }
+.sw__hint { font-weight: 400; color: var(--text-muted); font-size: 13px; }
+.sw__body { padding: 0 var(--space-4) var(--space-4); }
+
+/* Grading: the drawing at full size with the teacher's marks, and the grid of drawings in grade by question */
+.sk-grade { display: grid; gap: var(--space-3); }
+.sk-grade__layer { display: grid; gap: var(--space-2); }
+.sk-grade__title { font-size: 12px; font-weight: 600; color: var(--text-faint); }
+.sk-work { display: grid; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-3); border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
+.sk-grid__item { display: grid; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.sk-grid__name { font-size: 13px; font-weight: 600; }
+.sk-grid__open { padding: 0; border: 0; background: none; cursor: zoom-in; text-align: left; border-radius: var(--radius); }
+.sk-grid__open:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) { .sk *, .sw * { transition: none !important; } }

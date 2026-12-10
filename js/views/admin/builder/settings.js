@@ -9,6 +9,8 @@ import { testExtrasPanel } from '../test-extras.js';
 import { field, switchEl, debounce, iconButton } from '../common.js';
 import { S, confirmDialog, sectionSummary, sectionTitleOf } from './state.js';
 import { renderList } from './questions.js';
+import { correctionsSetting } from '../portfolio-admin.js';
+import { timingOf } from '../../../lib/feedback-rules.js';
 
 /** The "Test settings" card: code, title, limits and the on/off options. */
 export function settingsCard(bc) {
@@ -35,6 +37,22 @@ export function settingsCard(bc) {
     h('option', { value: 'scroll' }, 'Scroll (all on one page)'));
   mode.value = t.defaultMode || '';
   const sw = (key, label, hint, def) => switchEl({ label, hint, checked: t[key] ?? def, testid: `opt-${key}`, onChange: (v) => { S.test[key] = v; changed(); } });
+  // When students see worked solutions, tips for wrong answers and "Try one like this" (each: right after submit, after release, never).
+  const timingSel = (key, label, hint) => {
+    const sel = h('select', { class: 'select', dataset: { testid: `timing-${key}` }, on: { change: () => {
+      S.test.feedbackTiming = { ...timingOf(S.test), [key]: sel.value };
+      changed();
+    } } },
+    h('option', { value: 'immediate' }, 'Right after submit'), h('option', { value: 'release' }, 'When grades are released'), h('option', { value: 'never' }, 'Never'));
+    sel.value = timingOf(S.test)[key];
+    return field(label, sel, hint);
+  };
+  const timingBlock = h('fieldset', { class: 'adm-timing', dataset: { testid: 'feedback-timing' } },
+    h('legend', { class: 'field__label' }, 'Feedback after the test'),
+    h('div', { class: 'adm-grid adm-grid--3' },
+      timingSel('solutions', 'Worked solutions', 'Needs “Show correct answers”'),
+      timingSel('wrongAnswerTips', 'Tips for wrong answers'),
+      timingSel('retrySimilar', 'Try one like this', 'Also controls “Mistakes by skill”')));
   return h('section', { class: 'card adm-settings', 'aria-label': 'Test settings' },
     h('h3', { class: 'adm-h3' }, 'Test settings'),
     h('div', { class: 'adm-grid adm-grid--code' },
@@ -54,8 +72,10 @@ export function settingsCard(bc) {
       sw('gameMode', 'Allow game mode', 'Practice game option; scores not submitted', false),
       sw('singleSubmission', 'One submission per student', 'Blocks a second submission from the same email. Use Grading → Allow retake for exceptions.', false),
       sw('requireAllQuestions', 'All questions required', 'Students must answer every question before they can submit. Or mark single questions Required below.', false)),
+    timingBlock,
     S.test.gameMode ? (gameOptionsPanel(S.test, changed) || null) : null,
     testExtrasPanel(S.test, changed, ctx),
+    correctionsSetting(S.test, changed),
   );
 }
 
@@ -155,6 +175,18 @@ export function referencesCard(bc) {
         extra = h('div', { class: 'stack' }, rows, h('div', { class: 'row row--wrap' }, addRow,
           h('span', { class: 'field__hint' }, 'Use the exact values your class uses. LaTeX works in every column, like question text: $…$ for math, $\\ce{…}$ for chemistry.')),
           h('span', { class: 'field__label' }, 'Preview'), prev);
+      } else if (r.type === 'explorer') {
+        r.prompts = Array.isArray(r.prompts) ? r.prompts : [];
+        const mol = h('input', { class: 'input', value: r.molecule || '', placeholder: 'e.g. H2O or AX2E2', 'aria-label': `Reference ${i + 1} starting molecule`, dataset: { testid: `ref-molecule-${i}` },
+          on: { input: () => { r.molecule = mol.value; changed(); } } });
+        const el = h('input', { class: 'input', value: r.element || '', placeholder: 'e.g. Fe', 'aria-label': `Reference ${i + 1} starting element`, dataset: { testid: `ref-element-${i}` },
+          on: { input: () => { r.element = el.value; changed(); } } });
+        const prompts = h('textarea', { class: 'textarea', rows: 3, placeholder: 'One guiding question per line', 'aria-label': `Reference ${i + 1} guiding questions`, dataset: { testid: `ref-prompts-${i}` },
+          on: { input: () => { r.prompts = prompts.value.split('\n').map((x) => x.trim()).filter(Boolean); changed(); } } });
+        prompts.value = r.prompts.join('\n');
+        extra = h('div', { class: 'stack' },
+          h('div', { class: 'adm-grid' }, field('Starting molecule', mol, 'Optional: a formula such as NH3 or a shape such as AX3E'), field('Starting element', el, 'Optional: opens the periodic table on this element')),
+          field('Guiding questions', prompts, 'Listed above the explorer for students, one per line.'));
       } else if (r.type === 'image') {
         const prev = h('div', { class: 'adm-refprev' });
         const drawPrev = () => {
@@ -192,6 +224,7 @@ export function referencesCard(bc) {
     if (type === 'text') ref.content = '';
     if (type === 'resources') { ref.title = 'Resources'; ref.items = DEFAULT_RESOURCES.map((c) => ({ ...c })); }
     if (type === 'image') { ref.url = ''; ref.alt = ''; }
+    if (type === 'explorer') { ref.title = 'Molecule explorer'; ref.molecule = ''; ref.element = ''; ref.prompts = []; }
     refs.push(ref);
     draw(); changed();
     body.querySelector(`[data-testid="ref-title-${refs.length - 1}"]`)?.focus();
@@ -201,7 +234,7 @@ export function referencesCard(bc) {
     addBtns[type] = b;
     return b;
   };
-  const buttons = REFERENCE_TYPES.map((t) => addBtn(t, { 'periodic-table': 'Periodic table', resources: 'Resources', text: 'Text', image: 'Image' }[t]));
+  const buttons = REFERENCE_TYPES.map((t) => addBtn(t, { 'periodic-table': 'Periodic table', resources: 'Resources', text: 'Text', image: 'Image', explorer: 'Molecule explorer' }[t]));
   S.test.references = Array.isArray(S.test.references) ? S.test.references : [];
   const card = h('section', { class: 'card adm-settings', 'aria-label': 'References', dataset: { testid: 'references-editor' } },
     h('div', { class: 'row row--wrap' }, h('h3', { class: 'adm-h3' }, 'References'), h('span', { class: 'spacer' }), h('div', { class: 'row row--wrap' }, buttons)),

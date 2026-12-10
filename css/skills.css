@@ -1,0 +1,77 @@
+/* My skills, adaptive practice summary and the teacher's skills heat map. Tokens only; every level is text plus an icon. */
+
+.level-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--bg-sunken); color: var(--text-muted); border: 1px solid var(--border); }
+.level-chip--developing { background: var(--warning-soft); color: var(--warning-ink); border-color: var(--warning-line); }
+.level-chip--proficient { background: var(--primary-soft); color: var(--primary-ink); border-color: var(--primary-line); }
+.level-chip--mastered { background: var(--success-soft); color: var(--success-ink); border-color: var(--success); }
+
+/* Student page */
+.skills { gap: var(--space-5); }
+.skills-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.skills-title { margin: 0; font-size: 28px; font-weight: 500; color: var(--text); }
+.skills-lead, .skills-note { margin: 0; color: var(--text-muted); font-size: 15px; max-width: 62ch; }
+.skills-body { display: flex; flex-direction: column; gap: var(--space-5); }
+.skills-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.skills-bar .btn { margin-left: auto; }
+.skills-counts { display: flex; flex-wrap: wrap; gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
+.skills-count { display: inline-flex; align-items: center; gap: var(--space-2); }
+.skills-count__n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); font-weight: 500; }
+.skills-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-5); border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--radius-lg); color: var(--text-muted); }
+.skills-empty p { margin: 0; }
+.skills-h { margin: 0; font-size: 18px; font-weight: 600; color: var(--text); }
+
+.skills-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.skill-row__main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.skill-row__name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.skill-row__meta { font-size: 13px; color: var(--text-muted); }
+
+.skills-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
+.skill-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.skill-card__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.skill-card__name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.skill-card__meta { margin: 0; font-size: 13px; color: var(--text-muted); }
+.skill-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; }
+.skill-meter { display: block; height: 8px; border-radius: 999px; background: var(--bg-sunken); overflow: hidden; }
+.skill-meter__fill { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+.skills .btn, .adaptive-changes .btn { min-height: 44px; }
+
+/* Adaptive practice */
+.adaptive-skill { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.adaptive-changes { display: flex; flex-direction: column; gap: var(--space-2); }
+.adaptive-changes__title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+.adaptive-changes__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.adaptive-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.adaptive-change__name { flex: 1 1 160px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.adaptive-change__levels { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-muted); }
+.adaptive-change__move { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.adaptive-change__move.is-up { color: var(--success-ink); }
+.adaptive-change__move.is-down { color: var(--danger-ink); }
+
+/* Teacher heat map */
+.heat { display: flex; flex-direction: column; gap: var(--space-4); }
+.heat-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.heat-legend { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.heat-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.heat-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13px; }
+.heat-table th, .heat-table td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 0; text-align: center; }
+.heat-table thead th { position: sticky; top: 0; z-index: 2; background: var(--bg-elev); padding: var(--space-2); font-weight: 600; color: var(--text); min-width: 96px; max-width: 140px; overflow-wrap: anywhere; vertical-align: bottom; }
+.heat-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--bg-elev); padding: var(--space-2) var(--space-3); text-align: left; font-weight: 500; color: var(--text); min-width: 160px; white-space: nowrap; }
+.heat-table thead th:first-child { left: 0; z-index: 3; text-align: left; }
+.heat-cell { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: var(--space-1) var(--space-2); border: 0; background: var(--bg-sunken); color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.heat-cell:hover { filter: brightness(0.97); }
+.heat-cell:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.heat-cell--developing { background: var(--warning-soft); color: var(--warning-ink); }
+.heat-cell--proficient { background: var(--primary-soft); color: var(--primary-ink); }
+.heat-cell--mastered { background: var(--success-soft); color: var(--success-ink); }
+.heat-cell__t { font-size: 12px; }
+.heat-drawer { display: flex; flex-direction: column; gap: var(--space-3); }
+.heat-wrong { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.heat-wrong li { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); display: flex; flex-direction: column; gap: 4px; }
+.heat-wrong__who { font-weight: 600; color: var(--text); }
+.heat-wrong__q { color: var(--text); }
+.heat-wrong__a { font-size: 13px; color: var(--text-muted); }
+.heat-students { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.heat-students label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+
+@media (prefers-reduced-motion: reduce) { .heat-cell:hover { filter: none; } }

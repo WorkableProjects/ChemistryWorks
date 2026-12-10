@@ -13,7 +13,7 @@ const BUILT_IN = ['mcq', 'multi', 'numeric', 'formula', 'truefalse', 'matching',
 test('all 20 built-in types and the registry types are registered', () => {
   const types = registeredTypes();
   for (const t of BUILT_IN) assert.ok(types.includes(t), `${t} is registered`);
-  assert.equal(types.length, 42);
+  assert.ok(types.length >= 42);
 });
 
 for (const file of SWITCH_FILES) {

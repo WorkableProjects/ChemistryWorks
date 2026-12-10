@@ -12,7 +12,7 @@
 .q-hot__frame > .q-hot__img { max-width: 100%; }
 .q-hot__img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-sm); user-select: none; -webkit-user-drag: none; }
 .q-hot__pin { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
-  color: var(--on-primary); background: var(--primary); border: 2px solid var(--bg-elev); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+  color: var(--on-primary); background: var(--primary); border: 2px solid var(--bg-elev); box-shadow: var(--shadow-sm); }
 .q-hot__pin[hidden] { display: none; }
 .q-hot__pin--static { cursor: default; background: var(--text-muted); }
 .q-hot__pin--static.is-selected { background: var(--primary); }
@@ -45,6 +45,8 @@
 .q-hot__zoom-btn { display: none; }
 .q-hot__stage--zoom { width: 100%; max-width: 100%; }
 .q-hot__stage--zoom .q-hot__frame, .q-hot__stage--zoom .q-hot__img { width: 100%; }
+/* Rotating a phone: the zoomed picture keeps its aspect ratio (pins are positioned in % of it), and the dialog scrolls if the picture is taller than the screen. */
+.q-hot__zoom-body { max-height: calc(100dvh - 160px); overflow: auto; }
 .q-hot__zoom-body { display: flex; flex-direction: column; gap: 10px; }
 .q-hot__zoom-body .q-hot__chips { margin-bottom: 0; }
 @media (max-width: 640px) {
@@ -66,7 +68,7 @@
 .adm-hot__layer .adm-hot__pin { pointer-events: auto; cursor: grab; touch-action: none; background: var(--text-muted); }
 .adm-hot__layer .adm-hot__pin.is-selected { background: var(--primary); box-shadow: 0 0 0 3px var(--bg-elev), 0 0 0 5px var(--primary); }
 .adm-hot__layer .adm-hot__pin.is-dragging { cursor: grabbing; transform: translate(-50%, -50%) scale(1.15); }
-.adm-hot__ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed var(--text-muted); background: rgb(var(--grid-ink) / 0.06); pointer-events: none; }
+.adm-hot__ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed var(--text-muted); background: color-mix(in srgb, var(--text) 6%, transparent); pointer-events: none; }
 .adm-hot__ring.is-selected, .adm-hot__pin.is-selected + .adm-hot__ring { border-color: var(--primary); }
 .adm-hot__ring[hidden] { display: none; }
 .adm-hot__status { margin: 0; min-height: 1.2em; }

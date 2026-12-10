@@ -10,6 +10,7 @@ import { loadProfile, subscribeProfile } from '../../lib/profile.js';
 import { getSyncState, onSyncState } from '../../lib/sync.js';
 import { firstNameOf } from '../../lib/greetings.js';
 import { progressKey } from '../../lib/attempt.js';
+import { purgeAdaptiveRecords } from '../../lib/mastery-api.js';
 import { modeById as getGame } from '../../lib/modes/index.js';
 import { paintHubUpNext, reminderBanner } from './upnext.js';
 import { calendarStrip } from './calendar.js';
@@ -55,6 +56,7 @@ export function render(root, ctx, params = {}) {
   const hr = new Date().getHours();
   const greeting = `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${first ? `, ${first}` : ''}`;
   let profile = null;
+  purgeAdaptiveRecords(user.email); // unfinished mixed practice sets are not tests to continue
 
   // ----- header (code field is created once so typing survives repaints) -----
   const input = h('input', { class: 'input home-code', name: 'code', placeholder: 'Test code', value: params.code || '', autocomplete: 'off', autocapitalize: 'characters',
@@ -77,7 +79,7 @@ export function render(root, ctx, params = {}) {
     h('div', { class: 'home-header__text' },
       h('h1', { class: 'home-greeting' }, greeting),
       h('div', { class: 'home-meta-row' }, metaEl, chip),
-      h('div', { class: 'home-header__code' }, form, err)),
+      h('div', { class: 'home-header__code' }, form, err, h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'home-open-lab' }, on: { click: () => ctx.navigate('lab', {}) } }, 'Open a lab notebook'))),
     ringSlot);
 
   const hubOn = !killed('classHub');
@@ -90,6 +92,16 @@ export function render(root, ctx, params = {}) {
   const topbar = h('div', { class: 'home-topbar' },
     h('a', { href: '?view=profile', class: 'btn btn--subtle btn--sm', dataset: { testid: 'profile-link' },
       on: { click: (e) => { e.preventDefault(); ctx.navigate('profile'); } } }, icon('user', { size: 16 }), 'Profile'),
+    h('a', { href: '?view=skills', class: 'btn btn--subtle btn--sm', dataset: { testid: 'skills-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('skills'); } } }, icon('chart', { size: 16 }), 'My skills'),
+    h('a', { href: '?view=study', class: 'btn btn--subtle btn--sm', dataset: { testid: 'study-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('study'); } } }, icon('book', { size: 16 }), 'Study hub'),
+    h('a', { href: '?view=portfolio', class: 'btn btn--subtle btn--sm', dataset: { testid: 'portfolio-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('portfolio'); } } }, icon('layers', { size: 16 }), 'Portfolio'),
+    h('a', { href: '?view=explorer', class: 'btn btn--subtle btn--sm', dataset: { testid: 'explorer-link' }, title: 'Molecule and periodic table explorer',
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('explorer'); } } }, icon('flask', { size: 16 }), 'Explorer'),
+    h('a', { href: '?view=join', class: 'btn btn--subtle btn--sm', dataset: { testid: 'join-live-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('join'); } } }, icon('monitor', { size: 16 }), 'Join a live session'),
     h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
     hubOn ? bellEl : null, themeControl());
 

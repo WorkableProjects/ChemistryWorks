@@ -19,6 +19,9 @@ import { buildExportModel } from '../lib/export.js';
 import { exportDocument, printSubmission } from './admin/export-view.js';
 import { tagStats, withNames, studentTag, rememberTagIndex, recalledTagIndex } from '../lib/tag-stats.js';
 import { tagSummary } from './tag-summary.js';
+import { missedHelpCard, mistakesBySkill } from './feedback-plus.js';
+import { instantiateTest } from '../lib/instantiate.js';
+import { preloadQuestionTypes } from './qtypes/registry.js';
 
 function fmtWhen(iso) {
   const d = new Date(iso);
@@ -100,10 +103,15 @@ export function topicSummary(fb, test, code = '') {
   return tagSummary(rows, { title: 'By topic', testid: 'feedback-topics', tag: 'h2' });
 }
 
-function reviewView(fb, test, { onDownload } = {}) {
+function reviewView(fb, test, { onDownload, ctx } = {}) {
   const { row, test: t } = feedbackRow(fb, test);
   const model = buildExportModel({ row, test: t, includeComments: true });
   const topics = topicSummary(fb, test);
+  // Tips, worked solutions and practice need the questions as this student saw them (their own drawn numbers).
+  const seen = test && !test.instance?.seed ? instantiateTest(test, { email: ctx?.user?.email || fb.student_email || '' }) : test;
+  const help = seen ? { test: seen, rows: row.responses, ctx, released: true, seed: seen.instance?.seed || '', pools: [seen] } : null;
+  const fix = help ? missedHelpCard(help) : null;
+  const skills = help ? mistakesBySkill({ ...help, tagIndex: fb.tagIndex }) : null;
   return h('div', { class: 'stack', dataset: { testid: 'feedback-released' } },
     h('div', { class: 'feedback-toolbar' },
       fb.released_at ? h('span', { class: 'muted' }, `Released ${fmtWhen(fb.released_at)}`) : null,
@@ -111,6 +119,7 @@ function reviewView(fb, test, { onDownload } = {}) {
         on: { click: () => onDownload?.(row, t) } }, icon('download', { size: 16 }), 'Download PDF')),
     summaryCard(row, fb),
     topics ? h('section', { class: 'card' }, topics) : null,
+    fix, skills,
     h('section', { class: 'card feedback-doc', 'aria-label': 'Your reviewed test' }, exportDocument(model)));
 }
 
@@ -171,14 +180,14 @@ export function render(root, ctx, params = {}) {
   }
 
   async function ensureTest() {
-    if (test || !code) return test;
-    try { test = (await loadTest(code, { config: ctx.config })).test; } catch { test = null; }
+    if (!test && code) { try { test = (await loadTest(code, { config: ctx.config })).test; } catch { test = null; } }
+    if (test) { try { await preloadQuestionTypes(test.questions); } catch { /* answers show as text */ } } // drawings need their type view
     return test;
   }
 
   function show(fb, others) {
     setMeta(fb.submitted_at || payload?.submitted_at);
-    mount(content, reviewView(fb, test, { onDownload: download }), otherAttempts(others));
+    mount(content, reviewView(fb, test, { onDownload: download, ctx }), otherAttempts(others));
     const rm = mistakeReviewButton();
     if (rm && !actions.querySelector('[data-testid="review-mistakes"]')) actions.appendChild(rm);
     renderMath(root);

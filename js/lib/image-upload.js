@@ -21,9 +21,10 @@ function loadImage(src) {
  */
 export async function compressImageFile(file, { budget = IMAGE_BUDGET_CHARS } = {}) {
   if (!file || !/^image\//.test(file.type || '')) throw new Error('Choose a picture file (PNG, JPG, GIF, WebP or SVG).');
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(objectUrl);
+  // A data URL, not URL.createObjectURL: the page CSP (img-src 'self' data: https:) blocks blob: URLs.
+  const dataUrl = await readAsDataUrl(file);
+  {
+    const img = await loadImage(dataUrl);
     const w0 = img.naturalWidth || 800;
     const h0 = img.naturalHeight || 600;
     let scale = Math.min(1, MAX_SIDE / Math.max(w0, h0));
@@ -45,9 +46,16 @@ export async function compressImageFile(file, { budget = IMAGE_BUDGET_CHARS } = 
       scale *= 0.75;
     }
     throw new Error('This picture is too detailed to store in the test. Use a smaller picture, or paste a link to it instead.');
-  } finally {
-    URL.revokeObjectURL(objectUrl);
   }
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('That file could not be read.'));
+    r.readAsDataURL(file);
+  });
 }
 
 export const isDataImage = (url) => /^data:image\//i.test(String(url || ''));

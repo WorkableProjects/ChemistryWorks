@@ -19,7 +19,7 @@ export function scratchpad({ qid, get, set }) {
     const g = ctx2d();
     if (!g) return;
     g.clearRect(0, 0, SCRATCH_W, SCRATCH_H);
-    g.strokeStyle = getComputedStyle(canvas).color || '#000';
+    g.strokeStyle = getComputedStyle(canvas).color || 'CanvasText';
     g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round';
     for (const s of strokes) {
       g.beginPath();

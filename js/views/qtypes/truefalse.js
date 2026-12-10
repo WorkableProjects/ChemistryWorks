@@ -4,7 +4,7 @@ import { h, icon } from '../../ui.js';
 function trueFalseWidget(q, api) {
   const mk = (val, label, ic) => h('button', {
     type: 'button', class: 'q-tf__btn', role: 'radio', 'aria-checked': 'false', tabindex: '0',
-    dataset: { testid: val ? 'tf-true' : 'tf-false' },
+    dataset: { testid: val ? 'tf-true' : 'tf-false', optionId: val ? 'true' : 'false' },
     on: { click: () => api.set(q.id, val) },
   }, h('span', { class: 'q-tf__icon' }, icon(ic, { size: 22 })), h('span', {}, label));
   const t = mk(true, 'True', 'check');

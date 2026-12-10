@@ -74,6 +74,24 @@ New origins can take a few minutes (occasionally longer) to start working.
 
 **Upgrading from 1.0.0 (adds grading):** paste the new `apps-script/Code.gs`, then redeploy as below. The first submission or `getResults` after the upgrade adds the new columns (Status, Final Score, Final Percentage (%), Grades (JSON), Graded At, Teacher Note) to your existing Submissions tab; old rows are kept.
 
+### Which releases need a Code.gs redeploy
+
+Redeploy means: paste the new `apps-script/Code.gs`, then **Deploy > Manage deployments > Edit > Version: New version > Deploy**. The version shown is what `?action=ping` must report (`BACKEND_VERSION` in `js/version.js`). Releases that are not listed change the website only: nothing to do on the Apps Script side. Skipping releases is fine: always paste the **latest** Code.gs, which contains every earlier change.
+
+| Site release | Code.gs version needed | Redeploy | Also run `setup()` | What it adds on the backend |
+|---|---|---|---|---|
+| 2.0 | 2.0.0 | yes | no | `getSubmissionCounts`, `getFeedback` |
+| 3.0 | 3.0.0 | yes | no | verified student identity, one submission per student |
+| 4.0 | 4.0.0 | yes | yes (or load the app once) | Admins sheet, Google admin sign-in, version check banner |
+| 5.0 | 5.0.0 | yes | yes | Students, Attempts, Class Hub (assignments, stream), batch |
+| 6.0 | 6.0.0 | yes | yes | Tags, Google Classroom, triggers `pruneSheets` and `publishDueClassroomWork` |
+| 7.0 | 7.0.0 | yes | yes | Chem Scheduler and the hourly `csWeekendReminder` trigger |
+| 7.1.1, 7.2.0, 7.3.0 | 7.3.0 | yes | no | Scheduler Discord posts, retry on 429, events and Discord diffs |
+| 7.6.0 | 7.6.0 | yes | no | group sessions (several students, up to 10 tutors) |
+| 7.6.1, 7.6.2 | 7.6.2 | yes | no | Scheduler fixes |
+| 8.0.0 | 8.0.0 | recommended | no | `csListAll` returns your Google photo |
+| 8.1.0 | 8.1.0 | **required** for gradebook, portfolio corrections, planner, live sessions, lab notebooks, guardians and the tutor program | **yes** | all 8.1 modules in Code.gs, triggers `cspSendReminders` and `guardianDigestRun`, scope `classroom.guardianlinks.students.readonly` |
+
 ### Upgrading to v2
 
 Paste the new `apps-script/Code.gs` over the old one, then redeploy it as a **new version of your existing Web App deployment** (**Deploy > Manage deployments > pencil > Version: New version > Deploy**). The `/exec` URL stays the same, so `js/config.js` needs no change. No manual sheet edits are needed: the headers `Comments (JSON)` and `Released At` are appended to the Submissions tab automatically the first time a submission, grade or result read happens after the upgrade, and existing rows and grades stay valid. Check `YOUR_EXEC_URL?action=ping` reports `"version":"2.0.0"`. Do not choose **New deployment**, which would create a different URL.
@@ -205,6 +223,35 @@ No setup run, sheet change or Discord change is needed. Until you redeploy, the 
 Chem Scheduler shows initials for tutors whose photo has not been saved yet.
 
 **Rollback:** redeploy the previous Code.gs and revert the site commit.
+
+### Upgrading to 8.1 (gradebook, labs, live sessions, guardians and more)
+
+The 8.1 site needs Code.gs **8.1.0**. The admin panel shows a banner until the backend is upgraded, and says which features need it. The site still works against an older backend: the gradebook and the planner keep their edits in the browser, and everything else that needs the backend says so and stays hidden or read-only.
+
+1. Paste the new `apps-script/Code.gs` **and** `apps-script/appsscript.json` over the old ones and **Save** (or run `npm run gas:push`). Code.gs is one file: the 8.1 feature modules are already folded into it, so there is nothing else to paste.
+2. **Run `setup()` once** from the editor. It installs the two new triggers (below), creates nothing destructive and keeps every existing tab. Approve the new permission when Google asks: **Google Classroom guardians (read only)**, used only to import guardian emails.
+3. **Deploy > Manage deployments > Edit > Version: New version > Deploy** (same deployment, same URL).
+4. Check `YOUR_EXEC_URL?action=ping` reports `8.1.0`.
+5. Open **Admin > Platform**: the checklist should show `triggers` ticked.
+
+**New triggers** (installed by `setup()` / `setupTriggers()`, which are safe to run again; check **Triggers** in the editor):
+
+| Handler | Runs | What it does |
+|---|---|---|
+| `cspSendReminders` | hourly | Chem Scheduler reminder emails a day and an hour before a session, and the waitlist and attendance follow-ups |
+| `guardianDigestRun` | daily around 07:00 script time | sends the weekly or every-other-week guardian updates for classes whose turn it is |
+
+The existing triggers `pruneSheets` (daily), `publishDueClassroomWork` (hourly) and `csWeekendReminder` (hourly) stay.
+
+**Email quota (MailApp).** Reminders and guardian digests send through `MailApp` as the deploying account. A consumer Google account can send about 100 recipients a day and a Google Workspace account about 1,500 (Google changes these numbers; check the current limit for your account). One guardian email counts once per recipient. Chem Scheduler reminders stop when fewer than 10 sends are left (a line in the **Errors** sheet says so); the guardian digest sends oldest-due first and stops when the quota runs out, then continues the next day. If a school has more guardians than the quota, send every other week, or deploy from a Workspace account.
+
+**Script properties.** Nothing new to set by hand. `CSP_SECRET` (Chem Scheduler links) and `GUARDIAN_SECRET` (guardian page links) are created automatically the first time they are needed; do not delete them or existing links stop working. Set `SITE_URL` (**Project Settings > Script properties**) to your site address, for example `https://YOUR-USER.github.io/ChemistryWorks/`, so that links in emails point to the right place. `ADMIN_KEY`, `GOOGLE_CLIENT_ID` and `ADMIN_EMAILS` are unchanged.
+
+**New sheets** are created on first use (Gradebook, Corrections, Reflections, TestMeta, Planner, ComfortAccommodations, LiveSessions, LabNotebooks, Guardians, Waitlist, SessionLogs and others; the full list is in `docs/ARCHITECTURE.md`). Existing sheets and rows are kept, and new columns on Slots and Bookings are added by themselves.
+
+**Guardian import from Classroom** works only where the school's Google Workspace allows teachers to see guardians. If it does not, the import answers that guardians are not available and the teacher imports a CSV or types emails instead.
+
+**Rollback:** redeploy the previous Code.gs version and revert the site commit. New sheets stay but are ignored. Remove the two new triggers from **Triggers** if you roll back, so they do not fail every hour.
 
 ### Copy this deployment for a second teacher
 

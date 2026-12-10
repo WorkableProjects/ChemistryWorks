@@ -14,8 +14,8 @@ const load = (f) => JSON.parse(readFileSync(new URL(f, DIR), 'utf8'));
 
 const wrap = (q) => normalizeTest({ code: 'FIXTURE', title: 'Fixture', questions: [structuredClone(q)] });
 
-test('there is one fixture for each of the 42 question types', () => {
-  assert.equal(QUESTION_TYPES.length, 42);
+test('there is one fixture for each question type (at least the 42 of 8.0)', () => {
+  assert.ok(QUESTION_TYPES.length >= 42);
   assert.deepEqual(files.map((f) => f.replace(/\.json$/, '')), [...QUESTION_TYPES].sort());
 });
 

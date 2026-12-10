@@ -1,0 +1,11 @@
+/* ChemWorks — density question type (water displacement cylinders, sink or float choice). Shared pieces are in sci-input.css. Tokens only. */
+.qd-cylinders { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-4); max-width: 34rem; }
+.qd-cylinder { display: grid; gap: var(--space-2); justify-items: center; }
+.qd-cylinder__title { margin: 0; font-weight: 500; color: var(--text-muted); }
+.qd-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.qd-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.qd-choice { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch, 44px); padding: 0 var(--space-4); border: 1.5px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-elev); color: var(--text); cursor: pointer; }
+.qd-choice:has(input:checked) { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+.qd-choice:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.qd-choice input { width: 18px; height: 18px; accent-color: var(--primary); }
+.qd-edit__preview:empty { display: none; }

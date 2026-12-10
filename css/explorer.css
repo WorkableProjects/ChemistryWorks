@@ -1,0 +1,145 @@
+/* explorer.css — Molecule and periodic table explorer (js/views/explorer.js). Colours come only from base.css tokens,
+   so light and dark mode and every accent work. The block adapts to its own width (page or Reference pane). */
+
+.explorer { max-width: 1100px; margin: 0 auto; padding: 16px 16px 48px; }
+.explorer__top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.explorer__title { margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 1.2; }
+.explorer__lead { margin: 8px 0 16px; color: var(--text-muted); }
+
+.ex { container-type: inline-size; container-name: ex; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ex-prompts { padding: 12px 16px; border: 1px solid var(--primary-line); border-radius: var(--radius); background: var(--primary-soft); color: var(--primary-ink); }
+.ex-prompts__title { margin: 0 0 6px; font-size: 14px; font-family: var(--font-display); }
+.ex-prompts ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+.ex-tabs { display: flex; gap: 4px; padding: 3px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.ex-tab { flex: 1 1 auto; min-height: 44px; padding: 4px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ex-tab:hover { color: var(--text); background: var(--bg-sunken); }
+.ex-tab[aria-selected="true"] { background: var(--primary-soft); color: var(--primary-ink); box-shadow: inset 0 0 0 1px var(--primary-line); }
+.ex-pane[hidden] { display: none; }
+
+/* ---------- Molecule viewer ---------- */
+.ex-mol { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@container ex (min-width: 760px) { .ex-mol { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; } }
+.ex-viewer { display: grid; gap: 8px; min-width: 0; }
+.ex-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 260px; background: var(--bg-sunken); border: 1px solid var(--border-control); border-radius: var(--radius-lg); overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.ex-stage.is-dragging { cursor: grabbing; }
+.ex-stage:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.ex-canvas, .ex-overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ex-canvas[hidden] { display: none; }
+.ex-overlay { pointer-events: none; }
+.ex-probe { display: none; }
+.ex-c-h { color: color-mix(in srgb, var(--text) 14%, var(--bg-elev)); }
+.ex-c-c { color: color-mix(in srgb, var(--text-muted) 75%, var(--bg-elev)); }
+.ex-c-n { color: var(--primary); }
+.ex-c-o { color: var(--danger); }
+.ex-c-x { color: var(--success); }
+.ex-c-m { color: var(--warning); }
+.ex-c-lone { color: color-mix(in srgb, var(--accent-2) 75%, var(--bg-elev)); }
+
+/* 2D renderer */
+.ex-bond { stroke: color-mix(in srgb, var(--text-muted) 85%, var(--bg-elev)); stroke-linecap: round; }
+.ex-atom circle { stroke: var(--text-muted); stroke-width: 1; }
+.ex-atom--h circle:first-child { fill: var(--ex-h, color-mix(in srgb, var(--text) 14%, var(--bg-elev))); }
+.ex-atom--c circle:first-child { fill: color-mix(in srgb, var(--text-muted) 75%, var(--bg-elev)); }
+.ex-atom--n circle:first-child { fill: var(--primary); }
+.ex-atom--o circle:first-child { fill: var(--danger); }
+.ex-atom--x circle:first-child { fill: var(--success); }
+.ex-atom--m circle:first-child { fill: var(--warning); }
+.ex-atom .ex-atom__shine { fill: var(--bg-elev); opacity: 0.45; stroke: none; }
+.ex-lobe { fill: color-mix(in srgb, var(--accent-2) 55%, transparent); stroke: var(--accent-2); stroke-width: 1; }
+
+/* Labels and marks (both renderers) */
+.ex-sym { font: 700 14px var(--font-body); fill: var(--text); stroke: var(--bg-elev); stroke-width: 3px; paint-order: stroke; }
+.ex-lone-mark { fill: var(--text); stroke: var(--bg-elev); stroke-width: 1px; }
+.ex-arc { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ex-angle-label { font: 700 13px var(--font-mono); fill: var(--text); stroke: var(--bg-sunken); stroke-width: 4px; paint-order: stroke; }
+.ex-delta { font: 700 14px var(--font-body); stroke: var(--bg-sunken); stroke-width: 3px; paint-order: stroke; }
+.ex-delta--pos { fill: var(--primary-ink); }
+.ex-delta--neg { fill: var(--danger-ink); }
+.ex-dipole line { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.ex-dipole path { fill: var(--text); }
+.ex-dipole .ex-dipole__plus { fill: none; stroke: var(--text); stroke-width: 2; }
+
+.ex-keys, .ex-note, .ex-trend { margin: 0; font-size: 13px; color: var(--text-muted); }
+.ex-description { margin: 0; padding: 8px 12px; border-left: 4px solid var(--primary); background: var(--selected-bg); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-weight: 600; }
+
+.ex-side { display: grid; gap: 12px; min-width: 0; }
+.ex-controls { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.ex-field { display: grid; gap: 4px; min-width: 0; }
+.ex-field__label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.ex-field__hint { font-size: 12px; color: var(--text-faint); }
+.ex-entry { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px auto; gap: 8px; align-items: end; }
+.ex-entry .btn { min-height: 44px; }
+.ex-el-input { text-transform: capitalize; }
+.ex-error:empty { display: none; }
+.ex-toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; border: 0; }
+.ex-toggles legend { padding: 0; margin-bottom: 4px; }
+.ex-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.ex-check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ex-buttons .btn { min-height: 44px; }
+
+.ex-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.ex-facts dt { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.ex-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- Periodic table ---------- */
+.ex-pt { display: grid; gap: 10px; min-width: 0; }
+.ex-pt__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ex-pt__bar .btn { min-height: 44px; }
+.ex-seg { flex-wrap: wrap; }
+.ex-seg .seg__btn { min-height: 44px; }
+.ex-scroll { overflow-x: auto; padding-bottom: 4px; }
+.ex-grid { display: grid; grid-template-columns: repeat(18, minmax(34px, 1fr)); grid-auto-rows: minmax(40px, auto); gap: 2px; min-width: 640px; }
+.ex-grid[hidden], .ex-listwrap[hidden] { display: none; }
+.ex-grid > :nth-last-child(2) { grid-row: 9; grid-column: 3; }
+.ex-grid > :last-child { grid-row: 10; grid-column: 3; }
+.ex-flabel { align-self: center; justify-self: end; font-size: 10px; color: var(--text-faint); }
+.ex-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 2px; border: 1px solid var(--border-control); border-radius: 4px; background: var(--bg-elev); color: var(--text); font: inherit; line-height: 1.1; cursor: pointer; }
+.ex-cell__n { font-size: 9px; opacity: 0.85; }
+.ex-cell__s { font-size: 14px; font-weight: 700; }
+.ex-cell:hover { border-color: var(--primary); }
+.ex-cell:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; z-index: 2; }
+.ex-cell[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--primary); z-index: 1; }
+.ex-cell[data-heat="data"] { --heat-bg: color-mix(in srgb, var(--primary) calc(var(--f) * 100%), var(--primary-soft)); background: var(--heat-bg); border-color: color-mix(in srgb, var(--primary) 55%, var(--bg-elev)); }
+.ex-cell[data-heat="data"] .ex-cell__n { opacity: 1; }
+.ex-cell[data-heat="data"][data-high="true"] { color: var(--on-primary); }
+/* Mid-scale cells: neither token text colour reaches 4.5:1 on every theme and accent, so explorer.js sets data-ink to whichever
+   of black or white contrasts more with the cell's own colour (always 4.5:1 or better). */
+.ex-cell[data-heat="data"][data-ink="dark"] { color: var(--print-ink); }
+.ex-cell[data-heat="data"][data-ink="light"] { color: var(--print-paper); }
+.ex-cell[data-heat="none"] { background: repeating-linear-gradient(135deg, var(--bg-sunken) 0 4px, var(--bg-elev) 4px 8px); color: var(--text-muted); }
+/* The value shows on hover and focus (also in the readout line below and in the list view). */
+.ex-cell[data-value]:not([data-value=""]):is(:hover, :focus-visible)::after { content: attr(data-value); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--text); color: var(--bg-elev); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+
+.ex-readout { margin: 0; min-height: 1.4em; font-weight: 600; }
+.ex-legend { display: grid; gap: 6px; max-width: 520px; }
+.ex-legend p { margin: 0; font-size: 13px; color: var(--text-muted); }
+.ex-legend__bar { height: 14px; border: 1px solid var(--border-control); border-radius: 7px; background: linear-gradient(90deg, var(--primary-soft), var(--primary)); }
+.ex-legend__stops { display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; font-size: 12px; font-family: var(--font-mono); }
+.ex-legend__nodata { display: flex; align-items: center; gap: 8px; }
+.ex-legend__swatch { width: 22px; height: 14px; border: 1px solid var(--border-control); border-radius: 3px; background: repeating-linear-gradient(135deg, var(--bg-sunken) 0 4px, var(--bg-elev) 4px 8px); }
+
+.ex-values { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ex-values th, .ex-values td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.ex-values thead th { position: sticky; top: 0; background: var(--bg-elev); }
+
+.ex-details { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.ex-details__title { margin: 0; font-family: var(--font-display); font-size: 20px; }
+.ex-details__meta, .ex-details__empty, .ex-details__cap { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; }
+.ex-details__grid { display: grid; gap: 14px; margin-top: 10px; grid-template-columns: minmax(0, 1fr); }
+@container ex (min-width: 620px) { .ex-details__grid { grid-template-columns: 200px minmax(0, 1fr); } }
+.ex-details .ex-facts { padding: 0; border: 0; }
+.ex-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ex-bohr { width: 100%; max-width: 200px; height: auto; display: block; }
+.ex-bohr__nucleus { fill: var(--primary); }
+.ex-bohr__sym { font: 700 9px var(--font-body); fill: var(--on-primary); }
+.ex-bohr__shell { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+.ex-bohr__e { fill: var(--danger); }
+
+@container ex (max-width: 480px) {
+  .ex-entry { grid-template-columns: minmax(0, 1fr) 1fr 1fr; }
+  .ex-entry .btn { grid-column: 1 / -1; }
+  .ex-facts { grid-template-columns: minmax(0, 1fr); }
+}
+.ref-explorer { min-width: 0; }

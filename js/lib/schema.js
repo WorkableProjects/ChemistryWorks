@@ -4,6 +4,8 @@ import { FORMAT_HELP_MODES } from './hints.js';
 import { orderQuestions, REFERENCE_TYPES, safeImageUrl } from './sections.js';
 import { typeDef, registeredTypes } from './qtypes/registry.js';
 import { cleanGameOptions, validateGameOptions } from './games/options.js';
+import { resolveMolecule } from './molecule3d.js';
+import { findElement } from './ptable-explorer.js';
 import './qtypes/index.js'; // registers every question type definition
 
 export const QUESTION_TYPES = ['mcq', 'multi', 'numeric', 'formula', 'truefalse', 'matching', 'ordering', 'fillblank', 'lewis', 'structure', 'orbital', 'short', 'open', 'balance', 'econfig', 'ptable', 'sigfigs', 'categorize', 'hotspot', 'graph'];
@@ -83,6 +85,7 @@ function normalizeQuestion(raw) {
   q.points = q.points === undefined || q.points === null ? 1 : Number(q.points);
   q.explanation = str(q.explanation);
   if (q.required !== undefined) q.required = bool(q.required, false);
+  if (q.showWork !== undefined) { if (bool(q.showWork, false)) q.showWork = true; else delete q.showWork; } // "Show your work" drawing area
   if (isObj(q.image) && str(q.image.url).trim()) {
     const pos = str(q.image.position).trim().toLowerCase();
     q.image = { url: str(q.image.url).trim(), alt: str(q.image.alt), position: ['right', 'left', 'below'].includes(pos) ? pos : 'right' };
@@ -104,6 +107,13 @@ function normalizeQuestion(raw) {
       q.hint = { text: str(src.text), cost: src.cost === undefined || src.cost === null || src.cost === '' ? 0 : Number(src.cost) };
     } else delete q.hint;
   }
+  // Feedback after the test (all optional): a worked solution and messages for typical wrong answers.
+  if (q.solution !== undefined) { q.solution = str(q.solution); if (!q.solution.trim()) delete q.solution; }
+  if (q.wrongAnswers !== undefined) {
+    const list = (Array.isArray(q.wrongAnswers) ? q.wrongAnswers : []).filter(isObj)
+      .map((w) => ({ match: str(w.match).trim(), message: str(w.message).trim() })).filter((w) => w.match && w.message);
+    if (list.length) q.wrongAnswers = list; else delete q.wrongAnswers;
+  }
   if (typeDef(q.type)?.normalize) typeDef(q.type).normalize(q, SCHEMA_HELPERS);
   if (['formula', 'numeric', 'fillblank'].includes(q.type)) {
     q.formatHelp = q.formatHelp === undefined || q.formatHelp === null || q.formatHelp === '' ? 'auto'
@@ -115,6 +125,17 @@ function normalizeQuestion(raw) {
 /** A question must be answered before submitting: the test-wide switch or the question's own `required`. */
 export function isRequired(test, q) {
   return !!(test && test.requireAllQuestions) || !!(q && q.required);
+}
+
+export const FEEDBACK_TIMINGS = ['immediate', 'release', 'never'];
+export const FEEDBACK_PARTS = ['solutions', 'wrongAnswerTips', 'retrySimilar'];
+
+/** { solutions, wrongAnswerTips, retrySimilar } each 'immediate' | 'release' | 'never' (default 'release'). */
+export function normalizeFeedbackTiming(raw) {
+  const src = isObj(raw) ? raw : {};
+  const out = {};
+  for (const k of FEEDBACK_PARTS) out[k] = FEEDBACK_TIMINGS.includes(src[k]) ? src[k] : 'release';
+  return out;
 }
 
 export function normalizeTest(raw) {
@@ -141,6 +162,7 @@ export function normalizeTest(raw) {
   if (t.rosterOnly !== undefined) t.rosterOnly = t.rosterOnly === true;
   t.defaultMode = t.defaultMode === undefined || t.defaultMode === null || t.defaultMode === '' ? null : t.defaultMode;
   t.passingPercent = nullableNum(t.passingPercent);
+  if (t.feedbackTiming !== undefined) t.feedbackTiming = normalizeFeedbackTiming(t.feedbackTiming);
   t.sections = Array.isArray(t.sections) ? t.sections.map((x) => {
     const src = isObj(x) ? x : {};
     return { ...src, id: str(src.id).trim(), title: str(src.title), instructions: str(src.instructions) };
@@ -151,6 +173,11 @@ export function normalizeTest(raw) {
     const out = { ...src, id: str(src.id).trim(), type: type === 'constants' ? 'resources' : type, title: str(src.title) };
     if (out.type === 'text') out.content = str(src.content);
     if (out.type === 'image') { out.url = str(src.url).trim(); out.alt = str(src.alt); }
+    if (out.type === 'explorer') {
+      out.molecule = str(src.molecule).trim();
+      out.element = str(src.element).trim();
+      out.prompts = (Array.isArray(src.prompts) ? src.prompts : []).map((p) => str(p).trim()).filter(Boolean);
+    }
     if (out.type === 'resources') {
       out.items = (Array.isArray(src.items) ? src.items : []).map((it) => {
         const c = isObj(it) ? it : {};
@@ -199,6 +226,10 @@ function validateQuestion(q, index, seenIds, errors, sectionIdSet = new Set(), {
         if (unknown.length) warnings.push(`${where}: ${unknown.length === 1 ? 'a tag is' : `${unknown.length} tags are`} not on this device or the Sheet (${unknown.join(', ')}).`);
       }
     }
+  }
+  if (q.solution !== undefined && typeof q.solution !== 'string') errors.push(`${where}: solution must be text.`);
+  if (q.wrongAnswers !== undefined) {
+    if (!Array.isArray(q.wrongAnswers) || q.wrongAnswers.some((w) => !isObj(w) || !nonEmptyStr(w.match) || !nonEmptyStr(w.message))) errors.push(`${where}: wrongAnswers must be a list of { match, message } with both filled in.`);
   }
   if (q.confidence !== undefined && typeof q.confidence !== 'boolean') errors.push(`${where}: confidence must be true or false.`);
   if (q.hint !== undefined) {
@@ -266,6 +297,13 @@ export function validateTest(test, { knownTagIds } = {}) {
       else ref.items.forEach((it, k) => {
         if (!isObj(it) || !nonEmptyStr(it.name) || !nonEmptyStr(it.value)) errors.push(`${where}: resource ${k + 1} needs a name and a value.`);
       });
+    }
+    if (ref.type === 'explorer') {
+      if (ref.molecule !== undefined && typeof ref.molecule !== 'string') errors.push(`${where}: molecule must be text such as "H2O" or "AX2E2".`);
+      else if (nonEmptyStr(ref.molecule) && !resolveMolecule(ref.molecule)) errors.push(`${where}: molecule "${ref.molecule}" is not one the explorer can show. Use a formula such as H2O or a shape such as AX2E2.`);
+      if (ref.element !== undefined && typeof ref.element !== 'string') errors.push(`${where}: element must be an element symbol such as "Fe".`);
+      else if (nonEmptyStr(ref.element) && !findElement(ref.element)) errors.push(`${where}: element "${ref.element}" is not in the periodic table.`);
+      if (ref.prompts !== undefined && (!Array.isArray(ref.prompts) || ref.prompts.some((p) => typeof p !== 'string'))) errors.push(`${where}: prompts must be a list of questions.`);
     }
     if (ref.type === 'image') {
       if (!safeImageUrl(ref.url)) errors.push(`${where}: image url must start with https://, be a path on this site, or be an uploaded picture.`);

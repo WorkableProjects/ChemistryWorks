@@ -1,0 +1,46 @@
+/* Student portfolio and the teacher's growth and corrections panels. Tokens only; every status is text plus an icon or label. */
+
+.pf { gap: var(--space-5); }
+.pf-body { display: flex; flex-direction: column; gap: var(--space-5); }
+.pf .btn, .pf .input, .pf .select { min-height: 44px; }
+
+.pf-chart { padding: var(--space-3); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.pf-chart__svg { display: block; width: 100%; height: auto; max-height: 320px; }
+.pf-chart__grid { stroke: var(--border); stroke-width: 1; }
+.pf-chart__tick { fill: var(--text-muted); font-size: 11px; font-family: var(--font-mono); }
+.pf-chart__pass { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pf-chart__passlabel { fill: var(--text-muted); font-size: 11px; }
+.pf-chart__line { stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pf-chart__dot { fill: var(--primary); stroke: var(--bg-elev); stroke-width: 2; }
+.pf-chart__dot.is-below { fill: var(--bg-elev); stroke: var(--primary); stroke-width: 2.5; }
+
+.pf-stall { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--warning-ink); border-radius: var(--radius-control); }
+
+.pf-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pf-table th, .pf-table td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+.pf-table thead th { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.pf-table tr.is-below td:last-child { font-weight: 600; }
+
+.pf-tests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.pf-test { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.pf-test__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.pf-reflect summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; color: var(--text); }
+.pf-reflect[open] summary { margin-bottom: var(--space-2); }
+.pf-corr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: 14px; color: var(--text); }
+.pf-corr.is-approved strong { color: var(--success-ink); }
+.pf-corr.is-rejected strong { color: var(--danger-ink); }
+
+/* Teacher side */
+.pf-admin { display: flex; flex-direction: column; gap: var(--space-3); }
+.pf-admin__item { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-elev); }
+.pf-admin__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.pf-admin__row .input { max-width: 120px; }
+
+@media (prefers-reduced-motion: reduce) { .pf * { transition: none !important; animation: none !important; } }
+
+/* Printed report: black on white, tables stay on the page. */
+@media print {
+  .pf-print .pf-table th, .pf-print .pf-table td { border-bottom: 0.5pt solid var(--border); color: var(--text); }
+  .pf-print .pf-table { break-inside: avoid; page-break-inside: avoid; }
+  .pf-print h2 { break-after: avoid; page-break-after: avoid; }
+}

@@ -20,6 +20,7 @@ import { confidenceLabel, ptsText } from '../lib/extras.js';
 import { choiceImagesEl } from './runner/widgets.js';
 import { tagStats, withNames, studentTag, recalledTagIndex, isReleased } from '../lib/tag-stats.js';
 import { tagSummary } from './tag-summary.js';
+import { helpBlock, mistakesBySkill } from './feedback-plus.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...children) => h(tag, { xmlns: SVG_NS, ...attrs }, ...children);
@@ -92,7 +93,7 @@ function summaryChips(grade) {
 }
 
 function confetti() {
-  const colors = ['#2563EB', '#059669', '#D97706', '#7C3AED', '#DB2777', '#0EA5E9'];
+  const colors = [0, 1, 2, 3, 4, 5].map((n) => `var(--confetti-${n})`);
   const pieces = Array.from({ length: 44 }, () => h('i', {
     // custom properties need a style string (Object.assign on el.style ignores them)
     style: `--x:${(Math.random() * 100).toFixed(1)}%;--dx:${Math.round((Math.random() - 0.5) * 220)}px;`
@@ -110,7 +111,7 @@ function withChoiceImages(textEl, imgs) {
   return imgs ? h('span', { class: 'results-choice' }, textEl, imgs) : textEl;
 }
 
-function reviewItem(r, i, test, stagger) {
+function reviewItem(r, i, test, stagger, help = {}) {
   const q = test.questions.find((x) => x.id === r.questionId);
   const status = r.needsGrading ? 'pending' : r.isCorrect ? 'correct' : !r.answered ? 'unanswered' : r.pointsEarned > 0 ? 'partial' : 'incorrect';
   const statusLabel = { correct: 'Correct', partial: 'Partially correct', incorrect: 'Incorrect', unanswered: 'Not answered', pending: 'Awaiting teacher grading' }[status];
@@ -196,7 +197,8 @@ function reviewItem(r, i, test, stagger) {
         showCorrect ? h('div', { class: 'results-answer results-answer--correct' }, h('span', { class: 'results-answer__label' }, correctLabel), correct) : null,
         r.needsGrading ? h('p', { class: 'muted' }, 'Your teacher will grade this answer.') : null,
         extrasNote,
-        explanation)),
+        explanation,
+        q ? helpBlock({ q, r, test, ...help }) : null)),
   );
   return item;
 }
@@ -329,7 +331,8 @@ export function render(root, ctx, params = {}) {
   /* ---- review */
   let review = null;
   if (test.showCorrectAnswers && showScore) {
-    const items = grade.results.map((r, i) => reviewItem(r, i, test, Math.min(i, 12)));
+    const help = { ctx, released: params.released === true || isReleased(submission) || isReleased(payload), seed: test.instance?.seed || '', pools: [test], preview };
+    const items = grade.results.map((r, i) => reviewItem(r, i, test, Math.min(i, 12), help));
     const counts = { all: items.length, incorrect: grade.results.filter((r) => !r.isCorrect).length, correct: grade.results.filter((r) => r.isCorrect).length };
     // Section headings (V2-04): unsectioned questions first without a heading, then each section in order.
     const rowIndex = new Map(grade.results.map((r, i) => [r.questionId, i]));
@@ -371,6 +374,11 @@ export function render(root, ctx, params = {}) {
     apply();
   }
 
+  /* ---- mistakes by skill (practice; timing from the test's feedback settings) */
+  const skills = showScore
+    ? mistakesBySkill({ test, rows: grade.results, ctx, released: params.released === true || isReleased(submission) || isReleased(payload), seed: test.instance?.seed || '', pools: [test], tagIndex: params.tagIndex, preview })
+    : null;
+
   /* ---- actions */
   const homeBtn = preview
     ? h('button', { type: 'button', class: 'btn btn--primary btn--lg', dataset: { testid: 'home-btn' }, on: { click: () => ctx.navigate('admin') } }, icon('left'), 'Back to builder')
@@ -383,7 +391,7 @@ export function render(root, ctx, params = {}) {
       right: userBadge(ctx.user || (preview ? { name: 'Preview', email: 'preview@local', picture: null } : null)),
     }),
     h('main', { class: 'results', dataset: { testid: 'results' } },
-      scoreCard, confirmCard, notices, review,
+      scoreCard, confirmCard, notices, review, skills,
       h('div', { class: 'results-actions' }, homeBtn)),
   );
   renderMath(root);

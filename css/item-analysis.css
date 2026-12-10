@@ -1,0 +1,30 @@
+/* Item analysis report (js/views/admin/item-analysis.js). Colours come from tokens only. */
+.ia__summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.ia__stat { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.ia__stat-v { font-size: 28px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+.ia__note { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--warning-soft); color: var(--warning-ink); }
+.ia__help { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.ia__help summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.ia__help dt { font-weight: 600; margin-top: 10px; }
+.ia__help dd { margin: 2px 0 0; color: var(--text-muted); }
+.ia__scroll { overflow-x: auto; }
+.ia__scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ia__table th[scope="row"] { font-weight: 600; }
+.ia__text { min-width: 220px; overflow-wrap: anywhere; }
+.ia__type { white-space: nowrap; }
+.ia__flag { margin: 0 4px 4px 0; white-space: nowrap; }
+.ia__key { margin-left: 8px; }
+.ia__detail { display: flex; flex-direction: column; gap: 12px; padding: 12px 4px; }
+.ia__detailrow > td { background: var(--bg-sunken); }
+.ia__qtext { margin: 0; overflow-wrap: anywhere; }
+.ia__sub h4 { margin: 0 0 6px; font-size: 14px; }
+.ia__why { margin: 0; padding-left: 18px; color: var(--text-muted); }
+.ia__wrong { margin: 0; padding-left: 20px; }
+.ia__wrong code { font-family: var(--mono); }
+.ia__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ia .btn { min-height: 44px; }
+
+/* The printed report is rendered into #print-root (print.css hides the rest of the page while body.is-printing). */
+.ia-print__table { width: 100%; border-collapse: collapse; font-size: 0.9em; margin-bottom: 16px; }
+.ia-print__table th, .ia-print__table td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; vertical-align: top; }
+.ia-print__table tr { break-inside: avoid; }

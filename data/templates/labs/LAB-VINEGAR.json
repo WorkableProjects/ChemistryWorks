@@ -1,0 +1,303 @@
+{
+  "code": "LAB-VINEGAR",
+  "title": "Titration of vinegar",
+  "description": "Titrate vinegar with sodium hydroxide of known concentration and find the percent of acetic acid.",
+  "groups": true,
+  "maxGroupSize": 3,
+  "simulatedData": {
+    "enabled": true,
+    "noisePct": 1
+  },
+  "sections": [
+    {
+      "id": "purpose",
+      "kind": "purpose",
+      "title": "Purpose",
+      "text": "Find the concentration of acetic acid in vinegar by titrating it with standard sodium hydroxide."
+    },
+    {
+      "id": "prelab",
+      "kind": "prelab",
+      "title": "Pre-lab questions",
+      "questions": [
+        {
+          "id": "pre1",
+          "type": "mcq",
+          "text": "What does the indicator phenolphthalein show?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "The end point, by turning faint pink"
+            },
+            {
+              "id": "b",
+              "text": "The temperature"
+            },
+            {
+              "id": "c",
+              "text": "The mass of acid"
+            },
+            {
+              "id": "d",
+              "text": "The density"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "It turns pink just past the equivalence point of a strong base with a weak acid."
+        },
+        {
+          "id": "pre2",
+          "type": "numeric",
+          "text": "How many moles of NaOH are in 20.00 mL of 0.100 M NaOH?",
+          "points": 1,
+          "correctAnswer": 0.002,
+          "tolerance": 0.0001,
+          "toleranceType": "absolute",
+          "unit": "mol",
+          "explanation": "0.100 mol/L x 0.02000 L = 0.00200 mol."
+        }
+      ]
+    },
+    {
+      "id": "safety",
+      "kind": "safety",
+      "title": "Safety check",
+      "questions": [
+        {
+          "id": "saf1",
+          "type": "mcq",
+          "text": "What must you wear for the whole lab?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Splash goggles"
+            },
+            {
+              "id": "b",
+              "text": "Sunglasses"
+            },
+            {
+              "id": "c",
+              "text": "Nothing special"
+            },
+            {
+              "id": "d",
+              "text": "Contact lenses only"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Splash goggles protect your eyes from spills and spatter."
+        },
+        {
+          "id": "saf2",
+          "type": "truefalse",
+          "text": "You may taste a chemical to find out what it is.",
+          "points": 1,
+          "correctAnswer": false,
+          "explanation": "Never taste anything in the lab."
+        },
+        {
+          "id": "saf3",
+          "type": "mcq",
+          "text": "Your sleeves are loose and your hair is long. What do you do?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Nothing, it is fine"
+            },
+            {
+              "id": "b",
+              "text": "Tie hair back and secure sleeves"
+            },
+            {
+              "id": "c",
+              "text": "Wear a hat"
+            },
+            {
+              "id": "d",
+              "text": "Ask a friend to hold it"
+            }
+          ],
+          "correctAnswer": "b",
+          "explanation": "Loose hair and clothing can catch fire or knock over glassware."
+        },
+        {
+          "id": "saf4",
+          "type": "mcq",
+          "text": "Sodium hydroxide solution splashes on your skin. What do you do first?",
+          "points": 1,
+          "options": [
+            {
+              "id": "a",
+              "text": "Rinse with plenty of water and tell your teacher"
+            },
+            {
+              "id": "b",
+              "text": "Wipe it with a paper towel"
+            },
+            {
+              "id": "c",
+              "text": "Wait to see if it stings"
+            },
+            {
+              "id": "d",
+              "text": "Add vinegar"
+            }
+          ],
+          "correctAnswer": "a",
+          "explanation": "Rinse with water for at least 15 minutes and tell your teacher."
+        }
+      ]
+    },
+    {
+      "id": "procedure",
+      "kind": "procedure",
+      "title": "Procedure",
+      "steps": [
+        "Rinse the buret with a little NaOH solution, then fill it and read the starting volume.",
+        "Pipet 25.00 mL of vinegar into a flask and add 2 drops of phenolphthalein.",
+        "Add NaOH slowly while swirling until the pink lasts for 30 seconds.",
+        "Read the final volume. Repeat for a second trial."
+      ]
+    },
+    {
+      "id": "data",
+      "kind": "data",
+      "title": "Data",
+      "trials": 2,
+      "rowLabel": "Trial",
+      "photos": true,
+      "columns": [
+        {
+          "id": "v_vinegar",
+          "label": "Volume of vinegar",
+          "unit": "mL",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 25,
+            "noisePct": 0
+          }
+        },
+        {
+          "id": "conc_naoh",
+          "label": "Concentration of NaOH",
+          "unit": "M",
+          "type": "number",
+          "decimals": 3,
+          "sim": {
+            "base": 0.1,
+            "noisePct": 0
+          }
+        },
+        {
+          "id": "v_initial",
+          "label": "Starting buret reading",
+          "unit": "mL",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 0.5,
+            "step": 0.3,
+            "noisePct": 5
+          }
+        },
+        {
+          "id": "v_final",
+          "label": "Final buret reading",
+          "unit": "mL",
+          "type": "number",
+          "decimals": 2,
+          "sim": {
+            "base": 21.1,
+            "step": 0.4,
+            "noisePct": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "calculations",
+      "kind": "calculations",
+      "title": "Calculations",
+      "steps": [
+        {
+          "id": "v_naoh",
+          "label": "Volume of NaOH used",
+          "formula": "v_final - v_initial",
+          "unit": "mL",
+          "tolerance": 1,
+          "perTrial": true
+        },
+        {
+          "id": "mol_naoh",
+          "label": "Moles of NaOH",
+          "formula": "conc_naoh * v_naoh / 1000",
+          "unit": "mol",
+          "tolerance": 2,
+          "perTrial": true,
+          "hint": "Molarity times volume in liters."
+        },
+        {
+          "id": "conc_acid",
+          "label": "Concentration of acetic acid in the vinegar",
+          "formula": "mol_naoh / (v_vinegar / 1000)",
+          "unit": "M",
+          "tolerance": 2,
+          "perTrial": true,
+          "sigFigs": 3
+        },
+        {
+          "id": "pct_acid",
+          "label": "Percent of acetic acid (g per 100 mL), average of trials",
+          "formula": "conc_acid * 60.05 / 10",
+          "unit": "%",
+          "tolerance": 2,
+          "perTrial": false,
+          "reference": 5,
+          "hint": "Molar mass of acetic acid is 60.05 g/mol."
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "kind": "conclusion",
+      "title": "Conclusion and error analysis",
+      "prompts": [
+        {
+          "id": "c1",
+          "text": "The label says the vinegar is 5 percent acetic acid. Compare your result with the label and give your percent error."
+        },
+        {
+          "id": "c2",
+          "text": "Describe one error that would make your result too high and one that would make it too low."
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "data",
+      "label": "Data: complete, with units and the right precision",
+      "points": 4
+    },
+    {
+      "id": "calc",
+      "label": "Calculations: setup and units",
+      "points": 4
+    },
+    {
+      "id": "error",
+      "label": "Error analysis",
+      "points": 4
+    },
+    {
+      "id": "concl",
+      "label": "Conclusion supported by data",
+      "points": 3
+    }
+  ]
+}

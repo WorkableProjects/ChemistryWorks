@@ -7,6 +7,7 @@ import { withQuestionImage } from '../../question-image.js';
 import { typeEditor } from '../editors/core.js';
 import { correctAnswerText } from '../../../lib/grading.js';
 import { field, switchEl, debounce, iconButton } from '../common.js';
+import { SHOW_WORK_TYPES } from '../../../lib/sketch-strokes.js';
 import { S, clone, previewText, confirmDialog, extrasPanel, sectionSummary, sectionTitleOf, sectionKey } from './state.js';
 import { resolve, usedTagIds } from '../../../lib/tags.js';
 import { MAX_TAGS_PER_QUESTION } from '../../../lib/schema.js';
@@ -243,6 +244,22 @@ function buildEditor(bc, q, index) {
   const expl = h('textarea', { class: 'textarea', rows: 2, placeholder: 'Shown to students in the review (optional)', dataset: { testid: 'q-explanation' } });
   expl.value = q.explanation || '';
   expl.addEventListener('input', () => { q.explanation = expl.value; bc.changed(); });
+  // Worked solution (step by step; {name} is replaced by the student's own number in algorithmic questions).
+  const solution = h('textarea', { class: 'textarea', rows: 3, placeholder: 'Step by step, for example: 1. n = m ÷ M = {m} ÷ 18.0. $…$ math is allowed.', dataset: { testid: 'q-solution' } });
+  solution.value = q.solution || '';
+  solution.addEventListener('input', () => { if (solution.value.trim()) q.solution = solution.value; else delete q.solution; bc.changed(); });
+  // Typical wrong answers and the message each one gets.
+  const wrongBox = h('div', { class: 'stack', dataset: { testid: 'q-wrong-answers' } });
+  const list = (Array.isArray(q.wrongAnswers) ? q.wrongAnswers : []).map((w) => ({ match: String(w.match ?? ''), message: String(w.message ?? '') }));
+  const drawWrong = () => {
+    const save = () => { const clean = list.filter((w) => w.match.trim() && w.message.trim()); if (clean.length) q.wrongAnswers = clean.map((w) => ({ match: w.match.trim(), message: w.message.trim() })); else delete q.wrongAnswers; bc.changed(); };
+    mount(wrongBox, list.map((w, n) => h('div', { class: 'adm-grid adm-grid--2 row', dataset: { testid: `q-wrong-row-${n}` } },
+      field('Wrong answer', h('input', { class: 'input', value: w.match, placeholder: 'e.g. AlO', autocomplete: 'off', spellcheck: 'false', dataset: { testid: `q-wrong-match-${n}` }, on: { input: (e) => { w.match = e.target.value; save(); } } })),
+      field('Message to the student', h('input', { class: 'input', value: w.message, placeholder: 'Charges must add to zero…', dataset: { testid: `q-wrong-message-${n}` }, on: { input: (e) => { w.message = e.target.value; save(); } } })),
+      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-label': `Remove wrong answer ${n + 1}`, on: { click: () => { list.splice(n, 1); save(); drawWrong(); } } }, 'Remove'))),
+    h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'q-wrong-add' }, on: { click: () => { list.push({ match: '', message: '' }); drawWrong(); wrongBox.querySelector(`[data-testid="q-wrong-match-${list.length - 1}"]`)?.focus(); } } }, 'Add a wrong answer'));
+  };
+  drawWrong();
 
   // Optional image shown alongside the question text.
   const imgUrl = h('input', { class: 'input', value: q.image?.url || '', placeholder: 'https://… or images/diagram.png', autocomplete: 'off', spellcheck: 'false', dataset: { testid: 'q-image-url' } });
@@ -284,12 +301,16 @@ function buildEditor(bc, q, index) {
     block('Answer', typeSection),
     block('Feedback and settings',
       field('Explanation', expl),
+      field('Worked solution', solution, 'Shown to students after the test, when the test settings allow it'),
+      h('div', { class: 'stack' }, h('span', { class: 'field__label' }, 'Messages for typical wrong answers'), wrongBox),
       h('div', { class: 'adm-grid adm-grid--idsec' }, field('ID', idInput), field('Points', pts), field('Section', secSel)),
       tagPicker(bc, q),
       extrasPanel(q, changed)),
     switchEl({ label: 'Required', hint: 'The student must answer this question before submitting (all questions are required when “All questions required” is on).',
       checked: !!q.required, testid: 'q-required',
-      onChange: (v) => { if (v) q.required = true; else delete q.required; updateHead(); bc.changed(); } }));
+      onChange: (v) => { if (v) q.required = true; else delete q.required; updateHead(); bc.changed(); } }),
+    SHOW_WORK_TYPES.includes(q.type) ? switchEl({ label: 'Show your work', hint: 'Adds a small drawing area under the answer. It is not graded by the computer; you see it while grading.',
+      checked: !!q.showWork, testid: 'q-show-work', onChange: (v) => { if (v) q.showWork = true; else delete q.showWork; bc.changed(); } }) : null);
   const collapse = h('div', { class: 'adm-q__collapse' }, inner);
 
   // Closed cards show the question the way a student reads it (text, then the options with the key marked).

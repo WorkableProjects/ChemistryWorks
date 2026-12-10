@@ -4,6 +4,7 @@
 import { h, mount, icon, openModal } from '../ui.js';
 import { CONFIG } from '../config.js';
 import { load, save, remove } from '../lib/storage.js';
+import { S as builderState } from './admin/builder/state.js';
 import { renderBuilder, setBuilderTest, newBuilderTest, builderIsDirty, getBuilderTest } from './admin/builder/index.js';
 import { renderLibrary, setLibraryQuery } from './admin/library.js';
 import { renderGrading, setGradingFocus } from './admin/grading.js';
@@ -16,10 +17,12 @@ import { renderLive } from './admin/live.js';
 import { renderImport } from './admin/import.js';
 import { renderTags } from './admin/tags.js';
 import { renderStudent, installStudentLinks } from './admin/student.js';
+import { renderMastery } from './admin/mastery.js';
+import { renderGuardians } from './admin/guardians.js';
 
 import { renderSettings } from './admin/settings.js';
 import { mountPalette } from './admin/palette.js';
-import { loadCatalog } from '../lib/tests.js';
+import { registerShortcuts, MOD_LABEL } from '../lib/shortcuts.js';
 import { clearAdminConfirmed } from '../lib/admin-session.js';
 
 export * from './admin/stats.js';
@@ -36,15 +39,25 @@ registerNavItem({ id: 'tags', render: (host, ctx, o) => renderTags(host, ctx, o)
 registerNavItem({ id: 'import', render: (host, ctx, o) => renderImport(host, ctx, o) });
 // Teacher student view: opened by link (?section=student&email=), not listed in the sidebar.
 // Chem Scheduler is its own app (view `csadmin`), reached from the teacher launcher or the Apps button in the top bar.
+registerNavItem({ id: 'gradebook', label: 'Gradebook', icon: 'sheet', group: 'classes',
+  render: (host, ctx) => { let stop; import('./admin/gradebook.js').then((m) => { if (host.isConnected) stop = m.renderGradebook(host, ctx); }); return () => stop?.(); } });
 registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'classes',
   render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
+registerNavItem({ id: 'planner', label: 'Unit planner', icon: 'calendar', group: 'classes',
+  render: (host, ctx, o) => { let stop; import('./admin/planner.js').then((m) => { if (host.isConnected) stop = m.renderPlanner(host, ctx, o); }); return () => stop?.(); } });
+registerNavItem({ id: 'mastery', label: 'Skills heat map', icon: 'chart', group: 'classes', render: (host, ctx, o) => renderMastery(host, ctx, o) });
+registerNavItem({ id: 'guardians', label: 'Guardian updates', icon: 'send', group: 'classes', render: (host, ctx, o) => renderGuardians(host, ctx, o) });
+registerNavItem({ id: 'livesession', label: 'Live session', icon: 'monitor', group: 'assess',
+  render: (host, ctx, o) => { let stop; import('./admin/live-session.js').then((m) => { if (host.isConnected) stop = m.renderLiveSession(host, ctx, o); }); return () => stop?.(); } });
+registerNavItem({ id: 'labs', label: 'Labs', icon: 'flask', group: 'content',
+  render: (host, ctx, o) => { let stop; import('./admin/lab-builder.js').then((m) => { if (host.isConnected) stop = m.renderLabs(host, ctx, o); }); return () => stop?.(); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
 
 /* ---------------------------------------------------------------------------------------------------------------
    Sidebar shell: top bar, sidebar, dashboard.
    --------------------------------------------------------------------------------------------------------------- */
 /** Stylesheets this view needs; app.js loads them before the first render (js/lib/css-loader.js). */
-export const styles = ['admin-shell', 'admin', 'hub-admin', 'classroom', 'admin-student', 'grading', 'export', 'appearance', 'references', 'runner', 'qtypes', 'diagrams'];
+export const styles = ['admin-shell', 'admin', 'hub-admin', 'classroom', 'admin-student', 'grading', 'item-analysis', 'planner', 'export', 'appearance', 'references', 'runner', 'qtypes', 'diagrams'];
 
 export function render(root, ctx, params = {}) {
   const sectionOk = (id) => NAV_ITEMS.some((t) => t.id === id && isAvailable(t));
@@ -102,7 +115,14 @@ export function render(root, ctx, params = {}) {
     });
   }
 
-  const openInBuilder = (test) => { setBuilderTest(test); remember(test && test.code); select('builder', { force: true }); };
+  const openInBuilder = (test, { questionId } = {}) => {
+    setBuilderTest(test);
+    // Open the one question the caller named (item analysis "Fix key").
+    const q = questionId ? builderState.test.questions.find((x) => String(x.id) === String(questionId)) : null;
+    if (q) builderState.open.add(q);
+    remember(test && test.code);
+    select('builder', { force: true });
+  };
   const goSettings = () => select('settings');
   const goGrading = (code) => { setGradingFocus({ code, openFirst: false }); select('grading', { force: true }); };
   const gradeNext = ({ code } = {}) => { setGradingFocus({ code: code || 'all', openFirst: true }); select('grading', { force: true }); };
@@ -122,7 +142,7 @@ export function render(root, ctx, params = {}) {
       dashboard: () => renderDashboard(host, ctx, { go: select, newTest: startNew, openInBuilder, goSettings, gradeNext }),
       library: () => renderLibrary(host, ctx, { openInBuilder, goSettings, goGrading }),
       builder: () => renderBuilder(host, ctx),
-      grading: () => renderGrading(host, ctx, { goSettings }),
+      grading: () => renderGrading(host, ctx, { goSettings, openInBuilder }),
       settings: () => renderSettings(host, ctx, { openInBuilder, go: select }),
     };
     const sub = extra ? () => extra.render(host, ctx, { openInBuilder, goSettings, go: select }) : views[tab];
@@ -147,15 +167,21 @@ export function render(root, ctx, params = {}) {
   drawTab();
   shell.setRecent(load('adminRecent', []));
 
-  // Command palette (Ctrl/Cmd K) to jump to a section or a test.
-  const palette = mountPalette({ getItems: async () => [
-    ...NAV_ITEMS.filter(isAvailable).map((t) => ({ id: t.id, label: t.label, kind: 'Section', icon: t.icon, run: () => select(t.id) })),
-    ...((await loadCatalog().catch(() => [])) || []).map((c) => ({ id: c.code, label: `${c.code} ${c.title || ''}`.trim(), kind: 'Test', icon: 'flask', run: () => { setLibraryQuery(c.code); select('library', { force: true }); } })),
-  ] });
+  // Command palette (Ctrl/Cmd K) and the "G then X" shortcuts; both read NAV_ITEMS, so new sections appear on their own.
+  const palette = mountPalette({ ctx, navItems: NAV_ITEMS, isAvailable, select, startNew });
+  const offShortcuts = registerShortcuts({
+    admin: true,
+    actions: {
+      grading: () => select('grading'), library: () => select('library'), builder: () => select('builder'), classes: () => select('classes'),
+      home: () => select('dashboard'), gradebook: () => select('gradebook'), scheduler: () => ctx.navigate('csadmin', { fromApps: true }),
+    },
+    page: { title: 'Teacher panel', rows: [{ keys: [MOD_LABEL, 'K'], text: 'Search tests, students, questions and sections' }] },
+  });
 
   return () => {
     offStudentLinks();
     palette?.destroy();
+    offShortcuts();
     shell.destroy();
     try { tabCleanup?.(); } catch (e) { console.error(e); }
   };

@@ -6,10 +6,14 @@ import { adminCall } from '../../lib/api.js';
 import { hasAdminAuth } from '../../lib/admin-session.js';
 import { MODES as GAMES } from '../../lib/modes/index.js';
 import { field, switchEl } from './common.js';
+import { testToolDefault } from '../tools/comfort-model.js';
 
 const toLocal = (iso) => { if (!iso) return ''; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ''; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fromLocal = (v) => (v ? new Date(v).toISOString() : undefined);
 const TOOLS = [['calculator', 'Calculator'], ['constants', 'Units & constants'], ['scratchpad', 'Scratchpad'], ['highlighter', 'Highlighter / strike-out'], ['readAloud', 'Read-aloud for everyone']];
+// Comfort tools (#94). A student's accommodation can turn any of these on even when the test turns it off.
+const COMFORT = [['focus', 'Focus mode (one question, Back and Next only)'], ['reading', 'Reading options (spacing, line reader, large formulas, paper)'], ['eliminator', 'Answer eliminator (cross out options)'],
+  ['breaks', 'Breaks for everyone (students with a breaks accommodation always get them)'], ['explorer', 'Molecule and periodic table explorer']];
 
 export function testExtrasPanel(t, changed, ctx) {
   const set = (k, v) => { if (v === undefined || v === '' || v === null) delete t[k]; else t[k] = v; changed(); };
@@ -53,6 +57,8 @@ export function testExtrasPanel(t, changed, ctx) {
   // tools
   const tools = t.tools && typeof t.tools === 'object' ? t.tools : {};
   const toolSw = h('div', { class: 'adm-switches' }, ...TOOLS.map(([k, label]) => switchEl({ label, checked: k === 'readAloud' ? tools[k] === true : tools[k] !== false, testid: `tool-${k}`,
+    onChange: (v) => { t.tools = { ...(t.tools || {}), [k]: v }; changed(); } })),
+  ...COMFORT.map(([k, label]) => switchEl({ label, checked: testToolDefault(k, tools), testid: `tool-${k}`,
     onChange: (v) => { t.tools = { ...(t.tools || {}), [k]: v }; changed(); } })));
 
   // practice

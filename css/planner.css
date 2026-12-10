@@ -1,0 +1,77 @@
+/* Admin > Unit planner, library bulk actions and the to-do cards. Colors come from base.css tokens only. */
+
+/* ---- unit planner ---- */
+.pl, .pl .stack { min-width: 0; max-width: 100%; }
+.pl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pl-toolbar .select { min-width: 200px; }
+.pl-nav { display: inline-flex; align-items: center; gap: 4px; }
+.pl-label { margin-left: 8px; font-family: var(--font-display); }
+.pl-status { min-height: 1.2em; }
+.pl-legend { margin: 0; font-size: 14px; }
+.pl-empty { margin: 0; }
+
+.pl-grid { position: relative; contain: inline-size; width: 100%; max-width: 100%; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); overflow-x: auto; }
+.pl-row { display: grid; grid-template-columns: repeat(7, minmax(112px, 1fr)); min-width: 784px; }
+.pl-row--head { background: var(--bg-sunken); border-bottom: 1px solid var(--border); }
+.pl-colhead { padding: 8px 10px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.pl-day { min-height: 112px; padding: 6px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; background: var(--bg-elev); }
+.pl-row > .pl-day:last-child { border-right: 0; }
+.pl-grid.is-week .pl-day { min-height: 240px; }
+.pl-day.is-other { background: var(--bg-sunken); color: var(--text-faint); }
+.pl-day.is-weekend { background: var(--bg-sunken); }
+.pl-day.is-off { background-image: repeating-linear-gradient(135deg, transparent 0 8px, var(--warning-soft) 8px 10px); }
+.pl-day.is-today .pl-day__num { background: var(--primary); color: var(--on-primary); }
+.pl-day.is-over { outline: 2px dashed var(--primary); outline-offset: -3px; background: var(--primary-soft); }
+.pl-day__head { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.pl-day__num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 999px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pl-day__off { font-size: 11px; font-weight: 700; color: var(--warning-ink); background: var(--warning-soft); padding: 2px 6px; border-radius: 999px; }
+.pl-day__add { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--text-faint); cursor: pointer; opacity: 0.55; }
+.pl-day:hover .pl-day__add, .pl-day__add:focus-visible { opacity: 1; background: var(--hover-tint); color: var(--text); }
+@media (pointer: coarse) { .pl-day__add { width: var(--touch); height: var(--touch); opacity: 1; } }
+.pl-day__items { display: flex; flex-direction: column; gap: 4px; }
+
+.pl-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-height: 44px; padding: 5px 8px; border: 1px solid var(--border-strong); border-left-width: 4px; border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: grab; }
+.pl-item:hover { background: var(--hover-tint); }
+.pl-item.is-dragging { opacity: 0.5; }
+.pl-item.is-published { cursor: pointer; background: var(--bg-sunken); }
+.pl-item__kind { font-size: 11px; font-weight: 700; text-transform: none; color: var(--text-muted); }
+.pl-item__title { font-weight: 600; overflow-wrap: anywhere; }
+.pl-item__state { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--text-muted); }
+.pl-item__state.is-ok { color: var(--success-ink); font-weight: 600; }
+.pl-item--lesson { border-left-color: var(--brand-teal); }
+.pl-item--practice { border-left-color: var(--success); }
+.pl-item--lab { border-left-color: var(--warning); }
+.pl-item--quiz { border-left-color: var(--primary); }
+.pl-item--test { border-left-color: var(--danger); }
+.pl-publist { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---- library bulk actions and folders ---- */
+.lib-bulk { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--primary-line); border-radius: var(--radius); background: var(--primary-soft); color: var(--primary-ink); }
+.lib-bulk__count { font-weight: 700; margin-right: 4px; }
+.lib-bulk .btn { background: var(--bg-elev); }
+.lib-selectall { display: inline-flex; align-items: center; gap: 8px; min-height: var(--touch); padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+.lib-check { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+.lib-check input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+@media (pointer: coarse) { .lib-check { min-width: var(--touch); min-height: var(--touch); } }
+.adm-item.is-selected, .lib2-table tr.is-selected { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+.adm-item.is-archived, .lib2-table tr.is-archived { opacity: 0.75; }
+.lib-folder { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--bg-sunken); color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.lib-folder--archived { background: var(--warning-soft); color: var(--warning-ink); }
+
+/* ---- differentiated assignments (assign dialog) ---- */
+.diff-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-sunken); }
+.diff-students { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; padding: 4px 0; }
+.diff-students .row { min-height: 36px; }
+
+/* ---- teacher to-do cards (dashboard) ---- */
+.todo { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.todo-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 96px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+.todo-card:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+.todo-card__n { font-family: var(--font-display); font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.todo-card__label { font-weight: 600; }
+.todo-card__hint { font-size: 13px; color: var(--text-muted); }
+.todo-card--grade .todo-card__n { color: var(--primary-ink); }
+.todo-card--closes .todo-card__n { color: var(--warning-ink); }
+.todo-card--risk .todo-card__n { color: var(--danger-ink); }
+.todo-clear { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .todo-card { transition: none; } .todo-card:hover { transform: none; } }
