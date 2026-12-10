@@ -24,6 +24,7 @@ import { createCards } from './cards.js';
 import { createNav } from './nav.js';
 import { openSubmit, finish } from './submit.js';
 import { installListeners } from './shortcuts.js';
+import { installViewportHelpers } from './viewport.js';
 import { startLivePing } from './live.js';
 
 // Re-exported so results.js, export-view.js and unit tests keep importing these from the runner.
@@ -140,6 +141,7 @@ export function render(root, ctx, params = {}) {
   const stopPersistence = wirePersistence(rt);
   mountRunner(root, rt);
   const removeListeners = installListeners(rt);
+  const removeViewport = installViewportHelpers(rt);
 
   // The question map is a pop-up from the bottom bar (exam console), so it starts closed.
   rt.applyMode();
@@ -157,6 +159,7 @@ export function render(root, ctx, params = {}) {
     live.stop();
     rt.stopTimer();
     removeListeners();
+    removeViewport();
     rt.stopMoving();
     stopPersistence();
     rt.attempt.destroy();

@@ -24,9 +24,15 @@ function buildHeader(rt) {
   const header = appHeader({
     subtitle: test.title,
     onHome: () => ctx.navigate(preview ? 'admin' : 'landing'),
-    right: [h('div', { class: 'runner-clock' }, rt.timerEl,
-      h('button', { type: 'button', class: 'runner-clock__hide', 'aria-pressed': 'false', dataset: { testid: 'timer-hide' },
-        on: { click: (e) => { const hidden = rt.timerEl.classList.toggle('is-concealed'); e.currentTarget.setAttribute('aria-pressed', String(hidden)); e.currentTarget.textContent = hidden ? 'Show' : 'Hide'; } } }, 'Hide')),
+    right: [h('div', { class: 'runner-clock' }, rt.timerEl, rt.timerAnnouncer,
+      h('button', { type: 'button', class: 'runner-clock__hide', 'aria-pressed': 'false', 'aria-label': 'Hide the time', dataset: { testid: 'timer-hide' },
+        on: { click: (e) => {
+          const hidden = rt.timerEl.classList.toggle('is-concealed');
+          e.currentTarget.setAttribute('aria-pressed', String(hidden));
+          e.currentTarget.setAttribute('aria-label', hidden ? 'Show the time' : 'Hide the time');
+          e.currentTarget.textContent = hidden ? 'Show' : 'Hide';
+          rt.timerHidden?.(hidden);
+        } } }, 'Hide')),
     modeBtn, navToggle, userBadge(user)],
   });
   // Calm bar under the navy header: test title, timer, and the progress bar along its bottom edge.
@@ -37,7 +43,7 @@ function buildHeader(rt) {
         test, attempt, current: 'study',
         onPick: (id) => { attempt.setMode(id); ctx.navigate('game', { test, source: params.source, gameId: id, cleared: true }); },
       }) : null,
-      rt.timerAnnouncer));
+      null));
   return { modeLabel, modeIcon, modeBtn, navToggle, header, runnerBar };
 }
 
@@ -60,7 +66,7 @@ function buildTop(rt) {
 
 function buildBottom(rt) {
   const { state, total } = rt;
-  const prevBtn = h('button', { type: 'button', class: 'btn btn--ghost', dataset: { testid: 'prev-btn' }, on: { click: () => rt.goTo(state.index - 1) } }, icon('left'), 'Back');
+  const prevBtn = h('button', { type: 'button', class: 'btn btn--ghost', dataset: { testid: 'prev-btn' }, on: { click: () => rt.goTo(state.index - 1) } }, icon('left'), h('span', { class: 'runner-btn__label' }, 'Back'));
   const reviewBtn = h('button', { type: 'button', class: 'btn btn--subtle', dataset: { testid: 'review-btn' }, on: { click: () => rt.openDrawer() } }, icon('list'), 'Review');
   const nextLabel = h('span', {}, 'Next');
   const nextIcon = h('span', { class: 'runner-next-icon' });
@@ -72,7 +78,7 @@ function buildBottom(rt) {
 
   const progressText = h('span', { class: 'runner-footer__progress', dataset: { testid: 'progress-text' } });
   const savedEl = h('span', { class: 'runner-saved', 'aria-hidden': 'true', dataset: { testid: 'saved-tick', state: 'saved' } }, icon('check', { size: 14 }), h('span', { class: 'runner-saved__text' }, 'Saved'));
-  const submitBtn = h('button', { type: 'button', class: 'btn btn--primary', dataset: { testid: 'submit-btn' }, on: { click: () => rt.openSubmit() } }, icon('check', { size: 16 }), 'Submit test');
+  const submitBtn = h('button', { type: 'button', class: 'btn btn--ghost', dataset: { testid: 'submit-btn' }, on: { click: () => rt.openSubmit() } }, icon('check', { size: 16 }), h('span', { class: 'runner-btn__label' }, 'Submit test'));
   // Exam console bar: who and how far on the left, the question map button in the centre, Back / Next on the right.
   const qnavLabel = h('span', { class: 'runner-qnav__label' });
   const qnavBtn = h('button', { type: 'button', class: 'runner-qnav', 'aria-haspopup': 'dialog', 'aria-controls': 'runner-navigator', dataset: { testid: 'qnav-btn' },
