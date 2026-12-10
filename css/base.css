@@ -386,6 +386,7 @@ img { max-width: 100%; }
 .notice--success { background: var(--success-soft); color: var(--success-ink); }
 .notice--warning { background: var(--warning-soft); color: var(--warning-ink); }
 .notice--error { background: var(--danger-soft); color: var(--danger-ink); }
+.notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg-sunken); color: var(--text-muted); }
 .pill--primary { background: var(--primary-soft); color: var(--primary-ink); }
 .pill--success { background: var(--success-soft); color: var(--success-ink); }
@@ -471,7 +472,7 @@ img { max-width: 100%; }
   opacity: 0; transition: opacity var(--dur-base) var(--ease);
 }
 .modal-overlay.is-open { opacity: 1; }
-.modal {
+.modal, .dialog {
   width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto;
   background: var(--bg-elev); border-radius: var(--radius-xl); padding: 26px; box-shadow: var(--shadow-lg);
   transform: scale(0.97); transition: transform var(--dur-base) var(--ease-out);
@@ -479,7 +480,7 @@ img { max-width: 100%; }
 .modal--wide { width: min(760px, 100%); }
 .modal-overlay.is-open .modal { transform: none; }
 .modal-overlay--drawer { place-items: stretch end; padding: 0; }
-.modal--drawer { width: min(880px, 100%); height: 100%; max-height: none; border-radius: var(--radius-xl) 0 0 var(--radius-xl); padding: 0 24px 24px; transform: translateX(40px); }
+.modal--drawer, .sheet { width: min(880px, 100%); height: 100%; max-height: none; border-radius: var(--radius-xl) 0 0 var(--radius-xl); padding: 0 24px 24px; transform: translateX(40px); }
 .modal--drawer:focus { outline: none; }
 .modal__bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; margin: 0 -24px 12px; padding: 16px 24px 12px; background: var(--bg-elev); border-bottom: 1px solid var(--border); }
 .modal__bar .modal__title { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -572,7 +573,7 @@ body[data-view="runner"] .toast-root { bottom: 88px; }
 .changelog__summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-fast) var(--ease); flex: none; }
 .changelog__entry[open] > .changelog__summary::before { transform: rotate(45deg); }
 .changelog__ver { font-family: var(--font-display); font-weight: 600; }
-.changelog__badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft, var(--bg-sunken)); color: var(--primary); }
+.changelog__badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); }
 .changelog__date { margin-left: auto; font-size: 12px; color: var(--text-faint); }
 .changelog__body { padding: 0 14px 12px 31px; font-size: 14px; }
 .changelog__body p { margin: 6px 0; }
@@ -682,9 +683,9 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
    should use the shared names). Only the scheduler's own calendar palette and its neutral ramp are defined here. */
 :root {
   /* Brand (shared with ChemWorks) */
-  --cs-navy: var(--brand-navy);
-  --cs-teal: var(--brand-teal);        /* fills, ticks, icons only: 2.9:1 on white, never body text */
-  --cs-teal-ink: var(--brand-teal-ink);    /* teal as text on light: 5.3:1 */
+  --cs-navy: #00224F;
+  --cs-teal: #01A9AE;        /* fills, ticks, icons only: 2.9:1 on white, never body text */
+  --cs-teal-ink: #00797D;    /* teal as text on light: 5.3:1 */
   --cs-teal-soft: #E1F4F4;
 
   /* Neutral ramp, ink-tinted toward the navy */
@@ -710,7 +711,7 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --cs-text-3: #5F6D80;             /* 5.2:1, muted meta */
   --cs-primary: var(--cs-navy);
   --cs-primary-hover: #0A3A7A;
-  --cs-on-primary: var(--on-primary);
+  --cs-on-primary: #FFFFFF;
   --cs-accent: var(--cs-teal);
   --cs-accent-ink: var(--cs-teal-ink);
   --cs-focus: 0 0 0 2px var(--cs-surface), 0 0 0 4px var(--cs-teal-ink);
@@ -898,3 +899,44 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --confetti-0: var(--primary); --confetti-1: var(--success); --confetti-2: var(--warning);
   --confetti-3: var(--accent-2); --confetti-4: var(--danger); --confetti-5: var(--brand-teal);
 }
+
+/* ---------- Shared components added by the design system pass (#87); shown on the admin /styleguide page ---------- */
+
+/* Check and switch: <label class="check"><input type="checkbox"> Label</label>, <label class="switch"><input type="checkbox" role="switch"> Label</label> */
+.check, .switch { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); cursor: pointer; color: var(--text); }
+.check input, .switch input { flex-shrink: 0; margin: 0; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.switch input { appearance: none; position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--bg-sunken); border: 1px solid var(--border-control); transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-muted); transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+.switch input:checked { background: var(--primary); border-color: var(--primary); }
+.switch input:checked::after { transform: translateX(16px); background: var(--on-primary); }
+.check input:focus-visible, .switch input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.check:has(input:disabled), .switch:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+
+/* Table: <table class="table"> with <th scope>; numbers get .tnum. Wrap in .table-wrap to scroll on phones. */
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.table th, .table td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table th { font-weight: var(--fw-strong); color: var(--text-muted); background: var(--bg-sunken); white-space: nowrap; }
+.table tbody tr:hover { background: var(--hover-tint); }
+
+/* Dialog and sheet: the modal and drawer from openModal(), under their design system names. */
+.dialog { position: relative; }
+.sheet { position: relative; }
+
+/* Choice: a selectable row (multiple choice options, radio and checkbox lists). aria-checked / aria-pressed / .is-selected marks it. */
+.choice { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-elev); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.choice:hover { background: var(--hover-tint); border-color: var(--primary); }
+.choice:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.choice[aria-checked="true"], .choice[aria-pressed="true"], .choice.is-selected { background: var(--selected-bg); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+
+/* Tile: a small square or card button (grid items, picks, palette cells). */
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--touch); min-height: var(--touch); padding: var(--space-2); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; font-weight: var(--fw-strong); cursor: pointer; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.tile:hover { border-color: var(--primary); background: var(--hover-tint); }
+.tile:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.tile[aria-pressed="true"], .tile[aria-checked="true"], .tile.is-selected { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
+
+/* Slot: a drop or answer target (ordering, matching, categorize). .is-filled when it holds something, .is-over while dragging over it. */
+.slot { display: flex; align-items: center; justify-content: center; min-width: var(--touch); min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 2px dashed var(--border-control); border-radius: var(--radius-sm); background: var(--bg-sunken); color: var(--text-muted); }
+.slot.is-filled { border-style: solid; border-color: var(--primary-line); background: var(--bg-elev); color: var(--text); }
+.slot.is-over, .slot:focus-visible { border-color: var(--primary); background: var(--primary-soft); outline: none; }

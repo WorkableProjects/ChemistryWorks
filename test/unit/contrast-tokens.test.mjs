@@ -174,3 +174,21 @@ for (const file of ['runner', 'qtypes', 'qt-matching', 'qt-formula', 'qt-hotspot
     assert.deepEqual(bad, []);
   });
 }
+
+/* One token set (#87): the Chem Scheduler tokens are aliases of the shared scales, and the shared component classes exist. */
+{
+  const root = tokens(':root');
+  test('shared scales exist: type, weights, radius, shadow, motion, icon stroke, confetti and print', () => {
+    for (const k of ['--fs-xs', '--fs-md', '--fs-4xl', '--fw-medium', '--fw-strong', '--radius-xs', '--radius-card', '--shadow-1', '--shadow-3', '--ease-emphasized', '--icon-stroke',
+      '--confetti-0', '--confetti-5', '--print-ink', '--print-paper']) assert.ok(root[k], `${k} is defined`);
+  });
+  test('Chem Scheduler type, space, radius, shadow and motion tokens are aliases of the shared names', () => {
+    const alias = { '--cs-text-md': '--fs-md', '--cs-w-strong': '--fw-strong', '--cs-s-4': '--space-4', '--cs-r-control': '--radius-control', '--cs-shadow-2': '--shadow-2', '--cs-fast': '--dur-fast', '--cs-ease': '--ease-emphasized' };
+    for (const [cs, shared] of Object.entries(alias)) assert.equal(root[cs], `var(${shared})`, cs);
+  });
+  test('base.css defines the shared component classes', () => {
+    for (const cls of ['.btn', '.card', '.pill', '.seg', '.dialog', '.sheet', '.toast', '.empty-state', '.table', '.input', '.select', '.check', '.switch', '.choice', '.tile', '.slot']) {
+      assert.ok(css.includes(cls), `${cls} is in base.css`);
+    }
+  });
+}

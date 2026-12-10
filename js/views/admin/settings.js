@@ -71,6 +71,10 @@ export function renderSettings(root, ctx, { onKeyChange, go } = {}) {
       h('h3', { class: 'adm-h3' }, 'Setup checklist'), checklist)));
   // Appearance panel.
   root.querySelector('.adm-settings-tab')?.prepend(h('section', { class: 'card stack', 'aria-label': 'Appearance', dataset: { testid: 'admin-appearance' } }, h('h3', { class: 'adm-h3' }, 'Appearance'), appearancePanel({ user: null, role: 'admin' })));
+  root.querySelector('.adm-settings-tab')?.append(h('section', { class: 'card stack', 'aria-label': 'Style guide' },
+    h('h3', { class: 'adm-h3' }, 'Style guide'),
+    h('p', { class: 'muted' }, 'Every shared component, colour and icon, in light and dark and each accent.'),
+    h('a', { class: 'btn btn--ghost', href: '?view=styleguide', dataset: { testid: 'open-styleguide' } }, icon('external', { size: 16 }), 'Open the style guide')));
   // Platform settings, backup / restore, errors (needs a connected backend + admin auth).
   if (hasAdminAuth()) root.querySelector('.adm-settings-tab')?.append(platformPanel(ctx, { go }));
   // Admins (owner only) and Activity log.
