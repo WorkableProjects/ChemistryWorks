@@ -123,6 +123,8 @@ export async function finish(rt, { auto = false } = {}) {
   rt.submitBtn.disabled = true;
   rt.runnerEl.classList.add('is-submitting');
   try {
+    rt.qclock?.stop();
+    rt.flushTimes?.();
     const result = attempt.toSubmission({ auto, layout: state.mode });
     if (await sendOrPreview(rt, result) === 'blocked') return;
     if (auto) {

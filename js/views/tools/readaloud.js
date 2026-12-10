@@ -12,7 +12,7 @@ export function stopSpeaking() {
   current = null;
 }
 
-export function readAloudButton({ getText }) {
+export function readAloudButton({ getText, getRate = () => 1 }) {
   if (!speechAvailable()) return null;
   const label = h('span', { class: 'q-flag__label' }, 'Read aloud');
   const btn = h('button', { type: 'button', class: 'q-flag tool-read', 'aria-pressed': 'false', title: 'Read this question aloud', dataset: { testid: 'read-aloud' } },
@@ -23,6 +23,7 @@ export function readAloudButton({ getText }) {
     stopSpeaking();
     const u = new window.SpeechSynthesisUtterance(getText());
     u.lang = document.documentElement.lang || 'en';
+    u.rate = Math.min(2, Math.max(0.5, Number(getRate()) || 1));
     u.onend = u.onerror = () => { if (current === state) { current = null; state.reset(); } };
     current = state;
     btn.setAttribute('aria-pressed', 'true'); label.textContent = 'Stop reading'; btn.classList.add('is-reading');

@@ -12,6 +12,7 @@ export function openShortcuts(rt) {
     { keys: ['T', 'F'], text: 'True / False' },
     { keys: ['G'], text: 'Flag or unflag the current question' },
     { keys: ['N'], text: 'Open the question navigator' },
+    ...(rt.tools?.focus ? [{ keys: ['Shift', 'F'], text: 'Turn focus mode on or off' }] : []),
     ...(rt.refPane ? [{ keys: ['R'], text: 'Show or hide the reference pane' }] : []),
     { keys: ['Enter'], text: 'In an answer box: go to the next question' },
     { keys: ['?'], text: 'Show this help' },
@@ -39,6 +40,7 @@ function makeKeyHandler(rt) {
     const key = e.key;
     if (key === 'ArrowRight' && state.mode === 'focus') { e.preventDefault(); rt.goTo(state.index + 1); return; }
     if (key === 'ArrowLeft' && state.mode === 'focus') { e.preventDefault(); rt.goTo(state.index - 1); return; }
+    if (key === 'F' && e.shiftKey && rt.comfort?.toggleFocus()) { e.preventDefault(); return; }
     if (key === '?') { e.preventDefault(); openShortcuts(rt); return; }
     const lower = key.length === 1 ? key.toLowerCase() : '';
     if (lower === 'g') { e.preventDefault(); rt.toggleFlag(ordered[state.index].id); return; }

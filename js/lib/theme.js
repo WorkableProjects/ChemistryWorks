@@ -129,6 +129,20 @@ function applyAppearance() {
   }
 }
 
+// Comfort options for the test page (#94): spacing, line reader, formula size, paper, focus mode, speech speed.
+// Stored on this device and in the student's profile prefs; js/views/tools/comfort-model.js normalizes the values.
+export const COMFORT_PREF_KEYS = ['letterSpacing', 'lineSpacing', 'formulaScale', 'paperContrast', 'lineReader', 'focusMode', 'speechRate'];
+export function getComfortPrefs() {
+  const c = load('comfort', {});
+  return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+}
+export function setComfortPrefs(part) {
+  const next = { ...getComfortPrefs() };
+  for (const k of COMFORT_PREF_KEYS) if (part && part[k] !== undefined) next[k] = part[k];
+  save('comfort', next);
+  return next;
+}
+
 /** Apply prefs saved on the student's profile ({ theme, accent, textSize, density, reduceMotion, dyslexia }). */
 export function applyPrefs(p = {}) {
   if (!p || typeof p !== 'object') return;
@@ -138,6 +152,7 @@ export function applyPrefs(p = {}) {
     else if (Object.prototype.hasOwnProperty.call(ACCENTS, p.accent)) { save(`accent:${role}`, p.accent); save(`accentCustom:${role}`, null); }
   }
   if (p.reduceMotion !== undefined) save('reduceMotion', p.reduceMotion ? '1' : '0');
+  setComfortPrefs(p);
   save('appearance', { ...getAppearance(),
     ...(TEXT_SIZES.includes(p.textSize) ? { textSize: p.textSize } : {}),
     ...(DENSITIES.includes(p.density) ? { density: p.density } : {}),

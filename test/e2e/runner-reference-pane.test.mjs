@@ -177,8 +177,9 @@ test('shuffleQuestions shuffles inside a section only', () => withSession(env, {
   assert.deepEqual(order.slice(4).sort(), ['co2', 'no3']);
 }));
 
-test('a test without references has no reference pane', () => withSession(env, {}, async (s) => {
+test('a test without references has no reference pane (the explorer tab is on by default, so the test turns it off)', () => withSession(env, {}, async (s) => {
   const { page } = s;
+  s.serveTest('CHEM101', { ...JSON.parse(readFileSync(new URL('../fixtures/tests/CHEM101.json', import.meta.url), 'utf8')), tools: { explorer: false } });
   await startTest(s, 'CHEM101');
   assert.equal(await page.locator(tid('reference-pane')).count(), 0);
   assert.equal(await page.locator(tid('runner-split')).count(), 0);

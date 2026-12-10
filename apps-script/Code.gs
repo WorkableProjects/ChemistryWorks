@@ -2360,7 +2360,8 @@ var BATCH_MAX = 50;
 var BATCH_ACTIONS_ = { publishTest: 1, deleteTest: 1, saveGrade: 1, releaseAll: 1, allowRetake: 1, saveClass: 1, deleteClass: 1,
   saveBankItem: 1, deleteBankItem: 1, saveAccommodation: 1, deleteAccommodation: 1, extendWindow: 1, applyRegrade: 1, saveSettings: 1,
   clearLeaderboard: 1, hideLeaderboardEntry: 1, saveAssignment: 1, deleteAssignment: 1, postStream: 1, deleteStreamPost: 1, remindMissing: 1 };
-var PREF_KEYS = ['theme', 'accent', 'avatar', 'textSize', 'density', 'reduceMotion', 'dyslexia'];
+var PREF_KEYS = ['theme', 'accent', 'avatar', 'textSize', 'density', 'reduceMotion', 'dyslexia',
+  'letterSpacing', 'lineSpacing', 'formulaScale', 'paperContrast', 'lineReader', 'focusMode', 'speechRate'];
 
 // Reads only the named columns (header names) of a sheet: -> [{ name: value, ... }] (data rows, in order).
 function readCols_(sheet, names) {
