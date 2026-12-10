@@ -11,5 +11,6 @@ import { render as matchup } from './matchup.js';
 import { render as quizshow } from './quizshow.js';
 import { render as race } from './race.js';
 import { render as bingo } from './bingo.js';
+import { render as adaptive } from './adaptive.js';
 
-export const RENDERERS = { classic, lightning, survival, flashcards, mistakes, tower, boss, matchup, quizshow, race, bingo };
+export const RENDERERS = { classic, lightning, survival, flashcards, mistakes, tower, boss, matchup, quizshow, race, bingo, adaptive };

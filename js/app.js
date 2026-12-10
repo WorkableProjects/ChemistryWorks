@@ -48,6 +48,7 @@ const VIEWS = {
   scheduler: () => import('./views/scheduler/index.js'),
   csadmin: () => import('./views/scheduler/admin.js'),
   apps: () => import('./views/apps.js'),
+  skills: () => import('./views/skills.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -97,8 +98,10 @@ function navigate(view, params = {}) {
   if (view === 'admin') setUrl({ admin: 'true', app: 'cw' });
   else if (view === 'apps') setUrl({ admin: 'true' });
   else if (view === 'csadmin' && params.fromApps) setUrl({ admin: 'true', app: 'cs' });
+  else if (view === 'game' && /^ADAPTIVE-/i.test(params.test?.code || '')) setUrl({ view: 'skills' }); // a mixed practice set is not a test a link can reopen
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
+  else if (view === 'skills') setUrl({ view: 'skills' });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
   else if (view === 'csadmin') setUrl({ view: 'csadmin' });
   else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
@@ -332,6 +335,7 @@ function start() {
 
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
+  if (params.get('view') === 'skills' && getUser()) return navigate('skills');
   if (params.get('view') === 'csadmin' && getUser()) return navigate('csadmin');
   if ((params.get('view') === 'scheduler' || onSchedulerPath()) && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });

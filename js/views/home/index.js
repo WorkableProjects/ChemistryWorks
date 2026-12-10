@@ -10,6 +10,7 @@ import { loadProfile, subscribeProfile } from '../../lib/profile.js';
 import { getSyncState, onSyncState } from '../../lib/sync.js';
 import { firstNameOf } from '../../lib/greetings.js';
 import { progressKey } from '../../lib/attempt.js';
+import { purgeAdaptiveRecords } from '../../lib/mastery-api.js';
 import { modeById as getGame } from '../../lib/modes/index.js';
 import { paintHubUpNext, reminderBanner } from './upnext.js';
 import { calendarStrip } from './calendar.js';
@@ -55,6 +56,7 @@ export function render(root, ctx, params = {}) {
   const hr = new Date().getHours();
   const greeting = `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${first ? `, ${first}` : ''}`;
   let profile = null;
+  purgeAdaptiveRecords(user.email); // unfinished mixed practice sets are not tests to continue
 
   // ----- header (code field is created once so typing survives repaints) -----
   const input = h('input', { class: 'input home-code', name: 'code', placeholder: 'Test code', value: params.code || '', autocomplete: 'off', autocapitalize: 'characters',
@@ -90,6 +92,8 @@ export function render(root, ctx, params = {}) {
   const topbar = h('div', { class: 'home-topbar' },
     h('a', { href: '?view=profile', class: 'btn btn--subtle btn--sm', dataset: { testid: 'profile-link' },
       on: { click: (e) => { e.preventDefault(); ctx.navigate('profile'); } } }, icon('user', { size: 16 }), 'Profile'),
+    h('a', { href: '?view=skills', class: 'btn btn--subtle btn--sm', dataset: { testid: 'skills-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('skills'); } } }, icon('chart', { size: 16 }), 'My skills'),
     h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
     hubOn ? bellEl : null, themeControl());
 

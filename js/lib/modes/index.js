@@ -14,12 +14,13 @@ import { matchup } from './matchup.js';
 import { quizshow } from './quizshow.js';
 import { race } from './race.js';
 import { bingo } from './bingo.js';
+import { adaptive } from './adaptive.js';
 
 /** Every mode id in the contract. */
-export const MODE_IDS = ['study', 'classic', 'lightning', 'survival', 'flashcards', 'mistakes', 'tower', 'boss', 'matchup', 'quizshow', 'race', 'bingo'];
+export const MODE_IDS = ['study', 'classic', 'lightning', 'survival', 'flashcards', 'mistakes', 'tower', 'boss', 'matchup', 'quizshow', 'race', 'bingo', 'adaptive'];
 
 /** Registered modes. Later sessions append here. */
-export const MODES = [study, classic, lightning, survival, flashcards, mistakes, tower, boss, matchup, quizshow, race, bingo].sort((a, b) => a.order - b.order);
+export const MODES = [study, classic, lightning, survival, flashcards, mistakes, tower, boss, matchup, quizshow, race, bingo, adaptive].sort((a, b) => a.order - b.order);
 
 export const modeById = (id) => MODES.find((m) => m.id === id) || null;
 export const isModeId = (id) => MODE_IDS.includes(id);
