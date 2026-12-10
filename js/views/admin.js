@@ -4,6 +4,7 @@
 import { h, mount, icon, openModal } from '../ui.js';
 import { CONFIG } from '../config.js';
 import { load, save, remove } from '../lib/storage.js';
+import { S as builderState } from './admin/builder/state.js';
 import { renderBuilder, setBuilderTest, newBuilderTest, builderIsDirty, getBuilderTest } from './admin/builder/index.js';
 import { renderLibrary, setLibraryQuery } from './admin/library.js';
 import { renderGrading, setGradingFocus } from './admin/grading.js';
@@ -44,7 +45,7 @@ registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, r
    Sidebar shell: top bar, sidebar, dashboard.
    --------------------------------------------------------------------------------------------------------------- */
 /** Stylesheets this view needs; app.js loads them before the first render (js/lib/css-loader.js). */
-export const styles = ['admin-shell', 'admin', 'hub-admin', 'classroom', 'admin-student', 'grading', 'export', 'appearance', 'references', 'runner', 'qtypes', 'diagrams'];
+export const styles = ['admin-shell', 'admin', 'hub-admin', 'classroom', 'admin-student', 'grading', 'item-analysis', 'export', 'appearance', 'references', 'runner', 'qtypes', 'diagrams'];
 
 export function render(root, ctx, params = {}) {
   const sectionOk = (id) => NAV_ITEMS.some((t) => t.id === id && isAvailable(t));
@@ -102,7 +103,14 @@ export function render(root, ctx, params = {}) {
     });
   }
 
-  const openInBuilder = (test) => { setBuilderTest(test); remember(test && test.code); select('builder', { force: true }); };
+  const openInBuilder = (test, { questionId } = {}) => {
+    setBuilderTest(test);
+    // Open the one question the caller named (item analysis "Fix key").
+    const q = questionId ? builderState.test.questions.find((x) => String(x.id) === String(questionId)) : null;
+    if (q) builderState.open.add(q);
+    remember(test && test.code);
+    select('builder', { force: true });
+  };
   const goSettings = () => select('settings');
   const goGrading = (code) => { setGradingFocus({ code, openFirst: false }); select('grading', { force: true }); };
   const gradeNext = ({ code } = {}) => { setGradingFocus({ code: code || 'all', openFirst: true }); select('grading', { force: true }); };
@@ -122,7 +130,7 @@ export function render(root, ctx, params = {}) {
       dashboard: () => renderDashboard(host, ctx, { go: select, newTest: startNew, openInBuilder, goSettings, gradeNext }),
       library: () => renderLibrary(host, ctx, { openInBuilder, goSettings, goGrading }),
       builder: () => renderBuilder(host, ctx),
-      grading: () => renderGrading(host, ctx, { goSettings }),
+      grading: () => renderGrading(host, ctx, { goSettings, openInBuilder }),
       settings: () => renderSettings(host, ctx, { openInBuilder, go: select }),
     };
     const sub = extra ? () => extra.render(host, ctx, { openInBuilder, goSettings, go: select }) : views[tab];

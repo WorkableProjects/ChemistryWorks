@@ -23,10 +23,11 @@ import { unverifiedMark } from './identity-mark.js';
 import { adminTagOptions, adminTagStats, hasTag } from '../../lib/tag-stats.js';
 import { sheetTagsResource } from '../../lib/tags.js';
 import { tagSummary } from '../tag-summary.js';
+import { renderItemAnalysis } from './item-analysis.js';
 
 // Module state: remembered while switching tabs in the session.
 const BATCH = 50;
-const G = { testCode: 'all', status: STATUS.NEEDS_GRADING, query: '', error: '', selectedId: null, mode: 'student', selected: new Set(), perQuestion: false, openFirst: false, tag: '' };
+const G = { testCode: 'all', status: STATUS.NEEDS_GRADING, query: '', error: '', selectedId: null, mode: 'student', selected: new Set(), perQuestion: false, openFirst: false, tag: '', analysis: '' };
 
 /** Dashboard "Grade next": filter to what needs grading (optionally one test) and open the oldest submission once rows load. */
 export function setGradingFocus({ code = 'all', openFirst = true } = {}) {
@@ -35,6 +36,7 @@ export function setGradingFocus({ code = 'all', openFirst = true } = {}) {
   G.query = '';
   G.mode = 'student';
   G.selectedId = null;
+  G.analysis = '';
   G.openFirst = !!openFirst;
 }
 
@@ -52,7 +54,7 @@ const statusPill = (status) => h('span', {
   dataset: { testid: 'grade-status' },
 }, status);
 
-export function renderGrading(root, ctx, { goSettings }) {
+export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
   let alive = true;
   const cleanups = [];
   const gasUrl = CONFIG.GAS_WEB_APP_URL;
@@ -75,12 +77,12 @@ export function renderGrading(root, ctx, { goSettings }) {
   const unsub = resultsRes.subscribe(() => {
     if (!alive) return;
     syncRows();
-    if (!busy && !G.selectedId && G.mode === 'student' && resultsRes.peek()) drawList();
+    if (!busy && !G.selectedId && !G.analysis && G.mode === 'student' && resultsRes.peek()) drawList();
   });
   cleanups.push(unsub);
   // Tag names come from the tags resource; the list redraws when they arrive.
   const tagsRes = sheetTagsResource(gasUrl);
-  cleanups.push(tagsRes.subscribe(() => { if (alive && !busy && !G.selectedId && resultsRes.peek()) { if (G.mode === 'student') drawList(); else draw(); } }));
+  cleanups.push(tagsRes.subscribe(() => { if (alive && !busy && !G.selectedId && !G.analysis && resultsRes.peek()) { if (G.mode === 'student') drawList(); else draw(); } }));
   tagsRes.get().catch(() => { /* local tag names still show */ });
 
   async function loadRows(force = false) {
@@ -128,10 +130,27 @@ export function renderGrading(root, ctx, { goSettings }) {
     stopGbq();
     stopKeys();
     const selected = G.selectedId && rows.find((r) => r.submission_id === G.selectedId);
+    if (G.analysis && !selected) { drawAnalysis(); return; }
     if (selected) {
       if (testCache.has(selected.test_code)) drawGrader(selected);
       else ensureTest(selected.test_code).then(() => { if (alive && G.selectedId === selected.submission_id) drawGrader(selected); });
     } else { G.selectedId = null; if (G.mode === 'question') drawByQuestion(); else drawList(); }
+  }
+
+  // Item analysis report for one test (js/views/admin/item-analysis.js); reuses the cleanup slot of the by-question view.
+  function drawAnalysis() {
+    const code = G.analysis;
+    mount(content, skeleton(3));
+    loadTest(code, { config: ctx.config || CONFIG, includeDrafts: true }).then(({ test }) => {
+      if (!alive || G.analysis !== code) return;
+      testCache.set(code, test);
+      gbqCleanup = renderItemAnalysis(content, {
+        test, rows: rows.filter((r) => r.test_code === code), gasUrl,
+        onBack: () => { G.analysis = ''; draw(); },
+        onEditQuestion: (questionId) => { if (openInBuilder) openInBuilder(test, { questionId }); else toast('Open the test in the builder to fix the key.', { type: 'info' }); },
+        onChanged: () => loadRows(true),
+      });
+    }).catch((e) => { if (alive && G.analysis === code) { mount(content, h('div', { class: 'card' }, emptyState('alert', 'Could not load the test', e.message || 'Request failed', 'grading-error'))); } });
   }
 
   /* ---------------------------------------------------------------- list */
@@ -190,6 +209,7 @@ export function renderGrading(root, ctx, { goSettings }) {
           if (res.ok) loadRows(true);
         } }] });
     } } }, icon('refresh', { size: 16 }), 'Regrade');
+    const analysisBtn = G.testCode === 'all' ? null : h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'item-analysis' }, on: { click: () => { G.analysis = G.testCode; draw(); } } }, icon('chart', { size: 16 }), 'Item analysis');
     const releaseAllBtn = G.testCode === 'all' ? null : h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'release-all' }, on: { click: () => {
       const code = G.testCode;
       const ready = byTest.filter((r) => (r.status === STATUS.GRADED || r.status === STATUS.AUTO) && !r.released_at).length;
@@ -343,7 +363,7 @@ export function renderGrading(root, ctx, { goSettings }) {
         h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Test'), testSel),
         h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Status'), statusSel),
         tagSel ? h('label', { class: 'adm-inline' }, h('span', { class: 'field__label' }, 'Tag'), tagSel) : null,
-        h('span', { class: 'spacer' }), releaseAllBtn, regradeBtn, refreshBtn),
+        h('span', { class: 'spacer' }), analysisBtn, releaseAllBtn, regradeBtn, refreshBtn),
       G.error
         ? h('div', { class: 'card' }, emptyState('alert', 'Could not load submissions', G.error, 'grading-error'))
         : h('section', { class: 'card adm-card-results', 'aria-label': 'Submissions to grade' },
