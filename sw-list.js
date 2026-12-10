@@ -358,6 +358,7 @@ self.CW_SW = {
     "js/views/runner/shortcuts.js",
     "js/views/runner/submit.js",
     "js/views/runner/timer.js",
+    "js/views/runner/viewport.js",
     "js/views/runner/widgets.js",
     "js/views/scheduler/admin.js",
     "js/views/scheduler/atrisk-prompt.js",

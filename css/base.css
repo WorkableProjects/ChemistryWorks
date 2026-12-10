@@ -863,8 +863,12 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
   --brand-navy: var(--header-fg);
 }
 
-/* Test console paper (lab-notebook layer of the 8.0 test page). */
-.runner { --paper: #FBF8F2; --paper-2: #F4EFE4; --paper-rule: #ECE4D3; --paper-margin: #E7B9B3; --paper-ink: #17202E; --font-serif: 'Iowan Old Style', 'Charter', 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif; }
-:root[data-theme="dark"] .runner { --paper: #111A28; --paper-2: #0C1420; --paper-rule: #1C2738; --paper-margin: #5B3236; --paper-ink: #E9EEF6; }
+/* Test console paper (lab-notebook layer of the 8.0 test page).
+   --paper is the lighter sheet (answer side, header, bottom bar); --paper-2 is the slightly darker notebook page (prompt side,
+   wells, table headers); --paper-rule draws ruled lines and soft dividers; --paper-margin is the red margin line; --paper-ink is
+   the text on paper. Accent colours always come from --primary / --accent-2, so every data-accent theme and dark mode follow.
+   Text on both papers is checked at AA for every accent in test/unit/contrast-tokens.test.mjs. */
+.runner { --paper: #FBF8F2; --paper-2: #F4EFE4; --paper-rule: #E6DDC9; --paper-margin: #E3B2AB; --paper-ink: #17202E; --paper-line-h: 36px; --font-serif: 'Iowan Old Style', 'Charter', 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif; }
+:root[data-theme="dark"] .runner { --paper: #111A28; --paper-2: #0C1420; --paper-rule: #1F2B3F; --paper-margin: #5B3236; --paper-ink: #E9EEF6; }
 .runner { --header-bg: #FBF8F2; --header-line: #E4DCCB; }
-:root[data-theme="dark"] .runner { --header-bg: #0C1420; --header-line: #1C2738; }
+:root[data-theme="dark"] .runner { --header-bg: #111A28; --header-line: #22314D; }

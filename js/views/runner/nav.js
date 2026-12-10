@@ -1,6 +1,6 @@
 // Runner navigation: chrome refresh, answer and flag updates, moving between questions, and focus/scroll modes.
 
-import { icon, renderMath, prefersReducedMotion } from '../../ui.js';
+import { h, icon, renderMath, prefersReducedMotion } from '../../ui.js';
 import { isAnswered } from '../../lib/grading.js';
 
 /** Updates the progress bar, counts, navigator tiles and the prev/next buttons. */
@@ -32,13 +32,14 @@ function makeUpdateChrome(rt) {
       if (i === state.index) t.setAttribute('aria-current', 'step'); else t.removeAttribute('aria-current');
       t.setAttribute('aria-label', `Question ${i + 1}: ${a ? 'answered' : 'unanswered'}${f ? ', flagged' : ''}`);
     });
-    if (rt.qnavLabel) rt.qnavLabel.textContent = `Question ${state.index + 1} of ${total}`;
+    // "Question" hides on narrow phones (CSS), the screen reader name stays "Question 3 of 29".
+    if (rt.qnavLabel) rt.qnavLabel.replaceChildren(h('span', { class: 'runner-qnav__word' }, 'Question '), `${state.index + 1} of ${total}`);
     rt.prevBtn.disabled = state.index <= 0;
     const last = state.index >= total - 1;
     rt.nextLabel.textContent = last ? 'Review & submit' : 'Next';
     rt.nextIcon.replaceChildren(icon(last ? 'check' : 'right'));
-    rt.nextBtn.classList.toggle('btn--success', last);
-    rt.nextBtn.classList.toggle('btn--primary', !last);
+    // The last question keeps the same accent button; its label changes, and the bar drops the duplicate Submit on phones.
+    rt.footer.dataset.last = String(last);
   };
 }
 

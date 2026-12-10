@@ -11,6 +11,8 @@ export function createTimer(rt) {
   // Screen readers hear the time once per minute (not every second).
   const timerAnnouncer = h('span', { class: 'sr-only', 'aria-live': 'polite', 'aria-atomic': 'true', dataset: { testid: 'timer-announcer' } });
 
+  // A live region only speaks when its text changes, so repeating a message needs a fresh node text.
+  const say = (msg) => { timerAnnouncer.textContent = timerAnnouncer.textContent === msg ? `${msg}\u00A0` : msg; };
   let timerId = null;
   let warned5 = false;
   let warned1 = false;
@@ -26,7 +28,9 @@ export function createTimer(rt) {
     const remMin = Math.ceil(Math.max(0, rem) / 60);
     if (remMin !== lastAnnouncedMin) {
       lastAnnouncedMin = remMin;
-      if (!initial && rem > 0) timerAnnouncer.textContent = `${remMin} ${remMin === 1 ? 'minute' : 'minutes'} remaining`;
+      // With the time on screen a screen reader hears every minute. With it hidden it still hears 5 and 1 minutes left.
+      const quiet = timerEl.classList.contains('is-concealed') && remMin !== 5 && remMin !== 1;
+      if (!initial && rem > 0 && !quiet) say(`${remMin} ${remMin === 1 ? 'minute' : 'minutes'} remaining`);
     }
     timerEl.classList.toggle('is-warning', rem <= 300 && rem > 60);
     timerEl.classList.toggle('is-danger', rem <= 60);
@@ -45,5 +49,7 @@ export function createTimer(rt) {
     warned5 = rem0 <= 300; // do not announce thresholds that were already passed before this render
     warned1 = rem0 <= 60;
   }
-  return { timerEl, timerText, timerAnnouncer, tick, startTimer, stopTimer };
+  /** Called by the Hide / Show button. */
+  const timerHidden = (hidden) => say(hidden ? 'Time hidden. You will still hear when 5 minutes and 1 minute are left.' : 'Time shown');
+  return { timerEl, timerText, timerAnnouncer, timerHidden, tick, startTimer, stopTimer };
 }
