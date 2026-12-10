@@ -4177,6 +4177,7 @@ function csListAll_(auth) {
   var slots = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
   var slotById = {};
   slots.forEach(function (s) { slotById[s.id] = s; });
+  var strongTopics = cspStrongTopics_();
   var res = { result: 'success', me: { email: auth.email, role: auth.role, picture: auth.picture || '' }, window: csWindow_(),
     slots: slots.map(function (s) { return csSlotOut_(s, events); }),
     bookings: csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).map(function (b) {
@@ -4187,7 +4188,7 @@ function csListAll_(auth) {
     }),
     events: events.map(csPublic_),
     assignments: csRows_(CS_ASSIGN_SHEET, CS_ASSIGN_HEADERS).map(csPublic_),
-    people: csPeople_().map(csPublic_),
+    people: csPeople_().map(function (p) { var o = csPublic_(p); o.topics = strongTopics[normEmail_(p.email)] || []; return o; }),
     classes: classesCached_().map(function (c) { return { id: c.id, name: c.name, period: c.period }; }),
     policies: csPolicies_(),
     waitlist: cspWaitRows_().filter(function (w) { return w.status === 'waiting'; }).map(function (w) { var o = csPublic_(w); var s = slotById[w.slot_id] || {}; o.start = s.start || ''; o.end = s.end || ''; return o; }),
