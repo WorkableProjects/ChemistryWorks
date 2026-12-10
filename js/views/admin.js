@@ -22,7 +22,7 @@ import { renderGuardians } from './admin/guardians.js';
 
 import { renderSettings } from './admin/settings.js';
 import { mountPalette } from './admin/palette.js';
-import { loadCatalog } from '../lib/tests.js';
+import { registerShortcuts, MOD_LABEL } from '../lib/shortcuts.js';
 import { clearAdminConfirmed } from '../lib/admin-session.js';
 
 export * from './admin/stats.js';
@@ -167,15 +167,21 @@ export function render(root, ctx, params = {}) {
   drawTab();
   shell.setRecent(load('adminRecent', []));
 
-  // Command palette (Ctrl/Cmd K) to jump to a section or a test.
-  const palette = mountPalette({ getItems: async () => [
-    ...NAV_ITEMS.filter(isAvailable).map((t) => ({ id: t.id, label: t.label, kind: 'Section', icon: t.icon, run: () => select(t.id) })),
-    ...((await loadCatalog().catch(() => [])) || []).map((c) => ({ id: c.code, label: `${c.code} ${c.title || ''}`.trim(), kind: 'Test', icon: 'flask', run: () => { setLibraryQuery(c.code); select('library', { force: true }); } })),
-  ] });
+  // Command palette (Ctrl/Cmd K) and the "G then X" shortcuts; both read NAV_ITEMS, so new sections appear on their own.
+  const palette = mountPalette({ ctx, navItems: NAV_ITEMS, isAvailable, select, startNew });
+  const offShortcuts = registerShortcuts({
+    admin: true,
+    actions: {
+      grading: () => select('grading'), library: () => select('library'), builder: () => select('builder'), classes: () => select('classes'),
+      home: () => select('dashboard'), gradebook: () => select('gradebook'), scheduler: () => ctx.navigate('csadmin', { fromApps: true }),
+    },
+    page: { title: 'Teacher panel', rows: [{ keys: [MOD_LABEL, 'K'], text: 'Search tests, students, questions and sections' }] },
+  });
 
   return () => {
     offStudentLinks();
     palette?.destroy();
+    offShortcuts();
     shell.destroy();
     try { tabCleanup?.(); } catch (e) { console.error(e); }
   };

@@ -32,6 +32,8 @@ import { checkSubmissionState } from './lib/student-status.js';
 import { preloadQuestionTypes } from './lib/qtypes/registry.js';
 import { ensureCss, pendingCss } from './lib/css-loader.js';
 import { applyRole } from './lib/theme.js';
+import { registerShortcuts, installShortcuts, MOD_LABEL } from './lib/shortcuts.js';
+import { openShortcutsOverlay } from './views/widgets/shortcuts-overlay.js';
 import * as landing from './views/landing.js';
 import * as runner from './views/runner/index.js';
 import * as results from './views/results.js';
@@ -382,6 +384,25 @@ window.addEventListener('error', (e) => console.error('[ChemistryWorks]', e.erro
 // Opt-in error reports (the backend refuses them unless Settings > Error reports is on).
 if (!navigator.webdriver) installErrorReporting(CONFIG);
 ensureCss('print', { media: 'print' }); // never blocks rendering; the export and print views rely on it
+
+// Keyboard: "?" opens the shortcut map and "G then X" jumps between screens (js/lib/shortcuts.js); Ctrl/Cmd+K opens the student
+// palette (the teacher panel and Chem Scheduler have their own). During a test or a game the letters belong to the page, so all stay off.
+registerShortcuts({
+  actions: { home: () => navigate('landing'), scheduler: () => { if (getUser()) navigate('scheduler'); } },
+  page: { title: 'Home and student pages', rows: [{ keys: [MOD_LABEL, 'K'], text: 'Search assignments, topics, games and pages' }] },
+});
+installShortcuts({
+  isBlocked: () => currentView === 'runner' || currentView === 'game' || !!document.querySelector('#modal-root .modal-overlay.is-open, dialog[open]'),
+  openOverlay: () => openShortcutsOverlay(),
+});
+// Screens where Ctrl/Cmd+K opens the student palette: not a test or a game (focus), not the teacher apps (their own palettes).
+const PALETTE_VIEWS = new Set(['landing', 'skills', 'study', 'portfolio', 'explorer', 'join', 'class', 'profile', 'scheduler', 'unavailable', 'results', 'feedback', 'submitted']);
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
+  if (!PALETTE_VIEWS.has(currentView) || !getUser()) return;
+  e.preventDefault();
+  import('./views/palette-student.js').then((m) => m.toggleStudentPalette(ctx)).catch((err) => console.error(err));
+});
 start();
 
 // App-wide connection state: a calm notice when the device goes offline, and when it comes back.

@@ -10,6 +10,7 @@
 
 import { h, mount, icon } from '../../ui.js';
 import { ensureCss } from '../../lib/css-loader.js';
+import { openCommandPalette } from '../widgets/command-palette.js';
 import { csStudentCall } from '../../lib/api.js';
 import { getUser } from '../../lib/auth.js';
 import { load as loadPref, save as savePref } from '../../lib/storage.js';
@@ -1416,14 +1417,6 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
 
   // ----- command palette (Ctrl+K): jump to a date, switch view, find a student or tutor, create -----
   function openPalette() {
-    if (root.querySelector('.csa-palette')) return;
-    const input = h('input', { class: 'cs-input csa-palette__input', type: 'search', placeholder: 'Type a command, date, student or tutor…', 'aria-label': 'Command', role: 'combobox',
-      'aria-expanded': 'true', 'aria-controls': 'csa-palette-list', autocomplete: 'off', dataset: { testid: 'csa-palette-input' } });
-    const listEl = h('ul', { class: 'csa-palette__list', id: 'csa-palette-list', role: 'listbox', 'aria-label': 'Results' });
-    let items = [], sel = 0;
-    const dlg = h('dialog', { class: ['cs', 'cs-dialog', 'csa-palette'], 'aria-label': 'Command palette', dataset: { testid: 'csa-palette' } }, input, listEl,
-      h('p', { class: 'cs-meta csa-palette__hint' }, `${IS_MAC ? '⌘K' : 'Ctrl+K'} opens this · ↑ ↓ to move · Enter to run · Esc to close`));
-    const go = (it) => { dlg.close(); it.run(); };
     const base = () => [
       ...(canWrite() ? [{ label: 'Create a slot or time off', hint: 'C', ic: 'plus', run: () => openCreate({ day: ymd(cursor) }) }] : []),
       { label: 'Go to today', hint: 'T', ic: 'calendar', run: goToday },
@@ -1431,8 +1424,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       { label: 'Bookings', ic: 'list', run: () => setPage('bookings') },
       ...(isOwner() ? [{ label: 'People', ic: 'user', run: () => setPage('people') }, { label: 'Policies', ic: 'settings', run: () => setPage('policies') }] : []),
     ];
-    function update() {
-      const q = input.value.trim().toLowerCase();
+    function search(text) {
+      const q = String(text || '').trim().toLowerCase();
       const out = base().filter((it) => !q || it.label.toLowerCase().includes(q));
       const d = parseWhen(q);
       if (d) out.unshift({ label: `Go to ${d.toDateString()}`, ic: 'calendar', run: () => { cursor = d; page = 'calendar'; if (view === 'agenda') view = 'day'; paintViews(); paintSide(); paintBody(); } });
@@ -1445,22 +1438,13 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
           out.push({ label: `Find ${b.student_name || b.student_email}`, ic: 'list', run: () => { searchIn.value = b.student_name || b.student_email; query = lc(searchIn.value); page = 'calendar'; paintViews(); paintBody(); } });
         });
       }
-      items = out.slice(0, 12); sel = 0;
-      mount(listEl, ...items.map((it, i) => h('li', { role: 'option', id: `csa-pal-${i}`, 'aria-selected': String(i === sel), class: 'csa-palette__item', on: { click: () => go(it), pointermove: () => pick(i) } },
-        icon(it.ic, { size: 16 }), h('span', {}, it.label), it.hint ? h('kbd', {}, it.hint) : null)),
-      items.length ? null : h('li', { class: 'cs-meta csa-palette__none', dataset: { testid: 'csa-palette-empty' } }, 'Nothing matches. Try a date like "tomorrow", "next mon" or "12/15", a student or a tutor.'));
-      input.setAttribute('aria-activedescendant', items.length ? 'csa-pal-0' : '');
+      return out.map((it) => ({ ...it, icon: it.ic }));
     }
-    function pick(i) { sel = i; listEl.querySelectorAll('[role="option"]').forEach((el, j) => el.setAttribute('aria-selected', String(j === i))); input.setAttribute('aria-activedescendant', `csa-pal-${i}`); }
-    input.addEventListener('input', update);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); pick((sel + 1) % items.length); listEl.children[sel]?.scrollIntoView({ block: 'nearest' }); }
-      if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); pick((sel - 1 + items.length) % items.length); listEl.children[sel]?.scrollIntoView({ block: 'nearest' }); }
-      if (e.key === 'Enter' && items[sel]) { e.preventDefault(); go(items[sel]); }
-    });
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    dlg.addEventListener('close', () => dlg.remove());
-    root.append(dlg); dlg.showModal(); update(); input.focus();
+    // The dialog, keyboard handling and ARIA are the shared component (js/views/widgets/command-palette.js); the commands stay here.
+    openCommandPalette({ host: root, filter: false, limit: 12, getItems: search, idPrefix: 'csa-pal', label: 'Command', placeholder: 'Type a command, date, student or tutor…',
+      hint: `${IS_MAC ? '⌘K' : 'Ctrl+K'} opens this · ↑ ↓ to move · Enter to run · Esc to close`, emptyText: 'Nothing matches. Try a date like "tomorrow", "next mon" or "12/15", a student or a tutor.',
+      classes: { dialog: ['cs', 'cs-dialog', 'csa-palette'], input: 'cs-input csa-palette__input', list: 'csa-palette__list', item: 'csa-palette__item', none: 'cs-meta csa-palette__none', hint: 'cs-meta csa-palette__hint' },
+      testids: { dialog: 'csa-palette', input: 'csa-palette-input', empty: 'csa-palette-empty' } });
   }
 
   // ----- keyboard -----
