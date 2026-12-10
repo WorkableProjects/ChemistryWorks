@@ -1,6 +1,7 @@
 /* Admin > Unit planner, library bulk actions and the to-do cards. Colors come from base.css tokens only. */
 
 /* ---- unit planner ---- */
+.pl, .pl .stack { min-width: 0; max-width: 100%; }
 .pl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pl-toolbar .select { min-width: 200px; }
 .pl-nav { display: inline-flex; align-items: center; gap: 4px; }
@@ -9,7 +10,7 @@
 .pl-legend { margin: 0; font-size: 14px; }
 .pl-empty { margin: 0; }
 
-.pl-grid { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); overflow-x: auto; }
+.pl-grid { position: relative; contain: inline-size; width: 100%; max-width: 100%; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); overflow-x: auto; }
 .pl-row { display: grid; grid-template-columns: repeat(7, minmax(112px, 1fr)); min-width: 784px; }
 .pl-row--head { background: var(--bg-sunken); border-bottom: 1px solid var(--border); }
 .pl-colhead { padding: 8px 10px; font-size: 12px; font-weight: 700; color: var(--text-muted); }

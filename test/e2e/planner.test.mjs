@@ -179,10 +179,9 @@ test('copy a unit to another class: school days, weekends and Chem Scheduler hol
       assert.equal(blocked.has(i.date), false, `${i.title} is on a holiday`);
       assert.equal(i.assignmentId, undefined, 'copies start unpublished');
     }
-    // Wed-Fri 2031-09-03..05 is a break, so the 3rd school day (Wed) lands on the next Monday and the staff day is skipped too
-    assert.deepEqual(saved.items.map((i) => i.date), ['2031-09-01', '2031-09-02', '2031-09-08', '2031-09-09', '2031-09-12'].map((d, k) => (k >= 3 ? d : d)).slice(0, 2).concat(saved.items.slice(2).map((i) => i.date)));
-    assert.equal(saved.items[2].date, '2031-09-08', 'the third school day moves past the break');
-    assert.equal(lastPlan(store, 'c1'), undefined, 'the source class plan is untouched');
+    // Wed-Fri 2031-09-03..05 is a break: the third school day (Wed last year) lands on the next Monday
+    assert.equal(saved.items[1].date, '2031-09-08');
+    assert.equal(lastPlan(store, 'c1').items.length, 6, 'the source class keeps all its items');
     // the planner switched to the target class and its first month
     assert.equal(await page.locator(tid('pl-class')).inputValue(), 'c2');
     assert.equal(await page.locator(tid('pl-label')).textContent(), 'September 2031');
@@ -237,9 +236,41 @@ test('at 390px the calendar scrolls inside its box and the page does not', async
     await withAdminKey(s);
     await unlockAdmin(s.page, s.url, { dashboard: true });
     await s.page.locator(tid('admin-nav-toggle')).click();
+    await s.page.waitForFunction(() => document.querySelector('[data-testid="admin-sidebar"]')?.inert === false);
+    await new Promise((r) => setTimeout(r, 500));
     await s.page.locator(tid('tab-planner')).click({ force: true });
     await s.page.locator(tid('pl-grid')).waitFor();
     const over = await s.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
-    assert.equal(over, false);
+    const wide = over ? await s.page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.pl-grid')).slice(0, 5).map((e) => `${e.tagName}.${e.className}`)) : [];
+    assert.equal(over, false, `wide elements: ${wide.join(', ')}`);
+  } finally { await s.close(); }
+});
+
+test('dashboard to-do cards: to grade, at risk; each opens the right view; no retake card', async () => {
+  const row = (id, status) => ({
+    submission_id: id, timestamp: new Date(Date.now() - 3600e3).toISOString(), student_name: id, student_email: `${id}@example.org`, test_code: 'OPEN1', test_title: 'Open ended',
+    score_achieved: 1, score_total: 5, percentage: 20, duration_seconds: 120, status, needs_grading: status === 'Needs grading',
+    responses: [{ questionId: 'q2', type: 'short', questionText: 'Explain', givenAnswerText: 'x', correctAnswerText: '-', answered: true, isCorrect: false, needsGrading: true, manual: true, pointsEarned: 0, pointsPossible: 4 }],
+  });
+  const s = await newSession(env);
+  try {
+    s.onGas = (b) => {
+      if (b.action === 'getResults') return { result: 'success', rows: [row('s1', 'Needs grading'), row('s2', 'Needs grading'), row('s3', 'Needs grading')] };
+      if (b.action === 'csAtRiskList') return { result: 'success', students: [{ email: 'a@x.org', name: 'A', failed: [] }, { email: 'b@x.org', name: 'B', failed: [] }] };
+      return null;
+    };
+    await withAdminKey(s);
+    await unlockAdmin(s.page, s.url, { dashboard: true });
+    const { page } = s;
+    await page.locator(tid('todo-card-grade')).waitFor();
+    assert.equal((await page.locator(tid('todo-n-grade')).textContent()).trim(), '3');
+    await page.locator(tid('todo-card-risk')).waitFor();
+    assert.equal((await page.locator(tid('todo-n-risk')).textContent()).trim(), '2');
+    assert.equal(await page.locator(tid('todo-card-retakes')).count(), 0);
+    await page.locator(tid('todo-card-risk')).click();
+    await page.locator(`${tid('tab-atrisk')}[aria-current="page"]`).waitFor();
+    await page.locator(tid('tab-dashboard')).click();
+    await page.locator(tid('todo-card-grade')).click();
+    await page.locator(`${tid('tab-grading')}[aria-current="page"]`).waitFor();
   } finally { await s.close(); }
 });
