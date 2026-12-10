@@ -43,6 +43,8 @@ registerNavItem({ id: 'gradebook', label: 'Gradebook', icon: 'sheet', group: 'cl
   render: (host, ctx) => { let stop; import('./admin/gradebook.js').then((m) => { if (host.isConnected) stop = m.renderGradebook(host, ctx); }); return () => stop?.(); } });
 registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'classes',
   render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
+registerNavItem({ id: 'planner', label: 'Unit planner', icon: 'calendar', group: 'classes',
+  render: (host, ctx, o) => { let stop; import('./admin/planner.js').then((m) => { if (host.isConnected) stop = m.renderPlanner(host, ctx, o); }); return () => stop?.(); } });
 registerNavItem({ id: 'mastery', label: 'Skills heat map', icon: 'chart', group: 'classes', render: (host, ctx, o) => renderMastery(host, ctx, o) });
 registerNavItem({ id: 'guardians', label: 'Guardian updates', icon: 'send', group: 'classes', render: (host, ctx, o) => renderGuardians(host, ctx, o) });
 registerNavItem({ id: 'livesession', label: 'Live session', icon: 'monitor', group: 'assess',
@@ -53,7 +55,7 @@ registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, r
    Sidebar shell: top bar, sidebar, dashboard.
    --------------------------------------------------------------------------------------------------------------- */
 /** Stylesheets this view needs; app.js loads them before the first render (js/lib/css-loader.js). */
-export const styles = ['admin-shell', 'admin', 'hub-admin', 'classroom', 'admin-student', 'grading', 'item-analysis', 'export', 'appearance', 'references', 'runner', 'qtypes', 'diagrams'];
+export const styles = ['admin-shell', 'admin', 'hub-admin', 'classroom', 'admin-student', 'grading', 'item-analysis', 'planner', 'export', 'appearance', 'references', 'runner', 'qtypes', 'diagrams'];
 
 export function render(root, ctx, params = {}) {
   const sectionOk = (id) => NAV_ITEMS.some((t) => t.id === id && isAvailable(t));
