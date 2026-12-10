@@ -93,7 +93,7 @@ function summaryChips(grade) {
 }
 
 function confetti() {
-  const colors = ['#2563EB', '#059669', '#D97706', '#7C3AED', '#DB2777', '#0EA5E9'];
+  const colors = [0, 1, 2, 3, 4, 5].map((n) => `var(--confetti-${n})`);
   const pieces = Array.from({ length: 44 }, () => h('i', {
     // custom properties need a style string (Object.assign on el.style ignores them)
     style: `--x:${(Math.random() * 100).toFixed(1)}%;--dx:${Math.round((Math.random() - 0.5) * 220)}px;`

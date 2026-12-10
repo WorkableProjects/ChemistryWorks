@@ -68,7 +68,7 @@
 .adm-hot__layer .adm-hot__pin { pointer-events: auto; cursor: grab; touch-action: none; background: var(--text-muted); }
 .adm-hot__layer .adm-hot__pin.is-selected { background: var(--primary); box-shadow: 0 0 0 3px var(--bg-elev), 0 0 0 5px var(--primary); }
 .adm-hot__layer .adm-hot__pin.is-dragging { cursor: grabbing; transform: translate(-50%, -50%) scale(1.15); }
-.adm-hot__ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed var(--text-muted); background: rgb(var(--grid-ink) / 0.06); pointer-events: none; }
+.adm-hot__ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed var(--text-muted); background: color-mix(in srgb, var(--text) 6%, transparent); pointer-events: none; }
 .adm-hot__ring.is-selected, .adm-hot__pin.is-selected + .adm-hot__ring { border-color: var(--primary); }
 .adm-hot__ring[hidden] { display: none; }
 .adm-hot__status { margin: 0; min-height: 1.2em; }

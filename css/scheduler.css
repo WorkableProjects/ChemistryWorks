@@ -17,7 +17,7 @@
 .cs-btn:active:not(:disabled) { transform: scale(0.98); }
 .cs-btn:focus-visible { outline: none; box-shadow: var(--cs-focus); }
 .cs-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.cs-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.cs-btn svg { width: 16px; height: 16px; stroke-width: var(--icon-stroke); }
 .cs-btn--primary { background: var(--cs-primary); color: var(--cs-on-primary); }
 .cs-btn--primary:hover:not(:disabled) { background: var(--cs-primary-hover); }
 .cs-btn--secondary { background: var(--cs-surface); color: var(--cs-text); border-color: var(--cs-border-strong); }
@@ -100,7 +100,7 @@
 
 /* ---------- Dialog ---------- */
 .cs-dialog { border: 0; padding: 0; border-radius: var(--cs-r-panel); background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-shadow-3); width: min(440px, calc(100vw - 32px)); }
-.cs-dialog::backdrop { background: rgb(0 18 43 / 0.5); }
+.cs-dialog::backdrop { background: var(--overlay); }
 .cs-dialog__body { padding: var(--cs-s-5); display: grid; gap: var(--cs-s-4); }
 .cs-dialog__foot { display: flex; justify-content: flex-end; gap: var(--cs-s-2); padding: var(--cs-s-4) var(--cs-s-5); border-top: 1px solid var(--cs-border); }
 .cs-dialog[open] { animation: cs-rise var(--cs-base) var(--cs-ease); }
@@ -112,7 +112,7 @@
 /* ---------- Banner (at-risk suggestion) ---------- */
 .cs-banner { display: flex; gap: var(--cs-s-4); align-items: center; padding: var(--cs-s-4) var(--cs-s-5); border-radius: var(--cs-r-card); background: var(--cs-surface); border: 1px solid var(--cs-border); box-shadow: var(--cs-shadow-2); }
 .cs-banner__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--cs-r-control); background: var(--cs-surface-2); color: var(--cs-text-2); }
-.cs-banner__icon svg { width: 20px; height: 20px; stroke-width: 1.75; }
+.cs-banner__icon svg { width: 20px; height: 20px; stroke-width: var(--icon-stroke); }
 .cs-banner__text { flex: 1; display: grid; gap: 2px; }
 
 /* ---------- Nav (app switcher + tabs) ---------- */
@@ -369,7 +369,7 @@
 .csa-warn[hidden] { display: none; }
 .csa-presets .cs-chip { height: 28px; padding: 0 var(--cs-s-3); font-family: var(--cs-font-body); font-size: var(--cs-text-xs); }
 .csa-toast__undo { margin-left: var(--cs-s-2); padding: 4px 8px; border: 0; border-radius: var(--cs-r-sm); background: transparent; color: var(--cs-accent); font: var(--cs-w-strong) var(--cs-text-sm) var(--cs-font-body); cursor: pointer; }
-.csa-toast__undo:hover { background: rgb(255 255 255 / 0.1); }
+.csa-toast__undo:hover { background: color-mix(in srgb, var(--toast-fg) 10%, transparent); }
 
 /* Manage pages */
 .csa-filters { width: auto; flex-wrap: wrap; }
