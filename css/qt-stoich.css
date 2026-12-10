@@ -1,0 +1,37 @@
+/* ChemWorks v5 — step cards for the stoich and empirical question types (js/views/qtypes/stepcards.js). Tokens only. */
+.qs-root { display: grid; gap: var(--space-4); }
+.qs-intro { display: grid; gap: var(--space-2); }
+.qs-label { color: var(--text-muted); font-weight: 500; }
+.qs-given-eq { margin: 0; font-size: 18px; color: var(--text); }
+.qs-given { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.qs-given li { padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elev);
+  font-variant-numeric: tabular-nums; font-size: 14px; color: var(--text); }
+.qs-hint { margin: 0; color: var(--text-faint); }
+.qs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.qs-step { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.qs-step--final { border-color: var(--primary-line); }
+.qs-step__head { display: flex; align-items: center; gap: var(--space-3); }
+.qs-step__num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.6em; border-radius: 999px;
+  background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; font-size: 13px; }
+.qs-step__num:empty { display: none; }
+.qs-step__label { font-weight: 500; color: var(--text); }
+.qs-equation { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.qs-term { display: inline-flex; align-items: center; gap: var(--space-1); }
+.qs-coef { width: 3.4em; min-height: var(--touch, 44px); padding: 0 6px; text-align: center; font-size: 18px; font-weight: 600; font-family: var(--font-mono); }
+.qs-plus, .qs-arrow { color: var(--text-muted); font-size: 18px; }
+.qs-formula { font-size: 18px; }
+.qs-answer { display: flex; align-items: center; gap: var(--space-3); }
+.qs-input { width: 11em; min-height: var(--touch, 44px); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.qs-input--formula { width: 14em; }
+.qs-select { max-width: 16rem; min-height: var(--touch, 44px); }
+.qs-unit { font-family: var(--font-mono); color: var(--text-muted); }
+.qs-review { display: grid; gap: var(--space-1); }
+.qs-review__text { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text-muted); }
+.qs-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.qs-note { font-size: 13px; padding-left: var(--space-3); border-left: 3px solid var(--border); color: var(--text-muted); }
+.qs-note--bad { border-left-color: var(--danger); color: var(--danger-ink); }
+.qs-note--ok { border-left-color: var(--warning); color: var(--warning-ink); }
+.qs-example { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.qs-example__final { color: var(--text); font-weight: 600; }
+.qs-ed-row { align-items: end; }
+@media (prefers-reduced-motion: reduce) { .qs-step, .qs-input { transition: none; } }

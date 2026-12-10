@@ -88,3 +88,36 @@ for (const theme of ['light', 'dark']) {
     assert.deepEqual(found, []);
   });
 }
+
+// New in 8.1: the custom time range, the preset-location control and the Locations settings.
+for (const theme of ['light', 'dark']) {
+  test(`create dialog (custom range, locations) and the Locations settings have no axe violations (${theme})`, async () => {
+    const { mockScheduler } = await import('./scheduler-helpers.mjs');
+    const found = [];
+    for (const width of [360, 1280]) {
+      const s = await newSession(env, { viewport: { width, height: 900 } });
+      try {
+        mockScheduler(s, { policies: { locations: ['Room 214', 'Library', 'Zoom'], allow_custom_location: true, default_location: 'Library' } });
+        await s.context.addInitScript((th) => localStorage.setItem('cw:theme', JSON.stringify(th)), theme);
+        await s.page.goto(s.url + '/?admin=true&app=cs');
+        await s.page.locator(width < 721 ? tid('csa-agenda') : tid('csa-month')).waitFor();
+        await s.page.locator(tid('csa-create')).click();
+        const form = s.page.locator(tid('csa-slot-form'));
+        await form.waitFor();
+        await form.locator(tid('csa-time-mode-custom')).click();
+        await form.locator(tid('csa-start-time')).fill('16:00');
+        await form.locator(tid('csa-end-time')).fill('15:00'); // shows the inline error
+        await form.locator(tid('csa-loc-select')).selectOption('__custom');
+        await s.page.waitForTimeout(450);
+        found.push(...await axe(s.page, `${theme} ${width} create dialog`));
+        await s.page.keyboard.press('Escape');
+        await s.page.locator(tid('csa-gear')).click();
+        await s.page.locator(tid('csa-tab-policies')).click();
+        await s.page.locator(tid('csa-locations')).waitFor();
+        await s.page.waitForTimeout(450);
+        found.push(...await axe(s.page, `${theme} ${width} policies`));
+      } finally { await s.close(); }
+    }
+    assert.deepEqual(found, []);
+  });
+}

@@ -11,7 +11,7 @@ before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
 // Types on the TypeDef contract so far.
-const TYPES = ['mcq', 'multi', 'truefalse', 'numeric', 'formula', 'matching', 'ordering', 'fillblank', 'categorize', 'balance', 'econfig', 'ptable', 'sigfigs', 'hotspot', 'lewis', 'structure', 'orbital', 'graph', 'short', 'open', 'trend', 'polarity', 'imf'];
+const TYPES = ['mcq', 'multi', 'truefalse', 'numeric', 'formula', 'matching', 'ordering', 'fillblank', 'categorize', 'balance', 'econfig', 'ptable', 'sigfigs', 'hotspot', 'lewis', 'structure', 'orbital', 'graph', 'short', 'open', 'trend', 'polarity', 'imf', 'stoich', 'empirical', 'instrument', 'density', 'percenterror', 'precision'];
 const MODES = ['classic', 'lightning', 'survival', 'flashcards', 'mistakes', 'tower', 'boss', 'matchup', 'quizshow', 'race', 'bingo', 'adaptive', 'study'];
 const MANUAL = ['short', 'open', 'orbital'];
 const NOT = { result: 'success', submitted: false, blocking: false, attempts: 0, latest: null, others: [] };
