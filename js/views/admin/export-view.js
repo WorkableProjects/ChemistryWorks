@@ -7,7 +7,9 @@ import { orbitalDiagram } from '../orbital-view.js';
 import { structureDiagram } from '../structure-view.js';
 import { lewisDiagram } from '../lewis-view.js';
 import { hotspotDiagram } from '../widgets/hotspot-stage.js';
-import { typeUI } from '../qtypes/registry.js';
+import { typeUI, preloadQuestionTypes } from '../qtypes/registry.js';
+import { sketchImage, sketchReady } from '../widgets/sketch-canvas.js';
+import { decodeAnnotation } from '../../lib/sketch-strokes.js';
 import { withQuestionImage } from '../question-image.js';
 import { choiceImagesEl } from '../runner/widgets.js';
 import { canonicalDots } from '../../lib/lewis.js';
@@ -27,7 +29,7 @@ function answerDiagram(item) {
   if (type === 'structure') return diagram(() => structureDiagram(q, a, { size: 'md', label: 'Student Lewis structure' }));
   if (type === 'lewis') return diagram(() => lewisDiagram(q.element, a, { size: 'md' }));
   if (type === 'hotspot') return diagram(() => hotspotDiagram(q, a, { size: 'md', marks: true }));
-  if (typeUI(type)?.review) return diagram(() => typeUI(type).review(q, a, { key: false, size: 'md' }));
+  if (typeUI(type)?.review) return diagram(() => typeUI(type).review(q, a, { key: false, size: 'md', annotation: decodeAnnotation(item.annotation) }));
   return null;
 }
 
@@ -82,6 +84,7 @@ function itemEl(item) {
       h('span', { class: 'export-item__pts' }, pts)),
     withQuestionImage(item.question, richText(item.prompt, 'div', 'export-prompt')),
     answer,
+    item.work ? block('Work (not graded)', diagram(() => sketchImage(item.work, { background: 'grid' }, { label: 'Student work', maxWidth: 460 })), '', item.type, 'export-work') : null,
     showCorrect ? block(correctLabel(item), cDiagram, item.correctAnswerText, item.type, 'export-correct', choiceImagesEl(item.question, item.correctAnswer, 'opt-imgs export-opt-imgs')) : null,
     item.comment ? h('div', { class: 'export-comment' }, h('span', { class: 'export-label' }, 'Teacher comment'), commentBody(item.comment)) : null);
 }
@@ -122,6 +125,7 @@ async function waitForKatex(ms = 4000) {
 /** Render the submission into #print-root, wait for math and fonts, then open the print dialog. Resolves to the root element. */
 export async function printSubmission({ row, test, includeComments }) {
   const model = buildExportModel({ row, test, includeComments });
+  try { await preloadQuestionTypes(test && test.questions); } catch { /* text fallback */ }
   let root = document.getElementById('print-root');
   if (!root || root.parentElement !== document.body) {
     if (root) root.remove();
@@ -137,6 +141,7 @@ export async function printSubmission({ row, test, includeComments }) {
     h('tbody', {}, h('tr', {}, h('td', {}, exportDocument(model))))));
   await waitForKatex();
   renderMath(root);
+  await sketchReady(); // drawings finish rendering before the print dialog opens
   if (document.fonts && document.fonts.ready) {
     // KaTeX fonts load on first use; printing before they arrive shows fallback glyphs.
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]);

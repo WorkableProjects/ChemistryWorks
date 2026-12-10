@@ -81,6 +81,7 @@ const UI_LOADERS = {
   graph: () => import('../../views/qtypes/graph.js'),
   short: () => import('../../views/qtypes/short.js'),
   open: () => import('../../views/qtypes/open.js'),
+  sketch: () => import('../../views/qtypes/sketch.js'),
   multipart: () => import('../../views/qtypes/multipart.js'),
   naming: () => import('../../views/qtypes/naming.js'),
   dropdown: () => import('../../views/qtypes/dropdown.js'),
@@ -135,6 +136,7 @@ const EDITOR_LOADERS = {
   graph: () => import('../../views/admin/editors/graph.js'),
   short: () => import('../../views/admin/editors/short.js'),
   open: () => import('../../views/admin/editors/open.js'),
+  sketch: () => import('../../views/admin/editors/sketch.js'),
   trend: () => import('../../views/admin/editors/trend.js'),
   polarity: () => import('../../views/admin/editors/polarity.js'),
   imf: () => import('../../views/admin/editors/imf.js'),
@@ -153,7 +155,7 @@ export const QT_SHEETS = [
   'balance', 'bohr', 'categorize', 'datatable', 'dimensional', 'dropdown', 'econfig', 'estimate', 'fillblank', 'formula',
   'density', 'empirical', 'gaslaw', 'heatcurve', 'hotspot', 'imagechoice', 'imf', 'instrument', 'ionbuilder', 'ionicformula',
   'isotopemass', 'matching', 'molarmass', 'molbuild', 'multipart', 'naming', 'nuclear', 'ordering', 'oxidation', 'particles',
-  'percenterror', 'polarity', 'precision', 'ptable', 'reaction', 'solubility', 'stoich', 'titration', 'trend', 'truefalse',
+  'percenterror', 'polarity', 'precision', 'ptable', 'reaction', 'sketch', 'solubility', 'stoich', 'titration', 'trend', 'truefalse',
   'vsepr',
 ];
 const DIAGRAM_TYPES = new Set(['lewis', 'structure', 'orbital']);

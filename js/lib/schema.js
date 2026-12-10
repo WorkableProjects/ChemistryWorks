@@ -85,6 +85,7 @@ function normalizeQuestion(raw) {
   q.points = q.points === undefined || q.points === null ? 1 : Number(q.points);
   q.explanation = str(q.explanation);
   if (q.required !== undefined) q.required = bool(q.required, false);
+  if (q.showWork !== undefined) { if (bool(q.showWork, false)) q.showWork = true; else delete q.showWork; } // "Show your work" drawing area
   if (isObj(q.image) && str(q.image.url).trim()) {
     const pos = str(q.image.position).trim().toLowerCase();
     q.image = { url: str(q.image.url).trim(), alt: str(q.image.alt), position: ['right', 'left', 'below'].includes(pos) ? pos : 'right' };

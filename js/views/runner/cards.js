@@ -12,6 +12,7 @@ import { normalizeScratch, isEmptyScratch } from '../tools/scratch-model.js';
 import { readAloudButton } from '../tools/readaloud.js';
 import { questionSpeech } from '../tools/speech.js';
 import { buildWidget, pointsLabel } from './widgets.js';
+import { attachShowWork } from './show-work.js';
 
 /** "Part A: Bonding" -> "Part A"; titles without a colon are shown whole (shortened when very long). */
 function sectionPillText(title) {
@@ -137,6 +138,7 @@ function buildCard(rt, api, q, i) {
     set: (v) => { const n = normalizeScratch(v); if (isEmptyScratch(n)) delete state.scratch[q.id]; else state.scratch[q.id] = n; rt.persist(true); },
   }) : null;
   if (pad) footRow.before(pad.el);
+  attachShowWork(rt, q, widget.el); // optional "Show your work" drawing area (js/views/runner/show-work.js)
   const card = {
     q, i, el, widget,
     refresh() {

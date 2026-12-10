@@ -10,6 +10,7 @@ import { buildPayload } from './submit.js';
 import { validConfidence } from './extras.js';
 import { load, save, remove, keys } from './storage.js';
 import { attachAttempt } from './sync.js';
+import { workBase, answerHasContent, fitDrawingsToBudget } from './sketch-strokes.js';
 
 export const progressKey = (email, code) => `progress:${email}:${code}`;
 const SAVE_DELAY = 400;
@@ -65,6 +66,8 @@ export function openAttempt(test, opts = {}) {
   const resumed = !!(saved && typeof saved === 'object');
   if (resumed) {
     for (const [k, v] of Object.entries(saved.answers || {})) if (byId.has(k) && answered(byId.get(k), v)) state.answers[k] = v;
+    // "Show your work" drawings live beside the answers as '<qid>__work'.
+    for (const [k, v] of Object.entries(saved.answers || {})) { const b = workBase(k); if (b && byId.get(b)?.showWork && answerHasContent(v)) state.answers[k] = v; }
     for (const k of saved.flagged || []) if (byId.has(k)) state.flagged.add(k);
     for (const [k, v] of Object.entries(saved.confidence || {})) if (byId.get(k)?.confidence && validConfidence(v)) state.confidence[k] = Number(v);
     for (const k of saved.hints || []) if (byId.get(k)?.hint) state.hints.add(k);
@@ -179,6 +182,7 @@ export function openAttempt(test, opts = {}) {
     /** The submission exactly as the runner built it in 4.x: { grade, payload }. */
     toSubmission({ auto = false, layout = state.mode, tools: withNotes = tools, submittedAt = Date.now() } = {}) {
       const grade = attempt.grade();
+      fitDrawingsToBudget(grade.results); // drawings stay under the Sheets cell limit
       const payload = buildPayload({
         test, grade, user, startedAt: state.startedAt, submittedAt,
         flags: {
