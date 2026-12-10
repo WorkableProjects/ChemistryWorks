@@ -37,3 +37,27 @@
 .feedback-doc .export-comment { border-left: 3px solid var(--brand-teal); background: var(--primary-soft); border-radius: var(--radius-sm); }
 @media (max-width: 480px) { .feedback-summary__side, .feedback-summary__chips { align-items: flex-start; justify-content: flex-start; } }
 @media (max-width: 759px) { .feedback { padding-left: 16px; padding-right: 16px; } }
+
+/* #92: after-test help (tips, worked solutions, practice, mistakes by skill) */
+.fbp-help { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.fbp-tip { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--primary-ink); }
+.fbp-tip svg { flex: none; margin-top: 2px; }
+.fbp-solution { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.fbp-solution > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; padding: 0 12px; font-weight: 600; }
+.fbp-solution > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fbp-solution__body { padding: 4px 12px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fbp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fbp-actions .btn, .fbp-skills .btn, .fbp-round .btn { min-height: 44px; }
+.fbp-skills { padding: 16px 20px; }
+.fbp-skills__list, .fbp-missed__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fbp-skills__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.fbp-skills__name { font-weight: 600; flex: 1 1 140px; }
+.fbp-missed { padding: 16px 20px; }
+.fbp-missed__item { border-top: 1px solid var(--border); padding-top: 10px; }
+.fbp-missed__item:first-child { border-top: 0; padding-top: 0; }
+.fbp-missed__q { display: flex; gap: 8px; align-items: baseline; }
+.fbp-round { display: flex; flex-direction: column; gap: 12px; }
+.fbp-round__note { margin: 0; font-size: 13px; }
+.fbp-round__actions, .fbp-round__nav { display: flex; gap: 8px; }
+.fbp-round__out { display: flex; flex-direction: column; gap: 10px; }
+.fbp-round__answer { margin: 0; }

@@ -104,6 +104,13 @@ function normalizeQuestion(raw) {
       q.hint = { text: str(src.text), cost: src.cost === undefined || src.cost === null || src.cost === '' ? 0 : Number(src.cost) };
     } else delete q.hint;
   }
+  // Feedback after the test (all optional): a worked solution and messages for typical wrong answers.
+  if (q.solution !== undefined) { q.solution = str(q.solution); if (!q.solution.trim()) delete q.solution; }
+  if (q.wrongAnswers !== undefined) {
+    const list = (Array.isArray(q.wrongAnswers) ? q.wrongAnswers : []).filter(isObj)
+      .map((w) => ({ match: str(w.match).trim(), message: str(w.message).trim() })).filter((w) => w.match && w.message);
+    if (list.length) q.wrongAnswers = list; else delete q.wrongAnswers;
+  }
   if (typeDef(q.type)?.normalize) typeDef(q.type).normalize(q, SCHEMA_HELPERS);
   if (['formula', 'numeric', 'fillblank'].includes(q.type)) {
     q.formatHelp = q.formatHelp === undefined || q.formatHelp === null || q.formatHelp === '' ? 'auto'
@@ -115,6 +122,17 @@ function normalizeQuestion(raw) {
 /** A question must be answered before submitting: the test-wide switch or the question's own `required`. */
 export function isRequired(test, q) {
   return !!(test && test.requireAllQuestions) || !!(q && q.required);
+}
+
+export const FEEDBACK_TIMINGS = ['immediate', 'release', 'never'];
+export const FEEDBACK_PARTS = ['solutions', 'wrongAnswerTips', 'retrySimilar'];
+
+/** { solutions, wrongAnswerTips, retrySimilar } each 'immediate' | 'release' | 'never' (default 'release'). */
+export function normalizeFeedbackTiming(raw) {
+  const src = isObj(raw) ? raw : {};
+  const out = {};
+  for (const k of FEEDBACK_PARTS) out[k] = FEEDBACK_TIMINGS.includes(src[k]) ? src[k] : 'release';
+  return out;
 }
 
 export function normalizeTest(raw) {
@@ -141,6 +159,7 @@ export function normalizeTest(raw) {
   if (t.rosterOnly !== undefined) t.rosterOnly = t.rosterOnly === true;
   t.defaultMode = t.defaultMode === undefined || t.defaultMode === null || t.defaultMode === '' ? null : t.defaultMode;
   t.passingPercent = nullableNum(t.passingPercent);
+  if (t.feedbackTiming !== undefined) t.feedbackTiming = normalizeFeedbackTiming(t.feedbackTiming);
   t.sections = Array.isArray(t.sections) ? t.sections.map((x) => {
     const src = isObj(x) ? x : {};
     return { ...src, id: str(src.id).trim(), title: str(src.title), instructions: str(src.instructions) };
@@ -199,6 +218,10 @@ function validateQuestion(q, index, seenIds, errors, sectionIdSet = new Set(), {
         if (unknown.length) warnings.push(`${where}: ${unknown.length === 1 ? 'a tag is' : `${unknown.length} tags are`} not on this device or the Sheet (${unknown.join(', ')}).`);
       }
     }
+  }
+  if (q.solution !== undefined && typeof q.solution !== 'string') errors.push(`${where}: solution must be text.`);
+  if (q.wrongAnswers !== undefined) {
+    if (!Array.isArray(q.wrongAnswers) || q.wrongAnswers.some((w) => !isObj(w) || !nonEmptyStr(w.match) || !nonEmptyStr(w.message))) errors.push(`${where}: wrongAnswers must be a list of { match, message } with both filled in.`);
   }
   if (q.confidence !== undefined && typeof q.confidence !== 'boolean') errors.push(`${where}: confidence must be true or false.`);
   if (q.hint !== undefined) {
