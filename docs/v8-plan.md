@@ -14,18 +14,18 @@ To continue: "Continue v8, Phase N" (see the status column).
 | 0 | Shared tokens + components (base.css) | done |
 | 1 | Scheduler v2: shell refresh (superseded by R1–R3, kept as base) | done |
 | R1 | CS v2 redesign: new frame (rail, command bar, Up-next strip, inspector) + month with spanning banners | done |
-| R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | todo |
+| R2 | CS v2 redesign: week/day time grid, Tutor lanes view, quick-add, Ctrl+K command palette | done |
 | R3 | CS v2 redesign: phones, keyboard grid nav, roles, states, optimistic updates, e2e | done |
 | 4 | App: landing, home, settings, notifications, What's new | done |
 | 5 | App: practice runner, question types, tools | done |
 | 6 | App: game modes, results, print/export | done |
 | 7 | App: admin/teacher tools | done |
 | 8 | Platform: loading/errors/offline, PWA, SW, perf, a11y sweep, e2e | done |
-| 9 | Release 8.0.0: version, changelog, docs, PR (#54, #55), deploy notes | todo |
+| 9 | Release 8.0.0: version, changelog, docs, PR (#54, #55), deploy notes | done (shipped as 8.0.0) |
 
 ## Phase 0 — Shared tokens and components (#55 §1, feeds #54)
 - `css/base.css`: event pastel tokens (holiday `#FEF3C7/#92400E`, exam `#FEE2E2/#991B1B`, plus info/other) with dark equivalents.
-- Tutor accent palette (8 colours) as tokens, AA in both themes; extend `test/unit/v2-contrast.test.mjs`.
+- Tutor accent palette (8 colours) as tokens, AA in both themes; extend `test/unit/contrast-tokens.test.mjs`.
 - Ultra-light grid line tokens (`--grid-line` `#E2E8F0`, `--grid-line-soft` `#F1F5F9`) + dark.
 - Shared components: `.seg` segmented control (track `#F1F5F9`, white active card), `.toggle-pill`, `.btn--create`,
   `.badge`, `.tooltip`, skeleton variants (block, text line, calendar cell). Focus rings, 44px touch targets.
@@ -138,7 +138,7 @@ Then return to the original plan for Phases 4–9.
 - R1: icon rail, command bar (date-jump title, segmented views, search, Create, gear menu), Up-next strip + week stats,
   filter bar (pills + tutor chips with hours rings), docked inspector (testid csa-pop), month with lane-packed spanning
   banners, pastel events, open (dashed) vs booked (filled + check) badges, per-day coverage meter; week all-day banners.
-  Scratch screenshot helper: test/e2e/_shot.mjs (untracked). Next: R2.
+  Next: R2. (The scratch screenshot helper `_shot.mjs` is gone: set `CW_SHOTS_DIR` to save screenshots from `student-layout.test.mjs`, and CI keeps failure screenshots and traces through `captureFailure()` in `test/e2e/helpers.mjs`.)
 - Fix: your Google photo now shows in Chem Scheduler (header menu button, menu header, your tutor chip); csListAll
   returns me.picture (**Code.gs change: redeploy + raise BACKEND_VERSION in Phase 9**). Rail widened so "Assignments" fits.
 - R2: Tutors view (rows = tutors, columns = days, event banners, hours per tutor, add-slot in empty cells; key U),
@@ -170,3 +170,23 @@ Then return to the original plan for Phases 4–9.
   paper prompt side, element-tile number, centred timer with Hide, bottom bar with the question map); builder canvas
   (title bar, foldable setup, rendered question peeks with the key, three-block editor, live Student view, icon-rail
   sidebar); multipart parts as 3A/3B. No backend change.
+
+## 8.1.0 (shipped): the open-issues milestone
+
+One release (minor, backend redeploy required) that closed every open issue. Version `8.1.0`, notes in `changelog/8.1.0.md`,
+backend `VERSION` / `BACKEND_VERSION` 8.1.0. Feature backend modules were written as separate `apps-script/<Feature>.gs`
+files during development and folded into the single `apps-script/Code.gs` at release, so teachers still paste one file.
+New backend pieces: triggers `cspSendReminders` (hourly) and `guardianDigestRun` (daily 07:00), installed by `setup()` /
+`setupTriggers()`, and the scope `classroom.guardianlinks.students.readonly`.
+
+| Area | Issues | What shipped |
+|---|---|---|
+| Chem Scheduler | #57 #58 #65 #67 #76 #93 | Any start and end time, preset locations, polish and edge-case fixes, older-backend notice, then recurring sessions, waitlist, session notes, volunteer hours, reminders, tutor workspace |
+| Question types | #82 #83 #84 #85 #86 | Stoichiometry, percent composition and empirical formulas, measurement and lab skills, trends/polarity/IMF, Sketch (11 new types) plus Show your work |
+| Test console and builder | #59 #60 #61 #68 #94 | Lab-notebook polish, phone and tablet layout fixes, restored layout tests (`console-layout`, `builder-layout`), accessibility sweep, comfort options |
+| Teachers | #72 #73 #89 #90 #88 #75 #77 #74 #81 | Mastery and adaptive practice, item analysis, gradebook, unit planner, command palette, live sessions, guardian updates, lab notebooks, 3D explorer |
+| Students | #91 #92 #80 | Study hub, better feedback after tests, portfolio and growth report |
+| Design | #64 #66 #87 | Dark mode and accent audit, sign-in tabs check, unified design system (`/styleguide`) |
+| CI and docs | #62 #63 #97 #69 | One CI run per push, failure screenshots and traces, sharded e2e, these docs |
+
+Details of each module are in `docs/ARCHITECTURE.md` ("8.1.0 modules"); setup steps for the new triggers are in `DEPLOYMENT.md`.

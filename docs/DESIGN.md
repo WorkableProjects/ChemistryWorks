@@ -12,7 +12,7 @@ except `base.css` and `print.css`). Print stays black on white (`css/print.css`)
 | Full name | **ChemistryWorks** | `<title>`, landing intro, sign-in prompts, PDF title/footer, docs, `package.json`, CSV filenames |
 | Short name | **ChemWorks** | the wordmark, the compact header, toasts where space is tight |
 
-Never mix both in one string (asserted by `test/unit/v4-brand.test.mjs`). Storage prefix (`cw:`) and backend names
+Never mix both in one string (asserted by `test/unit/brand-names.test.mjs`). Storage prefix (`cw:`) and backend names
 are unchanged.
 
 ## Logo
@@ -33,7 +33,7 @@ are unchanged.
 ## Tokens
 
 Light values are the `:root` defaults; dark values come from `:root[data-theme="dark"]`. Contrast is asserted by
-`test/unit/v2-contrast.test.mjs` for every text/surface pair, every accent, status inks, toasts, header and game tiles.
+`test/unit/contrast-tokens.test.mjs` for every text/surface pair, every accent, status inks, toasts, header and game tiles.
 
 | Token | Light | Dark | Purpose |
 |---|---|---|---|
@@ -102,6 +102,26 @@ second and no animation blocks input.
 - `prefers-contrast: more`: stronger borders, logo teal turns navy, decorative patterns off.
 - Works from 360 px with no horizontal scroll.
 
+## Lab-notebook rules (the test page and the Student view)
+
+The student test page reads as one notebook sheet. The look is a layer scoped to `.runner` (`css/runner.css`, tokens in `css/base.css`); new question types and new screens that sit on that page must follow it, and must not add their own look.
+
+**Paper.** Two papers, both tokens, both with light and dark values: `--paper` is the lighter sheet (answer side, header, bottom bar, number tile, section strip) and `--paper-2` the slightly darker page (prompt side, wells, table headers, formula preview box). Body text on paper is `--paper-ink`; secondary text is `--text-muted`. Never write a colour literal in view CSS: a unit test rejects `#`, `rgb()` and `hsl()` outside `base.css`.
+
+**Ruled lines.** Ruled lines sit only behind the serif prompt text (`.q-prompt .q-text`), drawn as a repeating `linear-gradient` in `--paper-rule` with spacing `--paper-line-h` (36px; 32px under 880px of card width; 30px under 520px), so each line of text rests on a rule. The line height of the prompt equals `--paper-line-h`; paragraphs are separated by one full line. Do not draw ruled lines behind answers, options, tables, inputs, images or any other widget. Ruled lines are a CSS background, never an element, so they are not read by screen readers. Dividers (answer bar, answer foot, section strip, the split's centre) are 1px `--paper-rule` rules, not ruled lines.
+
+**Margin line.** One vertical line in `--paper-margin` through the whole split and the section strip (`.q-split::before`, `.q-section::before`), at `--margin-x` (48px; 24px when stacked), with the text starting at `--pad-l` (72px; 40px when stacked). It is decorative (`pointer-events: none`), and it runs full height without gaps.
+
+**Fonts.** Three faces and no others. The **prompt** (the question text only) is `--font-serif` (Iowan Old Style, Charter, Cambria, Georgia), 24px, weight 500, max 62ch. **Headings, the number tile, the question title, section titles, buttons and scores** are `--font-display`. **Everything else** (options, inputs, labels, pills, hints, explanations) is `--font-body`. Formulas and number inputs use the body face because it renders subscripts and charges; do not use the serif or a monospace for them (mono is only for codes and the timer). The dyslexia-friendly option replaces the serif and the body face together.
+
+**Colours.** Accents come only from `--primary` (and `--accent-2` for fills), so every `data-accent` and dark mode follow. Next is the accent-filled button; Back and Submit are the same outlined button; the question pill is outlined paper. Selected options and hover use the accent (`--selected-bg`, `--primary`), never a hard-coded blue or purple. The only reds are the margin line (`--paper-margin`) and status inks (`--danger-ink`). Status is always icon plus text. Type, points and pills sit on one line, muted and outlined, so the prompt stays the most prominent thing on the sheet.
+
+**Checklist for a new question type on the page.** Prompt in the serif on rules, answer in the body face on `--paper`; wells and tables on `--paper-2`; edges `--paper-rule` or `--border-control` (interactive, 3:1); 44px targets; nothing wider than the card unless it scrolls inside its own box; check 360, 768, 1024 and 1366px, both themes, every accent (`test/e2e/console-layout.test.mjs` and `console-theme.test.mjs` walk every fixture).
+
+## Component library
+
+One set of components serves the student app, the admin shell and Chem Scheduler; this file lists their rules and tokens above (buttons, cards, pills, inputs, segmented control, toast, tooltips, skeletons). A rendered catalogue of every component in light and dark with each accent is the `/styleguide` page. If a component is not on that page, add it there when you add it to `css/base.css`.
+
 ## Adding a new view
 
 1. Use only tokens from `css/base.css`; no hex or rgb colour literals.
@@ -113,4 +133,4 @@ second and no animation blocks input.
 
 ## Student page width
 
-Every student screen (question view, game modes, results, feedback) uses `--student-w`, `--student-max` and `--student-gutter` from `base.css`, so they line up edge to edge. Prompt and explanation text keep a 75ch measure; answer areas use the full width. Each question type declares `layout: 'split'` (default: prompt left, answer right from 1200px) or `layout: 'wide'` (answer stacked below the prompt, full width: matching, categorize, ordering, graph, structure, lewis, molbuild, hotspot, ptable). Short options (40 characters or fewer, no image) flow into 2 columns from 900px and 3 from 1400px. Below 760px nothing changes.
+Every student screen (question view, game modes, results, feedback) uses `--student-w`, `--student-max` and `--student-gutter` from `base.css`, so they line up edge to edge. Prompt and explanation text keep a 75ch measure; answer areas use the full width. Each question type declares `layout: 'split'` (default: prompt left, answer right while the card is 880px wide or more, stacked below that) or `layout: 'wide'` (answer stacked below the prompt, full width: matching, categorize, ordering, graph, structure, lewis, molbuild, hotspot, ptable). Short options (40 characters or fewer, no image) flow into 2 columns from 900px and 3 from 1400px outside the test console; inside the console they stay one list. Below 760px nothing changes.

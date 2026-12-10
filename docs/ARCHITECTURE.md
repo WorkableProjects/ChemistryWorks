@@ -7,7 +7,7 @@ The current state of the app: data shapes, module interfaces and backend contrac
 - Static site, **no build step**. Native ES modules (`<script type="module">`), plain CSS, no framework. GitHub Pages publishes the runtime files (`.github/workflows/pages.yml`, `docs/hosting/github-pages.md`). `netlify.toml` is kept only for rollback.
 - KaTeX 0.16.11 with mhchem and auto-render from cdnjs (globals `katex`, `renderMathInElement`). Views call `renderMath(root)` from `js/ui.js`, never KaTeX directly.
 - Google Identity Services for sign-in (`js/lib/auth.js`). Demo sign-in exists only when no client ID is configured (see Admin access and Identity).
-- Backend: one Google Apps Script web app (`apps-script/Code.gs`) over a Google Sheet. It stores published tests, submissions, classes, tags and everything else listed under Sheets, and talks to Google Classroom as the deploying account.
+- Backend: one Google Apps Script web app (`apps-script/Code.gs`, a single file teachers paste) over a Google Sheet. It stores published tests, submissions, classes, tags and everything else listed under Sheets, and talks to Google Classroom as the deploying account.
 - Installable and offline-tolerant: `manifest.webmanifest`, `sw.js`, `sw-list.js` (generated).
 - Tests: Node's built-in runner (`node --test`) for unit tests; Playwright (`playwright` 1.63) for browser tests; `axe-core` for the accessibility scan. No runtime npm dependencies.
 - Release files: `js/version.js` (`SITE_VERSION`, `BACKEND_VERSION`), `package.json` version, `changelog/<version>.md` and `changelog/index.json` (see `CLAUDE.md`). `npm run stamp:version` writes the version into `index.html` and regenerates `sw-list.js`; a unit test fails while they are out of step.
@@ -53,18 +53,20 @@ js/views/                   one module per top-level view, and shared view widge
   widgets/, tools/          shared question widgets (hotspot stage, ...), student tools (scratchpad, strike-through, ...)
   q-split.js                two-column prompt/answer layout used by the runner and the modes
   admin/editors/            one builder editor per question type
-  admin/builder/            builder: index, state, settings, questions, menu, outline, publish, import, preview, tag-picker
+  admin/builder/            builder: index, state, settings, questions, menu, outline, live (Student view panel), publish, import, preview, tag-picker
+  admin/*.js                one module per teacher section; 8.1 added gradebook, mastery, item-analysis, planner, live-session, lab-builder, lab-grading, guardians, portfolio-admin (see 8.1.0 modules)
+  explorer.js, skills.js, study.js, portfolio.js, lab.js, join.js, guardian.js, feedback-plus.js   8.1 student views (see 8.1.0 modules)
   admin/hub/                class hub: index, assign, stream, tracker, data
 css/                        base.css, landing.css (always loaded) + one sheet per view or question type (qt-<type>.css)
 apps-script/Code.gs         the backend; appsscript.json holds scopes and advanced services
 data/tests/*.json           bundled tests (DEMOV3, DEMOV4A-C, DEMOV5); catalog.json lists them (npm run build:catalog)
 changelog/                  release notes shown in Settings -> What's new
-scripts/                    serve.mjs, build-catalog.mjs, build-sw-list.mjs, stamp-version.mjs, validate-tests.mjs
+scripts/                    serve.mjs, build-catalog.mjs, build-sw-list.mjs, stamp-version.mjs, validate-tests.mjs, ci-shard.mjs, ci-e2e.mjs, ci-timings.mjs (CI sharding)
 test/unit/*.test.mjs        unit tests (node --test); test/unit/helpers/ holds the Apps Script vm harness and fakes
 test/e2e/*.test.mjs         browser tests; helpers.mjs starts the server and mocks the backend
-test/fixtures/types/        one answer fixture per question type (42)
+test/fixtures/types/        one answer fixture per question type (52)
 test/fixtures/tests/        sample tests (CHEM101, ...) used only by tests
-docs/                       DESIGN.md, DEPLOYMENT.md, this file, hosting/, v6/, archive/
+docs/                       DESIGN.md, v8-plan.md, guide.md (test authoring guide), this file, hosting/, v6/, archive/ (DEPLOYMENT.md is at the repository root)
 ```
 
 ## View contract
@@ -127,18 +129,35 @@ Common question fields: `id` (required, unique, `/^[A-Za-z0-9_-]+$/`), `type`, `
 
 `answers = { [questionId]: answer }`. Unanswered means the key is missing, `null`, `""` after trim, `[]` or `{}`.
 
-### The 42 question types
+### The 52 question types
 
 Every type is registered through one registry (see TypeDef). Groups are the builder menu groups. `*` = teacher graded, `^` = `layout: 'wide'` (full-width in the split layout).
 
 | Group | Types |
 |---|---|
 | Basics | `mcq`, `multi`, `truefalse`, `numeric`, `multipart`, `datatable`, `short*`, `open*` |
-| Chemistry | `formula`, `balance`, `econfig`, `ptable^`, `sigfigs`, `naming`, `dimensional`, `nuclear`, `reaction`, `vsepr`, `molarmass`, `titration`, `estimate`, `ionicformula`, `isotopemass`, `ionbuilder`, `heatcurve`, `oxidation`, `solubility`, `bohr`, `molbuild^`, `gaslaw` |
+| Chemistry | `formula`, `balance`, `econfig`, `ptable^`, `sigfigs`, `naming`, `dimensional`, `nuclear`, `reaction`, `vsepr`, `molarmass`, `titration`, `estimate`, `ionicformula`, `isotopemass`, `ionbuilder`, `heatcurve`, `oxidation`, `solubility`, `bohr`, `molbuild^`, `gaslaw`, `stoich^`, `empirical^`, `trend^`, `polarity^`, `imf^`, `instrument`, `density`, `percenterror`, `precision` |
 | Match & sort | `matching^`, `ordering^`, `fillblank`, `categorize^`, `dropdown` |
 | Diagrams & graphs | `hotspot^`, `imagechoice`, `particles`, `lewis^`, `structure^`, `orbital*`, `graph^`, `sketch*^` |
 
 Each type's fields, answer shape and key are shown by its fixture, `test/fixtures/types/<type>.json` (`question`, `correct`, `wrong`, optional `partial`), and by its definition's `normalize` and `validate`. `structure` is teacher graded per question when `studentCharges` is true. `data/tests/DEMOV5.json` has one question per newer type.
+
+The ten types added in 8.1.0 follow the TypeDef contract (definition in `js/lib/qtypes/<t>.js`, widget in `js/views/qtypes/<t>.js`, editor in `js/views/admin/editors/<t>.js`, sheet `css/qt-<t>.css`):
+
+| Type | Modes and what is graded | Shared code |
+|---|---|---|
+| `stoich` | `mass-mass`, `mass-volume`, `molarity`, `limiting`, `percent-yield`; step cards, each graded, carry-forward | `js/lib/stepcredit.js` (`gradeChain`), `instantiate-steps.js`, `algorithmic.js` |
+| `empirical` | `percent`, `empirical`, `molecular`; ratios within 0.1 of a whole number, multiplier step | `stepcredit.js` |
+| `instrument` | six instruments; 60% value + 40% one estimated digit | `js/views/widgets/instrument-svg.js` |
+| `density` | `solve`, `displacement`, `sinkfloat`; value, unit and sig figs | `instrument-svg.js` (cylinder), `scinotation.js` |
+| `percenterror` | absolute or signed; value + sig figs | `scinotation.js` |
+| `precision` | `classify` or `place` darts on a target | `js/views/widgets/target-svg.js` |
+| `trend` | `rank` (order + reason) or `arrows`; key computed in code | `js/lib/chemdata-trends.js` |
+| `polarity` | `bond` or `molecule`; polar or not decided in code | `chemdata-trends.js` |
+| `imf` | `strongest` or `rank`; key decided by `imfOf()` with per-substance overrides | `chemdata-trends.js` |
+| `sketch*` | teacher graded drawing, rubric, red annotation layer | `js/lib/sketch-strokes.js`, `js/views/widgets/sketch-canvas.js` |
+
+Any numeric-style type can set `showWork: true` (`SHOW_WORK_TYPES` in `sketch-strokes.js`); `js/views/runner/show-work.js` adds a small drawing area under the answer. `js/lib/scinotation.js` (`parseSci`) lets number boxes accept `6.02e23` and `6.02 × 10^23`, and `js/views/widgets/sci-input.js` shows the result as `6.02 × 10²³`. `numeric` grading uses the same parser.
 
 ### Scoring
 
@@ -283,12 +302,34 @@ One attempt per student per test, shared by the runner and every mode. Stored un
 
 ## Student layout
 
-`base.css` tokens `--student-w` (100%), `--student-max` (`none`; `2000px` from 2200px) and `--student-gutter` (`clamp(16px, 3vw, 48px)`) size the runner main, bar and footer, `.mode-main`, `.mode-bar__inner`, `.results` and `.feedback`. Below 760px each keeps its old padding. `.q-text`, explanations and passages keep `max-width: 75ch`. `choiceWidget` adds `q-choices__list--cols` when every option is 40 characters or fewer with no image (2 columns from 900px, 3 from 1400px). With the rail docked (1024px and up) `.runner-main` fills the space right of the rail.
+`base.css` tokens `--student-w` (100%), `--student-max` (`none`; `2000px` from 2200px) and `--student-gutter` (`clamp(16px, 3vw, 48px)`) size the runner main, bar and footer, `.mode-main`, `.mode-bar__inner`, `.results` and `.feedback`. Below 760px each keeps its old padding. `.q-text`, explanations and passages keep `max-width: 75ch`. `choiceWidget` adds `q-choices__list--cols` when every option is 40 characters or fewer with no image (2 columns from 900px, 3 from 1400px; inside the 8.0 console the answer side keeps one list). The prompt and answer panels of `.q-split` are two columns when the card is 880px wide or more (a container query on `.q-card`, so it follows the card, not the screen) and stack below that. `test/e2e/console-layout.test.mjs` checks this.
 
 ## Runner and builder modules
 
+### Test console structure (8.0, `js/views/runner/*`)
+
+The student test page is an "exam console": a slim header, one question card per question (all cards are built; one `.is-active`), a split screen and a sticky bottom bar.
+
+| File | Role |
+|---|---|
+| `index.js` | builds the runtime object `rt` (test, attempt, state, elements, actions) and wires the modules; mounts the page |
+| `chrome.js` | header (brand, section, timer slot, comfort and tool buttons, save state), bottom bar (Back, question pill that opens the map, Next, Submit) |
+| `cards.js` | one `.q-card` per question: number tile, "Question N of M" heading, type/points/pills, the split (`.q-split__prompt` / `.q-split__answer`), Mark for review; multipart parts are renumbered `3A`, `3B`, ... here |
+| `nav.js` | previous/next, the question list state (answered, flagged, current), keyboard shortcuts for navigation |
+| `drawer.js` | the question map (`[data-testid="navigator"]`): a modal dialog at every width with focus trap, Escape, focus return and tick/flag/underline states; also the Reference pane drawer |
+| `timer.js` | the clock (`.runner-clock`), Hide / Show, warnings; a polite live region announces 5 and 1 minutes left even while hidden |
+| `submit.js` | review-before-submit, submission, outbox, offline behaviour |
+| `viewport.js` | safe-area insets, `viewport-fit=cover` while the runner is open, measured bar height for the map, focused inputs scroll clear of the bar (`visualViewport`) |
+| `widgets.js`, `shortcuts.js`, `live.js`, `mode-switcher.js`, `show-work.js` | answer widgets, the `?` overlay, live monitor pings, study/practice mode switch, "Show your work" drawing area |
+
+Layout rules: the clock is centred in the header from 1200px and joins the other header controls below that; **Hide** disappears below 760px. The bottom bar is `position: sticky; bottom: 0`, one row at every width, targets at least 44px. Below 880px of card width the prompt stacks above the answer; the Reference pane then stacks above the answer too and never overlaps it. Wide types (`layout: 'wide'`) stack at every width. Hotspot pins are positioned in percent of the picture frame, so they stay on the picture after rotating a device.
+
+### Paper tokens (`css/base.css`, `.runner` scope)
+
+The lab-notebook layer is scoped to `.runner` (light values; dark values from `:root[data-theme="dark"] .runner`): `--paper` (answer side, header, bottom bar), `--paper-2` (prompt side, wells, table headers), `--paper-rule` (ruled lines and soft dividers), `--paper-margin` (the red margin line), `--paper-ink` (text on paper), `--paper-line-h` (ruled-line spacing, 36px, 32px under 880px, 30px under 520px) and `--font-serif` (prompt face). Accents always come from `--primary` / `--accent-2`, so every `data-accent` theme and dark mode follow. AA contrast of text on both papers is tested for every accent in `test/unit/contrast-tokens.test.mjs`; no raw colour literal is allowed in console CSS (unit test). The rules for using them are in `docs/DESIGN.md`.
+
 - Runner: `js/views/runner/{index,chrome,cards,timer,drawer,nav,submit,shortcuts,live,widgets,mode-switcher}.js`. `index.js` builds one runtime object `rt` (test, attempt, state, elements, actions); each module exports a factory that adds to it and modules call each other through `rt`.
-- Builder: `js/views/admin/builder/{index,state,settings,questions,menu,outline,publish,import,preview,tag-picker}.js` with one builder context `bc`. `index.js` re-exports `getBuilderTest`, `setBuilderTest`, `newBuilderTest`, `builderIsDirty`, `fetchGuide`, `TYPE_ICONS`, `TYPE_DESCRIPTIONS`. No function in either folder exceeds 250 lines (a unit test checks).
+- Builder: `js/views/admin/builder/{index,state,settings,questions,menu,outline,live,publish,import,preview,tag-picker}.js` with one builder context `bc`. Layout: outline column (`outline.js`, multipart parts as their own `3A` rows) | centre column (title bar `.bld-titlebar` with code, name, stats and mode switch; foldable `details[data-testid=builder-setup]` holding settings, sections and references; the question list) | side column (publish panel and the **Student view** panel `live.js`, which draws the selected question with the real student widget, parts labelled `3A`). The admin sidebar starts as the icon rail while the builder is open (`navLayout()` in `js/views/admin/shell.js`: full 1200px and up, rail 768 to 1199px, drawer below 768px). Covered by `test/e2e/builder-layout.test.mjs`. `index.js` re-exports `getBuilderTest`, `setBuilderTest`, `newBuilderTest`, `builderIsDirty`, `fetchGuide`, `TYPE_ICONS`, `TYPE_DESCRIPTIONS`. No function in either folder exceeds 250 lines (a unit test checks).
 - The boot loader markup in `index.html` is a copy of `flaskSvg(96)` (a unit test compares them).
 
 ## Bundled tests
@@ -358,6 +399,7 @@ One attempt per student per test, shared by the runner and every mode. Stored un
 | `Stream_archive` | posts older than `archiveStreamDays` (pinned posts are never archived) |
 | `Tags` | id, ownerEmail, name, color, description, firstTestCode, createdAt, updatedAt, deletedAt, mergedInto |
 | `ClassroomSync` | assignmentId, email, courseWorkId, submissionId, sentGrade, sentAt, status (`draft`/`assigned`/`failed`), error |
+| 8.1 sheets | `Gradebook`, `GradebookOverrides`, `Corrections`, `Reflections`, `TestMeta`, `Planner`, `ComfortAccommodations`, `LiveSessions`, `LiveQuestions`, `LiveAnswers`, `LiveJoins`, `Labs`, `LabNotebooks`, `LabLog`, `LabGroups`, `LabSubmissions`, `Guardians`, `GuardianSettings`, `GuardianLog`, and for Chem Scheduler `Waitlist`, `SessionLogs`, `TutorProfiles`, `TutorResources`. Columns are in the header comment of each section of Code.gs; all are created on first use by `getSheet_` |
 
 `getSheet_` creates a missing sheet and appends missing header columns, so older sheets upgrade on first use. There is no `Notifications` sheet: notifications are derived on read. Statuses in `Submissions.Status`: `Needs grading`, `Auto-graded`, `Graded`, `Closed (not counted)` (arrived after the window and late window), `Not on roster`, `Extra attempt` (a second submission to a single-submission test: stored, never counted).
 
@@ -376,6 +418,7 @@ Admin actions need an admin identity unless noted. `batch` accepts at most 50 re
 | Live and games | `progressPing`, `getLive`, `submitGameScore`, `getLeaderboard`, `clearLeaderboard`, `hideLeaderboardEntry` |
 | Platform | `getSettings`, `saveSettings`, `getErrors`, `reportError`, `diag`, `batch` |
 | Tags | `listTags`, `saveTag`, `deleteTag`, `mergeTags` |
+| 8.1 features | see the table in "8.1.0 modules": gradebook, portfolio, planner, comfort, live sessions, lab notebooks and guardian actions, all through the `apiAdmin_` / `apiPublic_` hook |
 | Classroom | `listClassroomCourses`, `linkClassroomCourse`, `importClassroomRoster`, `previewGradeSync`, `syncGrades` (and Classroom fields on `saveAssignment` / `deleteAssignment`) |
 
 Key request and reply shapes not covered in their own section:
@@ -425,7 +468,7 @@ Key request and reply shapes not covered in their own section:
 | `classroom_not_linked`, `classroom_course_not_found`, `classroom_not_teacher`, `classroom_not_our_coursework`, `classroom_rate_limited` (may carry `cursor`), `classroom_error` (adds `detail`) | Classroom (see below) | show or retry |
 
 ### Triggers, retention, diag and setup
-- `setupTriggers()` installs the time-driven triggers and is safe to run repeatedly (it removes its own earlier triggers by handler name). One list of `{ handler, schedule }`: `pruneSheets` daily around 03:00 script time, and `publishDueClassroomWork` hourly (`{ everyHours: 1 }`; a schedule is `{ everyDays, atHour }` or `{ everyHours }`). Both handler names are public because Apps Script cannot trigger functions whose names end in `_`.
+- `setupTriggers()` installs the time-driven triggers and is safe to run repeatedly (it removes its own earlier triggers by handler name). One list of `{ handler, schedule }`: `pruneSheets` daily around 03:00 script time, `publishDueClassroomWork` hourly (`{ everyHours: 1 }`), `csWeekendReminder` hourly, `cspSendReminders` hourly (Chem Scheduler reminders a day and an hour before) and `guardianDigestRun` daily at 07:00 (`{ everyDays: 1, atHour: 7 }`; a schedule is `{ everyDays, atHour }` or `{ everyHours }`). Both handler names are public because Apps Script cannot trigger functions whose names end in `_`.
 - Retention keys in `Settings` (read with `readSettings_()`, written with `saveSettings`, whole numbers 1 to 3650, others ignored): `retainLiveDays` 1, `retainLogDays` 180, `retainErrorsDays` 180, `archiveStreamDays` 300. Pruning works in chunks and rewrites the range in one call; it never deletes row by row.
 - `diag` -> `{ result, version, generatedAt, sheets: [{ name, rows }], timings: { listTests, getResults, getClassHub, syncProgress }, lastPrune, checklist }`. Admin -> Platform shows it.
 - `setup()` (run from the editor; calls `setupTriggers()`) creates the sheets, sets default properties and retention defaults only where missing, and returns the checklist `[{ id, label, ok, hint }]` with ids `adminKey`, `googleClientId`, `adminOwner`, `triggers` and, when the Classroom advanced service is enabled, `classroomScopes`. Admin -> Platform shows it (testid `check-<id>`).
@@ -477,6 +520,39 @@ Auto-sync: when `Classes.autoSyncClassroom` is true, `releaseAll` and `saveGrade
 
 `js/views/admin.js` is the admin view (gate, shell, tabs); sections register through `registerNavItem` in `js/views/admin/shell.js` (`NAV_ITEMS`): dashboard, library, builder, grading, classes, accommodations, live, tags, platform, admins, settings, plus a hidden student view. Class hub: `js/views/admin/hub/` (assign, stream, tracker, data). Classroom UI: `classes.js` (link, import) and `classroom-sync.js` (sync dialog). Backups and platform checks: `platform.js`. Admin results are fetched with `getResults` and normalised by `normalizeRow` in `js/views/admin/stats.js`, which keeps `identity`, `late`, `assignmentId` and `dueAt` so grading shows Late and Due.
 
+## 8.1.0 modules
+
+8.1.0 added the features below. Every browser module that talks to the backend wraps `adminCall`, `publicCall` or `csStudentCall` from `js/lib/api.js` in its own `*-api.js` file; the wrappers resolve `{ ok, data | error, unavailable?, local? }`, never throw, and fall back to `localStorage` (or hide the feature) when the backend is older (`unknown_action`) or missing. Pure logic lives in `js/lib/<feature>.js`, unit tested, with no DOM.
+
+| Feature (issue) | Browser modules | Backend | Notes |
+|---|---|---|---|
+| Gradebook (#89) | `js/lib/gradebook.js`, `gradebook-api.js`, `js/views/admin/gradebook.js`, `css/gradebook.css` | `getGradebook`, `saveGradebookSettings`, `saveGradebookCell`, public `getLatePolicy`; sheets `Gradebook`, `GradebookOverrides` | per-class categories, weights, drop lowest, scale, late policy, standards mode; settings mirror `normalizeSettings` in Code.gs; offline copy in `gradebook:<classId>` |
+| Mastery and adaptive practice (#72) | `js/lib/mastery.js`, `mastery-api.js`, `js/lib/modes/adaptive.js`, `js/views/modes/adaptive.js`, `js/views/skills.js`, `js/views/admin/mastery.js`, `css/skills.css` | none | see Mastery model below |
+| Item analysis (#73) | `js/lib/item-analysis.js`, `js/views/admin/item-analysis.js`, `css/item-analysis.css` | none (reads `getResults` with answers) | difficulty, discrimination, option counts, reliability, flags; give credit and drop question go through the regrade path |
+| Feedback after tests (#92) | `js/lib/feedback-rules.js`, `solutions.js`, `retry-similar.js`, `js/views/feedback-plus.js` | none | built-in tips, per-question `wrongAnswers: [{ match, message }]`, worked `solution` with the student's own numbers, Try one like this, Mistakes by skill; timing per feedback setting |
+| Study hub and portfolio (#91, #80) | `js/lib/study-plan.js`, `portfolio.js`, `portfolio-api.js`, `js/views/study.js`, `portfolio.js`, `js/views/admin/portfolio-admin.js`, `css/study.css`, `css/portfolio.css` | public `submitCorrection`, `saveReflection`, `portfolioData`; admin `listCorrections`, `reviewCorrection`, `listReflections`; sheets `Corrections`, `Reflections` | plan, review sheet, timed practice, mistake notebook (device only); corrections need the setting on and a released result |
+| Live sessions (#75) | `js/lib/live-session.js`, `js/views/admin/live-session.js`, `js/views/join.js`, `css/live-session.css` | admin `liveCreate`, `liveControl`, `liveResults`, `liveQuestions`, `liveMine`; public `liveJoin`, `liveState`, `liveAnswer`; sheets `LiveSessions`, `LiveQuestions`, `LiveAnswers`, `LiveJoins` | `?view=join&code=`; limits 60 questions, 200 students, 5 open sessions per teacher |
+| Lab notebooks (#74) | `js/lib/lab.js`, `lab-api.js`, `js/views/lab.js`, `js/views/admin/lab-builder.js`, `lab-grading.js`, `css/lab.css` | admin `labPublish`, `labSetStatus`, `labDelete`, `labAdminList`, `labAdminGet`, `labSaveGroups`, `labResults`, `labNotebook`, `labGrade`, `labReturn`, `labLog`; public `labGet`, `labMyList`, `labSave`, `labPoll`, `labJoinGroup`, `labSubmit`; sheets `Labs`, `LabNotebooks`, `LabLog`, `LabGroups`, `LabSubmissions` | `?view=lab&code=`; notebook also kept on the device; grades only returned after `labReturn` |
+| Guardian updates (#77) | `js/lib/guardian-digest.js`, `guardian-api.js`, `js/views/admin/guardians.js`, `js/views/guardian.js`, `css/guardians.css` | admin `guardianList`, `guardianSave`, `guardianRemove`, `guardianImport`, `guardianImportClassroom`, `guardianSaveSettings`, `guardianPreview`, `guardianSendTest`; public `guardianSummary`, `guardianUnsubscribe`; sheets `Guardians`, `GuardianSettings`, `GuardianLog`; trigger `guardianDigestRun` | `gdModel_`/`gdText_` in Code.gs mirror `digestModel`/`digestText` (a unit test compares them); signed expiring link (`GUARDIAN_SECRET`); `?view=guardian&t=` needs no sign-in |
+| Planning (#90) | `js/lib/unit-planner.js`, `planner-api.js`, `library-bulk.js`, `js/views/admin/planner.js`, `css/planner.css` | admin `getTestMeta`, `saveTestMeta`, `getPlanner`, `savePlanner`, `plannerHolidays`; sheets `TestMeta`, `Planner` | folders and archive flags; planner falls back to `planner:<classId>` and `testmeta` in the browser |
+| Comfort options and accommodations (#94) | `js/views/tools/comfort.js`, `comfort-model.js`, `js/lib/comfort-api.js`, `differentiate.js` | admin `getComfortAccommodations`, `saveComfortAccommodation`, `deleteComfortAccommodation`; public `getComfortAccommodation`; sheet `ComfortAccommodations`; `PREF_KEYS` in `saveStudentProfile` gained the comfort prefs | focus mode, line reader, spacing, larger formulas, high contrast, dyslexia font, cross-out, highlight, breaks, per-test and per-student switches; prefs follow the student across devices |
+| Explorer (#81) | `js/lib/molecule3d.js`, `ptable-explorer.js`, `js/views/explorer.js`, `css/explorer.css` | none | WebGL viewer with a 2D fallback; a test can attach an `explorer` reference (`validateTest` checks the molecule); `tools.explorer` shows the tab |
+| Command palette and shortcuts (#88) | `js/lib/fuzzy.js`, `palette-index.js`, `shortcuts.js`, `js/views/widgets/command-palette.js`, `shortcuts-overlay.js`, `js/views/palette-student.js`, `js/views/admin/palette.js`, `css/palette.css` | none | Ctrl/Cmd+K; `?` overlay; `G` then a letter; screens add shortcuts through the registry in `shortcuts.js` |
+| Chem Scheduler program and workspace (#57, #58, #76, #93) | `js/lib/cs-program.js`, `cs-whiteboard.js`, `js/views/scheduler/{program,workspace,whiteboard,hours,locations}.js` | `cs*` actions: student `csJoinWaitlist`, `csLeaveWaitlist`, `csFeedback`; tutor or owner `csLogSession`, `csGetWorkspace`, `csMyStudents`, `csHours`, `csSaveProfile`, `csListResources`; owner `csSaveResource`, `csDeleteResource`, `csAnalytics`; admin-key `studentTutoring`; sheets `Waitlist`, `SessionLogs`, `TutorProfiles`, `TutorResources`; trigger `cspSendReminders` | scheduler actions must start with `cs[A-Z]` to reach the scheduler router; `CSP_SECRET` is created on first use; mail stops below `CSP_MIN_MAIL_QUOTA` (10) |
+| Question types (#82-#86) | see "The 52 question types" | none | the sketch drawing travels in the existing `responses` and `comments` cells |
+
+The backend rows above were written as separate `apps-script/<Feature>.gs` files and folded into `Code.gs` at release (one file for teachers to paste). Code.gs dispatches any global `apiAdmin_<action>(body, auth)` (admin only; auth already checked) or `apiPublic_<action>(body)` (public; the function verifies the student with `studentFromToken_(body)`). New backend code uses unique prefixes (`GB_`, `GD_`, `CSP_`, ...). Backend tests load Code.gs through `makeGas()` in `test/unit/helpers/gas.mjs`.
+
+### Mastery model (`js/lib/mastery.js`)
+
+A skill is a tag id (NGSS standards are tags too). Evidence comes from graded work: a test counts 1, practice and game attempts 0.5. A skill's score decays with a 21-day half-life. Levels: Not started, Developing, Proficient, Mastered. Spaced review brings a mastered skill back after 1, 3, 7 and 21 days (`nextReview`). Adaptive practice (`js/lib/modes/adaptive.js`) asks 10 auto-graded questions, weak skills first, raises the difficulty tier after 3 right in a row and drops it after a wrong answer, and every 4th pick is a due review. Evidence is read from this device (saved submissions and progress), so a skill is only as complete as what this browser has seen; the teacher heat map is computed in the browser from `getResults`. There is no mastery backend action.
+
+### Command palette and design tokens
+
+One palette component (`js/views/widgets/command-palette.js`) serves teachers (`js/views/admin/palette.js`), students (`js/views/palette-student.js`, loaded on first Ctrl/Cmd+K) and the Chem Scheduler (`openCommandPalette(...)` in `js/views/scheduler/admin.js`). Items are `{ id, label, kind, icon?, sub?, keywords?, target }` built by `palette-index.js`, ranked by `fuzzy.js`, with recent items and pins kept in storage. Palette and shortcut styles are in `css/palette.css`.
+
+Design tokens added since 8.0 (all in `css/base.css`, light and dark): the paper tokens (above) and the sketch tokens `--sketch-paper`, `--sketch-grid`, `--sketch-axis`, `--sketch-note` (drawing surface and the teacher's red markup), next to the 8.0 event pastels, grid line and segmented control tokens. Per-feature styles are separate lazy sheets in `css/` (`gradebook`, `skills`, `study`, `portfolio`, `lab`, `live-session`, `guardians`, `planner`, `item-analysis`, `explorer`, `palette`, `sci-input`). The shared component library and the `/styleguide` page are described in `docs/DESIGN.md`.
+
 ## data-testids
 
 Tests depend on these. Keep existing ones when changing a view; rename only together with every test that uses them.
@@ -502,11 +578,13 @@ Tests depend on these. Keep existing ones when changing a view; rename only toge
 - Never put test content or student input into `innerHTML`. Use `h()`, `richText()` or `textContent`. The only HTML strings allowed are output of helpers that escape their input (`formulaToHTML`, `configToHTML`, `chartSvg`, `escapeHtml`); `test/unit/xss.test.mjs` feeds hostile input to every one and to every type's `format`, `keyText` and `toPdf`, and checks every `html:` and `innerHTML` call site.
 - CSP (`index.html` meta): `default-src 'self'`; scripts only from self, cdnjs and accounts.google.com; `connect-src` self, script.google.com, script.googleusercontent.com, oauth2.googleapis.com, raw.githubusercontent.com; styles from self, Google Fonts, cdnjs, accounts.google.com plus inline styles; `worker-src 'self'`; `manifest-src 'self'`. No inline scripts, so the version stamp is written by `npm run stamp:version`. E2E mocks must use a host the CSP allows (`https://script.google.com/...`).
 - Backend: tokens verified on every student and admin call; `text_()` on every user cell; per-sender and global rate limits; constant-time `ADMIN_KEY` compare with lockout; error text never reaches the client.
+- Extension hook: `doPost` calls a global `apiAdmin_<action>(body, auth)` after the admin check, or `apiPublic_<action>(body)` with no check, before answering `unknown_action`. Script properties used by 8.1: `CSP_SECRET` (Chem Scheduler links, created on first use), `GUARDIAN_SECRET` (guardian link signing, created on first use), `SITE_URL` (links in emails). Scopes in `appsscript.json` gained `classroom.guardianlinks.students.readonly` (guardian import).
+
 - Admin identity: Google only. Demo admin is impossible when a client ID is configured.
 
 ## Theming and design
 
-- `css/base.css` defines every colour, spacing, radius and motion value as a custom property on `:root`. Accents: `:root[data-accent="navy|blue|violet|teal|green|orange|rose"]`; dark mode: `:root[data-theme="dark"]`. Views never use raw hex (a unit test rejects it): use tokens (`--primary`, `--primary-soft`, `--primary-ink`, `--on-primary`, `--brand-teal` for fills and `--brand-teal-ink` for teal text, `--text-muted`, `--bg-sunken`, ...). Contrast of every text and surface pair is asserted by `test/unit/v2-contrast.test.mjs`; the axe scan (`test/e2e/a11y.test.mjs`) fails on any serious or critical issue in light and dark at 360 and 1366 px.
+- `css/base.css` defines every colour, spacing, radius and motion value as a custom property on `:root`. Accents: `:root[data-accent="navy|blue|violet|teal|green|orange|rose"]`; dark mode: `:root[data-theme="dark"]`. Views never use raw hex (a unit test rejects it): use tokens (`--primary`, `--primary-soft`, `--primary-ink`, `--on-primary`, `--brand-teal` for fills and `--brand-teal-ink` for teal text, `--text-muted`, `--bg-sunken`, ...). Contrast of every text and surface pair is asserted by `test/unit/contrast-tokens.test.mjs`; the axe scan (`test/e2e/a11y.test.mjs`) fails on any serious or critical issue in light and dark at 360 and 1366 px.
 - Motion tokens: `--dur-fast` 120ms, `--dur-base` 200ms, `--dur-slow` 320ms, `--stagger-step` 40ms, `--dur-theme` 400ms, `--ease*`. No ad-hoc timings. Every animation is off under reduced motion (OS setting or the app switch); JS asks `prefersReducedMotion()` and nothing else.
 - Design rules, brand and copy: `docs/DESIGN.md`. Copy is plain and short, sentence case, no exclamation marks, no emoji.
 - Accessibility: icon-only buttons and links keep an `aria-label` when their text is hidden at narrow widths; scrollable table wrappers are focusable regions; every drag or pointer widget has a keyboard path (`test/e2e/a11y.test.mjs`).
@@ -517,4 +595,6 @@ Tests depend on these. Keep existing ones when changing a view; rename only toge
 - `npm test`: unit tests (`test/unit/*.test.mjs`), including the Apps Script vm harness (`backend-*.test.mjs`), the type conformance and XSS suites, contrast, changelog and version-stamp checks.
 - `npm run test:smoke`: boot smoke test (`test/e2e/smoke.test.mjs`): landing, admin, admin gate and the demo test load with no browser errors and leave the boot loader within 5 s. Run it after any change to `index.html`, `js/app.js` or an import list.
 - `npm run test:e2e`: every browser test, one file at a time. `npm run test:all` runs both. `npm run validate:tests` checks the bundled tests and the catalog.
+- Layout coverage (#61): `console-layout.test.mjs` (every type at five widths in light and dark, split at 880px, panel widths, sticky bar, map, timer centring and Hide, matching, hotspot pins after rotation, Reference pane, multipart `3A` labels for students, in the Student view panel and in the outline), `builder-layout.test.mjs` (rail, title bar, foldable setup, Student view, phone drawer), `student-layout.test.mjs` (1920px fill, feedback page, 360px), `console-a11y.test.mjs` and `console-theme.test.mjs`. The hotspot coordinate text (`Circle: (31%, 32%)`) is asserted in `qtype-hotspot.test.mjs`.
+- CI (`.github/workflows/ci.yml`): one run per push; a `checks` job (unit tests, `validate:tests`, generated files) and four e2e shards balanced by `test/e2e/durations.json` (`scripts/ci-shard.mjs`, run by `scripts/ci-e2e.mjs`, which re-runs a failed file once and reports flaky tests in the step summary). `withSession` saves `test-results/<file>-L<line>.png` and `.html` when a test body throws; set `CW_SHOTS_DIR` to save screenshots from `student-layout.test.mjs`. Run any file in shards locally with `node --test --test-shard=1/2 <file>`.
 - E2E helpers (`test/e2e/helpers.mjs`): `startEnv`, `newSession` (mock backend at `GAS_URL`, console error capture, service workers blocked by default), `withSession` (fails when the page logged an error), `signIn`, `startTest`, `createMockBackend`, admin helpers.
