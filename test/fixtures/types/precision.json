@@ -1,0 +1,34 @@
+{
+  "question": {
+    "id": "precision-1",
+    "type": "precision",
+    "text": "Each target shows where four darts landed. For every target, say whether the throws are accurate, precise, both or neither.",
+    "points": 4,
+    "mode": "classify",
+    "targets": [
+      { "hits": [[0.05, 0.02], [-0.04, 0.06], [0.02, -0.05], [-0.03, -0.03]] },
+      { "hits": [[0.6, 0.52], [0.66, 0.58], [0.58, 0.62], [0.64, 0.5]] },
+      { "hits": [[0.6, 0], [-0.6, 0.05], [0, 0.65], [0.02, -0.6]] },
+      { "hits": [[0.7, 0.6], [-0.1, 0.8], [0.5, -0.2], [0.2, 0.3]] }
+    ],
+    "explanation": "Accurate means close to the bullseye on average. Precise means the hits are close to each other."
+  },
+  "correct": {
+    "0": { "accurate": true, "precise": true },
+    "1": { "accurate": false, "precise": true },
+    "2": { "accurate": true, "precise": false },
+    "3": { "accurate": false, "precise": false }
+  },
+  "wrong": {
+    "0": { "accurate": false, "precise": false },
+    "1": { "accurate": true, "precise": false },
+    "2": { "accurate": false, "precise": true },
+    "3": { "accurate": true, "precise": true }
+  },
+  "partial": {
+    "0": { "accurate": true, "precise": true },
+    "1": { "accurate": false, "precise": true },
+    "2": { "accurate": true, "precise": false },
+    "3": { "accurate": true, "precise": true }
+  }
+}

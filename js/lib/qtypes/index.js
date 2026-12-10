@@ -47,3 +47,7 @@ import './open.js';
 import './trend.js';
 import './polarity.js';
 import './imf.js';
+import './instrument.js';
+import './density.js';
+import './percenterror.js';
+import './precision.js';
