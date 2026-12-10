@@ -492,7 +492,7 @@ test('7.6.x backend: a student loads the week, books and cancels with only the f
 });
 
 // ---------- the redeploy banner says what an older backend is missing (#67) ----------
-test('the admin redeploy banner lists what a 7.6.x backend lacks (the photo) and says everything else keeps working', async () => {
+test('the admin redeploy banner lists what a 7.6.x backend lacks (8.0 photos, then the 8.1 features) and says everything else keeps working', async () => {
   const s = await newSession(env);
   try {
     await s.context.route(/script\.google\.com\/macros\/s\/TEST\/exec\?.*action=ping/, (route) => route.fulfill({ status: 200, contentType: 'application/json',
@@ -502,6 +502,6 @@ test('the admin redeploy banner lists what a 7.6.x backend lacks (the photo) and
     const banner = s.page.locator(tid('version-banner'));
     await banner.waitFor();
     assert.match(await banner.textContent(), /backend is version 7\.6\.2/);
-    assert.match(await banner.locator(tid('version-banner-missing')).textContent(), /^Not updated yet: profile photos in Chem Scheduler\. Everything else keeps working\.$/);
+    assert.match(await banner.locator(tid('version-banner-missing')).textContent(), /^Not updated yet: profile photos in Chem Scheduler; the gradebook, .*Chem Scheduler preset locations.*\. Everything else keeps working\.$/);
   } finally { await s.close(); }
 });
