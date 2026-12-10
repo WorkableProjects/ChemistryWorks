@@ -193,7 +193,7 @@ export function render(root, ctx, params = {}) {
   function openBooking(t, trigger) {
     trigger.setAttribute('aria-pressed', 'true');
     const topic = h('input', { class: 'cs-input', id: 'cs-topic', required: true, maxlength: 120,
-      value: params.testId ? `Help after test ${params.testId}` : '' });
+      value: params.topic || (params.testId ? `Help after test ${params.testId}` : '') });
     const note = h('textarea', { class: 'cs-textarea', id: 'cs-note', maxlength: 360 });
     const topicField = h('div', { class: 'cs-field' }, h('label', { class: 'cs-label', for: 'cs-topic' }, 'Topic'), topic);
     const err = h('p', { class: 'cs-error', role: 'alert' });

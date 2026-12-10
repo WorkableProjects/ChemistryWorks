@@ -61,7 +61,8 @@ export function assignmentRow(ctx, a, { now = Date.now() } = {}) {
       h('span', { class: 'row__title' }, a.title || a.testCode),
       h('span', { class: 'row__meta' }, meta),
       chipEl(c, `assignment-chip-${a.id}`)),
-    h('div', { class: 'row__actions' }, locked || done ? null
+    h('div', { class: 'row__actions' }, !done && dueOf(a) != null ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', dataset: { testid: `assignment-study-${a.id}` }, 'aria-label': `Study plan for ${a.title || a.testCode}`,
+      on: { click: () => ctx.navigate('study', { code: String(a.testCode).toUpperCase() }) } }, 'Study') : null, locked || done ? null
       : h('button', { type: 'button', class: 'btn btn--primary btn--sm', dataset: { testid: `assignment-open-${a.id}` },
         on: { click: () => ctx.openTest(a.testCode, { modes: a.modes, mode: a.lastMode || (a.modes && a.modes[0]) || null }) } },
       a.percentDone > 0 ? 'Continue' : 'Open', icon('right', { size: 14 }))));

@@ -9,6 +9,7 @@ import { testExtrasPanel } from '../test-extras.js';
 import { field, switchEl, debounce, iconButton } from '../common.js';
 import { S, confirmDialog, sectionSummary, sectionTitleOf } from './state.js';
 import { renderList } from './questions.js';
+import { correctionsSetting } from '../portfolio-admin.js';
 
 /** The "Test settings" card: code, title, limits and the on/off options. */
 export function settingsCard(bc) {
@@ -56,6 +57,7 @@ export function settingsCard(bc) {
       sw('requireAllQuestions', 'All questions required', 'Students must answer every question before they can submit. Or mark single questions Required below.', false)),
     S.test.gameMode ? (gameOptionsPanel(S.test, changed) || null) : null,
     testExtrasPanel(S.test, changed, ctx),
+    correctionsSetting(S.test, changed),
   );
 }
 

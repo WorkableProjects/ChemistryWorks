@@ -1,0 +1,65 @@
+/* Study hub: upcoming tests, plan, practice test console, mistake notebook, weekly goal. Tokens only. */
+
+.study { gap: var(--space-5); }
+.study-body { display: flex; flex-direction: column; gap: var(--space-5); }
+.study .btn, .study .select, .study .input { min-height: 44px; }
+.study input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--primary); }
+.study-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.study-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.study-form .field-error { flex-basis: 100%; margin: 0; }
+.study-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.study-actions { gap: var(--space-2); }
+
+.study-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); }
+.study-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.study-card__main { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.study-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+.study-goal { display: flex; flex-direction: column; gap: var(--space-2); }
+.study-goal__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.study-goal__text { color: var(--text); font-weight: 500; }
+
+.study-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.study-day { padding: var(--space-3) var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.study-day.is-today { border-color: var(--primary-line); background: var(--primary-soft); }
+.study-day__title { margin: 0 0 var(--space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 16px; font-weight: 600; color: var(--text); }
+.study-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.study-task { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; }
+.study-task__label { display: flex; align-items: center; gap: var(--space-3); flex: 1 1 220px; min-width: 0; cursor: pointer; color: var(--text); }
+.study-task.is-done .study-task__label span { color: var(--text-muted); text-decoration: line-through; }
+.study-task__min { color: var(--text-muted); font-size: 13px; font-family: var(--font-mono); }
+
+/* Mistake notebook */
+.nb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.nb-item { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.nb-item__src { margin: 0; font-size: 13px; color: var(--text-muted); }
+.nb-item__q { color: var(--text); overflow-wrap: anywhere; }
+.nb-item__ans { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2) var(--space-4); margin: 0; }
+.nb-item__ans dt { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.nb-item__ans dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+
+/* Practice test console */
+.pt { display: flex; flex-direction: column; gap: var(--space-4); }
+.pt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); position: sticky; top: 0; z-index: 2; }
+.pt-title { margin: 0; font-size: 20px; font-weight: 500; color: var(--text); }
+.pt-timer { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; color: var(--text); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--radius-control); }
+.pt-layout { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
+@media (min-width: 900px) { .pt-layout { grid-template-columns: 180px 1fr; align-items: start; } }
+.pt-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pt-nav__btn { min-width: 44px; min-height: 44px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); font-weight: 600; cursor: pointer; }
+.pt-nav__btn.is-answered { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary-ink); }
+.pt-nav__btn.is-current { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pt-nav__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pt-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pt-stage { padding: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.pt-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.pt-result { display: flex; flex-direction: column; gap: var(--space-4); }
+.pt-reviews { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.pt-review { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); border-left-width: 4px; }
+.pt-review.is-right { border-left-color: var(--success); }
+.pt-review.is-wrong { border-left-color: var(--danger, var(--warning)); }
+.pt-review__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.pt-review__why { margin: 0; color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) { .study * { transition: none !important; animation: none !important; } }
+.study-muted { color: var(--text-muted); }

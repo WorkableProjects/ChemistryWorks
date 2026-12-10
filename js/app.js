@@ -49,6 +49,8 @@ const VIEWS = {
   csadmin: () => import('./views/scheduler/admin.js'),
   apps: () => import('./views/apps.js'),
   skills: () => import('./views/skills.js'),
+  study: () => import('./views/study.js'),
+  portfolio: () => import('./views/portfolio.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -102,9 +104,11 @@ function navigate(view, params = {}) {
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'skills') setUrl({ view: 'skills' });
+  else if (view === 'study') setUrl({ view: 'study', code: params.code || null });
+  else if (view === 'portfolio') setUrl({ view: 'portfolio' });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
   else if (view === 'csadmin') setUrl({ view: 'csadmin' });
-  else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
+  else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null, topic: params.topic || null });
   else if (view === 'landing') {
     // A signed-out visit to the scheduler keeps its address, so signing in returns there.
     const sp = new URLSearchParams(location.search);
@@ -324,7 +328,7 @@ function googleGateModal({ notice = '' }) {
 
 // ?view=scheduler&from=test&id=<testId> (Book tutoring) and #sessions (My sessions).
 function schedulerParams(params) {
-  return { testId: params.get('from') === 'test' ? params.get('id') || '' : '', tab: location.hash === '#sessions' ? 'sessions' : 'week' };
+  return { testId: params.get('from') === 'test' ? params.get('id') || '' : '', topic: (params.get('topic') || '').slice(0, 120), tab: location.hash === '#sessions' ? 'sessions' : 'week' };
 }
 
 function start() {
@@ -333,6 +337,9 @@ function start() {
 
   if (params.get('admin') === 'true') return adminGate();
 
+  // The study hub keeps its own &code= (the test it plans for), so it is checked before a plain ?code= link.
+  if (params.get('view') === 'study' && getUser()) return navigate('study', { code: code ? normalizeCode(code) : '' });
+  if (params.get('view') === 'portfolio' && getUser()) return navigate('portfolio');
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
   if (params.get('view') === 'skills' && getUser()) return navigate('skills');
@@ -348,7 +355,9 @@ onAuthChange((user) => {
   const sp = new URLSearchParams(location.search);
   const code = sp.get('code');
   toast(`Signed in as ${user.name}`, { type: 'success' });
-  if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
+  if (sp.get('view') === 'study') navigate('study', { code: code ? normalizeCode(code) : '' });
+  else if (sp.get('view') === 'portfolio') navigate('portfolio');
+  else if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
   else if (code) openTest(code);
   else navigate('landing');
 });

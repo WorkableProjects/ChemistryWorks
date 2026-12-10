@@ -52,6 +52,21 @@ export async function loadCatalog(fetchImpl = fetch) {
 }
 
 /**
+ * Tag names for a bundled (or draft) test, which has no server to send a `tagIndex`: the test file may carry
+ * `tagIndex: { [id]: { name, color } }` or `tagDefs: [{ id, name, color }]`. -> { [id]: { name, color } }
+ */
+export function bundledTagIndex(raw) {
+  const out = {};
+  const put = (id, e) => {
+    const name = e && typeof e.name === 'string' ? e.name.trim() : '';
+    if (typeof id === 'string' && id && name) out[id] = { name, color: e && typeof e.color === 'string' ? e.color : 'gray' };
+  };
+  if (raw && raw.tagIndex && typeof raw.tagIndex === 'object' && !Array.isArray(raw.tagIndex)) for (const [id, e] of Object.entries(raw.tagIndex)) put(id, e);
+  if (raw && Array.isArray(raw.tagDefs)) for (const d of raw.tagDefs) put(d && d.id, d);
+  return out;
+}
+
+/**
  * Resolve a test by code.
  * Returns { test, source: 'bundled'|'published'|'draft' } or throws Error with a student-friendly message.
  */
@@ -74,6 +89,7 @@ export async function loadTest(code, { config, includeDrafts = false, fetchImpl 
     }
   }
   if (!raw) throw new Error(`No test found with code “${c}”. Check the code with your teacher.`);
+  if (source !== 'published') rememberTagIndex(c, bundledTagIndex(raw));
 
   const test = normalizeTest(raw);
   const { valid, errors } = validateTest(test);

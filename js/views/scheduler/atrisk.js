@@ -7,15 +7,18 @@ import { ensureCss } from '../../lib/css-loader.js';
 import { adminCall } from '../../lib/api.js';
 import { adminKey } from '../../lib/admin-session.js';
 import { fmtWhen } from '../../lib/cs-time.js';
+import { stalledPanel } from '../admin/portfolio-admin.js';
 
 export const schedulerLink = () => new URL('?view=scheduler', location.origin + location.pathname.replace(/[^/]*$/, '')).href;
 
 export function renderAtRisk(host, ctx) {
   ensureCss('scheduler');
+  ensureCss('portfolio');
   const body = h('div', {}, h('div', { class: 'cs-empty', 'aria-busy': 'true' }, 'Loading…'));
   mount(host, h('section', { class: 'cs csa' }, h('div', { class: 'csa-inner' },
     h('div', {}, h('h1', { 'data-view-title': '' }, 'At-risk students'),
-      h('p', { class: 'cs-meta' }, 'Students with repeated F to D+ scores (or below the pass mark) in their recent assignments.')), body)));
+      h('p', { class: 'cs-meta' }, 'Students with repeated F to D+ scores (or below the pass mark) in their recent assignments.')), body),
+    stalledPanel(ctx)));
   adminCall('csAtRiskList', {}, { gasUrl: ctx.config.GAS_WEB_APP_URL, adminKey: adminKey() }).then((r) => {
     if (!host.isConnected) return;
     if (!r.ok) { mount(body, h('div', { class: 'cs-empty cs-panel' }, r.error === 'unknown_action' ? 'Update the Apps Script backend to see this list.' : 'Could not load the list. Try again later.')); return; }
