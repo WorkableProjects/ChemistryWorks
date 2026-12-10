@@ -94,6 +94,8 @@ export function render(root, ctx, params = {}) {
       on: { click: (e) => { e.preventDefault(); ctx.navigate('profile'); } } }, icon('user', { size: 16 }), 'Profile'),
     h('a', { href: '?view=skills', class: 'btn btn--subtle btn--sm', dataset: { testid: 'skills-link' },
       on: { click: (e) => { e.preventDefault(); ctx.navigate('skills'); } } }, icon('chart', { size: 16 }), 'My skills'),
+    h('a', { href: '?view=join', class: 'btn btn--subtle btn--sm', dataset: { testid: 'join-live-link' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('join'); } } }, icon('monitor', { size: 16 }), 'Join a live session'),
     h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
     hubOn ? bellEl : null, themeControl());
 

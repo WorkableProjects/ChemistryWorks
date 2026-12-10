@@ -9,6 +9,7 @@
 //   results  params: { test, grade, payload, submission, preview?: boolean }
 // feedback params: { payload } (a past submission from getLocalResults()) | { test, source, status, canRetake, practiceOnly }
 // submitted params: { test, source, status, canRetake } (submitted, not released yet)
+//   join     params: { code? }              (student joins a live class session)
 //   admin    params: {}                     (ChemWorks teacher panel)
 //   apps     params: {}                     (teacher app launcher: ChemWorks or Chem Scheduler)
 //   csadmin  params: { fromApps?: boolean } (Chem Scheduler calendar for tutors, owners and viewers)
@@ -49,6 +50,7 @@ const VIEWS = {
   csadmin: () => import('./views/scheduler/admin.js'),
   apps: () => import('./views/apps.js'),
   skills: () => import('./views/skills.js'),
+  join: () => import('./views/join.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -102,6 +104,7 @@ function navigate(view, params = {}) {
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
   else if (view === 'skills') setUrl({ view: 'skills' });
+  else if (view === 'join') setUrl({ view: 'join', code: params.code || null });
   else if (view === 'class') setUrl({ view: 'class', id: params.id });
   else if (view === 'csadmin') setUrl({ view: 'csadmin' });
   else if (view === 'scheduler') setUrl({ view: 'scheduler', from: params.testId ? 'test' : null, id: params.testId || null });
@@ -109,7 +112,9 @@ function navigate(view, params = {}) {
     // A signed-out visit to the scheduler keeps its address, so signing in returns there.
     const sp = new URLSearchParams(location.search);
     const keep = !getUser() && (sp.get('view') === 'scheduler' || onSchedulerPath());
-    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : { code: params.code || null });
+    // Likewise a signed-out visit to a live session link (?view=join&code=...).
+    const keepJoin = !getUser() && sp.get('view') === 'join';
+    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : keepJoin ? { view: 'join', code: sp.get('code') } : { code: params.code || null });
   }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
   window.scrollTo({ top: 0 });
@@ -333,6 +338,7 @@ function start() {
 
   if (params.get('admin') === 'true') return adminGate();
 
+  if (params.get('view') === 'join' && getUser()) return navigate('join', { code: params.get('code') || '' });
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
   if (params.get('view') === 'skills' && getUser()) return navigate('skills');
@@ -349,6 +355,7 @@ onAuthChange((user) => {
   const code = sp.get('code');
   toast(`Signed in as ${user.name}`, { type: 'success' });
   if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
+  else if (sp.get('view') === 'join') navigate('join', { code: sp.get('code') || '' });
   else if (code) openTest(code);
   else navigate('landing');
 });

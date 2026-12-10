@@ -43,6 +43,8 @@ registerNavItem({ id: 'gradebook', label: 'Gradebook', icon: 'sheet', group: 'cl
 registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'classes',
   render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
 registerNavItem({ id: 'mastery', label: 'Skills heat map', icon: 'chart', group: 'classes', render: (host, ctx, o) => renderMastery(host, ctx, o) });
+registerNavItem({ id: 'livesession', label: 'Live session', icon: 'monitor', group: 'assess',
+  render: (host, ctx, o) => { let stop; import('./admin/live-session.js').then((m) => { if (host.isConnected) stop = m.renderLiveSession(host, ctx, o); }); return () => stop?.(); } });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
 
 /* ---------------------------------------------------------------------------------------------------------------
