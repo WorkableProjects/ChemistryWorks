@@ -11,8 +11,10 @@ import { isAnswered } from '../../lib/grading.js';
 import { groupQuestions } from '../../lib/sections.js';
 import { load } from '../../lib/storage.js';
 import { openAttempt } from '../../lib/attempt.js';
-import { referencePane } from '../reference-pane.js';
+import { referencePane, explorerContent } from '../reference-pane.js';
 import { toolsFor } from '../tools/tools-config.js';
+import { comfortToolsFor } from '../tools/comfort-model.js';
+import { createComfort, installQuestionClock } from '../tools/comfort.js';
 import { calculatorPanel } from '../tools/calculator.js';
 import { constantsPanel } from '../tools/constants-tab.js';
 import { normalizeScratchMap } from '../tools/scratch-model.js';
@@ -54,7 +56,7 @@ function createRuntime(ctx, params, user) {
   return {
     test, ctx, params, user, preview, attempt, groups, ordered, total: ordered.length, sectionOfQ, headerFor, byId, state,
     limitSec: test.timeLimitMinutes ? Number(test.timeLimitMinutes) * 60 : 0,
-    tools: toolsFor(test, { accommodations: user.accommodations }),
+    tools: { ...toolsFor(test, { accommodations: user.accommodations }), ...comfortToolsFor(test, user.accommodations?.comfort || test.instance?.comfortAcc) },
     answeredCount: () => ordered.reduce((n, q) => n + (isAnswered(q, state.answers[q.id]) ? 1 : 0), 0),
     submitModal: null,
     shortcutsModal: null,
@@ -97,6 +99,9 @@ function mountRunner(root, rt) {
   const extraTabs = [];
   if (rt.tools.calculator) extraTabs.push({ id: 'tool-calc', title: 'Calculator', build: calculatorPanel });
   if (rt.tools.constants) extraTabs.push({ id: 'tool-constants', title: 'Units & constants', build: constantsPanel });
+  // The test's own explorer reference (with a starting molecule and prompts) replaces the plain one.
+  const ownExplorer = (test.references || []).some((r) => r && r.type === 'explorer');
+  if (rt.tools.explorer && !ownExplorer) extraTabs.push({ id: 'tool-explorer', title: 'Explorer', build: () => explorerContent({}) });
   rt.refPane = referencePane(test, { storageKey: `refpane:${test.code}`, extraTabs });
   // Teacher announcement shown above the questions (dismissible); late-work notice when in the late window.
   const announceEl = test.announcement && String(test.announcement).trim()
@@ -142,6 +147,8 @@ export function render(root, ctx, params = {}) {
   mountRunner(root, rt);
   const removeListeners = installListeners(rt);
   const removeViewport = installViewportHelpers(rt);
+  const stopQuestionClock = installQuestionClock(rt);
+  rt.comfort = createComfort(rt);
 
   // The question map is a pop-up from the bottom bar (exam console), so it starts closed.
   rt.applyMode();
@@ -160,6 +167,8 @@ export function render(root, ctx, params = {}) {
     rt.stopTimer();
     removeListeners();
     removeViewport();
+    rt.comfort?.destroy();
+    stopQuestionClock();
     rt.stopMoving();
     stopPersistence();
     rt.attempt.destroy();

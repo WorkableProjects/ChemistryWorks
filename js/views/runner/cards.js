@@ -101,7 +101,7 @@ function buildCard(rt, api, q, i) {
     },
   });
   const noteRow = h('div', { class: 'q-flagnote', hidden: true, dataset: { testid: 'flag-note-row' } }, noteInput);
-  const readAloud = tools.readAloud ? readAloudButton({ getText: () => questionSpeech(q) }) : null;
+  const readAloud = readAloudButton({ getText: () => questionSpeech(q), getRate: () => rt.speechRate || 1 }); // shown only while the tool is on
   const el = h('section', {
     class: 'q-card', tabindex: '-1', 'aria-label': `Question ${i + 1} of ${total}`,
     dataset: { testid: 'question-card', questionId: q.id },
@@ -127,18 +127,22 @@ function buildCard(rt, api, q, i) {
   el.querySelector('.q-text').id = `qt-${q.id}`;
   // Multipart parts are separate items numbered like the question: 3A, 3B, …
   el.querySelectorAll('.mp-part__label').forEach((lab, k) => { lab.textContent = `${i + 1}${String(lab.dataset.letter || String.fromCharCode(97 + k)).toUpperCase()}`; });
-  const marks = tools.highlighter ? marksBar({
+  // The marks bar is always built; it hides itself unless the highlighter or the eliminator is on for this student.
+  const marks = marksBar({
     card: el, qid: q.id, getStruck: () => state.struck[q.id] || [],
     setStruck: (ids) => { if (ids.length) state.struck[q.id] = ids; else delete state.struck[q.id]; rt.persist(true); },
-  }) : null;
-  if (marks) widget.el.before(marks.el);
+    getHighlights: () => state.highlights[q.id] || [],
+    setHighlights: (list) => { if (list.length) state.highlights[q.id] = list; else delete state.highlights[q.id]; rt.persist(true); },
+    features: () => ({ highlight: !!tools.highlighter, eliminate: !!tools.eliminator }),
+  });
+  widget.el.before(marks.el);
   const pad = tools.scratchpad ? scratchpad({
     qid: q.id, get: () => state.scratch[q.id],
     set: (v) => { const n = normalizeScratch(v); if (isEmptyScratch(n)) delete state.scratch[q.id]; else state.scratch[q.id] = n; rt.persist(true); },
   }) : null;
   if (pad) footRow.before(pad.el);
   const card = {
-    q, i, el, widget,
+    q, i, el, widget, marks,
     refresh() {
       const ans = state.answers[q.id];
       widget.refresh(ans);
@@ -151,7 +155,8 @@ function buildCard(rt, api, q, i) {
       flagBtn.classList.toggle('is-flagged', flagged);
       noteRow.hidden = !flagged;
       if (noteInput.value !== (state.flagNotes[q.id] || '')) noteInput.value = state.flagNotes[q.id] || '';
-      marks?.refresh();
+      marks.refresh();
+      if (readAloud) readAloud.el.hidden = !tools.readAloud;
       pad?.refresh();
     },
   };

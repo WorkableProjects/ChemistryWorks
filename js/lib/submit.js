@@ -57,7 +57,20 @@ export function cleanFlagNotes(raw) {
   return Object.keys(out).length ? out : null;
 }
 
-export function buildPayload({ test, grade, user, startedAt, submittedAt, flags } = {}) {
+/**
+ * Adds `timeSeconds` (active seconds on the question) to each response that has a time. This is the field the item analysis
+ * reads for its "Time sink" flag (js/lib/item-analysis.js). `times` is { questionId: seconds }.
+ */
+export function withQuestionTimes(responses, times) {
+  const list = Array.isArray(responses) ? responses : [];
+  if (!times || typeof times !== 'object') return list;
+  return list.map((r) => {
+    const v = r && times[r.questionId];
+    return Number.isFinite(Number(v)) && Number(v) >= 0 && v !== null && v !== '' ? { ...r, timeSeconds: Math.round(Number(v) * 10) / 10 } : r;
+  });
+}
+
+export function buildPayload({ test, grade, user, startedAt, submittedAt, flags, questionTimes, breaks } = {}) {
   const end = toDate(submittedAt);
   const start = toDate(startedAt ?? end);
   const f = flags || {};
@@ -70,7 +83,7 @@ export function buildPayload({ test, grade, user, startedAt, submittedAt, flags 
     score_achieved: Number(grade?.scoreAchieved) || 0,
     score_total: Number(grade?.scoreTotal) || 0,
     percentage: String(grade?.percentage ?? '0.00'),
-    responses: grade?.results || [],
+    responses: withQuestionTimes(grade?.results || [], questionTimes),
     needs_grading: Number(grade?.pendingCount) > 0,
     single_submission: !!test?.singleSubmission,
     // v4: per-student instance (seed, drawn pool questions) and the time limit actually applied (accommodations).
@@ -84,6 +97,8 @@ export function buildPayload({ test, grade, user, startedAt, submittedAt, flags 
       tab_switches: Number(f.tab_switches ?? f.tabSwitches) || 0,
       auto_submitted: Boolean(f.auto_submitted ?? f.autoSubmitted),
       mode: f.mode === 'scroll' ? 'scroll' : 'focus',
+      // Breaks taken with the breaks accommodation (omitted when none): the clock was stopped for these seconds.
+      ...(breaks && Number(breaks.count) > 0 ? { breaks_taken: Math.floor(Number(breaks.count)), break_seconds: Math.max(0, Math.round(Number(breaks.seconds) || 0)) } : {}),
       // The game or study mode the attempt was last in (omitted for plain tests).
       ...(typeof (f.game_mode ?? f.gameMode) === 'string' && (f.game_mode ?? f.gameMode) ? { game_mode: String(f.game_mode ?? f.gameMode).slice(0, 40) } : {}),
       // { questionId: optionalNote } for questions the student flagged for the teacher (omitted when none).

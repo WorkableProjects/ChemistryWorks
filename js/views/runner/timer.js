@@ -2,6 +2,7 @@
 // minute warnings. Calls rt.finish({ auto: true }) when a timed test runs out.
 
 import { h, icon, toast, formatDuration } from '../../ui.js';
+import { clockNow } from '../tools/comfort-model.js';
 
 /** Builds the timer elements and controls. Returns { timerEl, timerText, timerAnnouncer, tick, startTimer, stopTimer }. */
 export function createTimer(rt) {
@@ -19,7 +20,7 @@ export function createTimer(rt) {
   let lastAnnouncedMin = null;
 
   function tick(initial = false) {
-    const elapsed = (Date.now() - state.startedAt) / 1000;
+    const elapsed = (clockNow(state.breaks, Date.now()) - state.startedAt) / 1000; // a break freezes the clock
     if (!limitSec) { timerText.textContent = formatDuration(elapsed); return; }
     const rem = Math.ceil(limitSec - elapsed);
     // Calm until the last five minutes: whole minutes only, then a mm:ss countdown with a warning colour.

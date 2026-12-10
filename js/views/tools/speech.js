@@ -8,39 +8,8 @@ const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seve
 const SUB = { '₀': 0, '₁': 1, '₂': 2, '₃': 3, '₄': 4, '₅': 5, '₆': 6, '₇': 7, '₈': 8, '₉': 9 };
 const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-' };
 
-/** Split "NaCl2" into [['Na'],['Cl'],'2'] pieces, or null when it is not made only of element symbols and digits. */
-function parseFormula(word) {
-  const parts = [];
-  let i = 0;
-  while (i < word.length) {
-    const ch = word[i];
-    if (/\d/.test(ch)) {
-      const m = /^\d+/.exec(word.slice(i));
-      parts.push({ n: m[0] });
-      i += m[0].length;
-    } else if (/[A-Z]/.test(ch)) {
-      const two = word.slice(i, i + 2);
-      if (two.length === 2 && /[a-z]/.test(two[1]) && SYMBOLS.has(two)) { parts.push({ sym: two }); i += 2; } else if (SYMBOLS.has(ch)) { parts.push({ sym: ch }); i++; } else return null;
-    } else return null;
-  }
-  return parts;
-}
-
 function sayNumber(n) {
-  return n.length === 1 ? DIGIT_WORDS[Number(n)] : n.split('').map((d) => DIGIT_WORDS[Number(d)]).join(' ');
-}
-
-function sayFormula(word) {
-  const parts = parseFormula(word);
-  if (!parts || !parts.some((p) => p.sym)) return null;
-  if (parts[0].n) { // leading coefficient: "2H2" -> "two H two"
-    const rest = sayFormula(word.slice(parts[0].n.length));
-    return rest ? `${sayNumber(parts[0].n)} ${rest}` : null;
-  }
-  // Plain words with a single capital and no digit ("He", "No", "In") are not formulas.
-  const caps = (word.match(/[A-Z]/g) || []).length;
-  if (caps < 2 && !/\d/.test(word)) return null;
-  return parts.map((p) => (p.sym ? p.sym.split('').join(' ').toUpperCase() : sayNumber(p.n))).join(' ');
+  return n.split('').map((d) => DIGIT_WORDS[Number(d)]).join(' ').replace(/^one zero$/, 'ten');
 }
 
 function sayCharge(s) {
@@ -50,8 +19,42 @@ function sayCharge(s) {
   return m[1] && m[1] !== '1' ? `${sayNumber(m[1])} ${word}` : word;
 }
 
+const STATES = { aq: 'aqueous', s: 'solid', l: 'liquid', g: 'gas' };
+
+// A formula word: optional coefficient, element symbols with subscripts, bracketed groups, optional charge and state:
+// "2H2O", "Mg(OH)2", "Ca2+", "NH4+", "NaCl(aq)".
+const FORMULA = /(?<![A-Za-z0-9])(\d*)((?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+)(\d*[+-]|[+-])?(?:\s?\((aq|s|l|g)\))?(?![A-Za-z0-9])/g;
+
+function sayBody(body, chargeDigits) {
+  const parts = [];
+  const re = /([A-Z][a-z]?)(\d*)|\)(\d*)/g;
+  let m;
+  while ((m = re.exec(body))) {
+    if (m[1] !== undefined) {
+      if (!SYMBOLS.has(m[1])) return null;
+      parts.push(m[1].toUpperCase().split('').join(' '));
+      if (m[2]) parts.push(sayNumber(m[2]));
+    } else if (m[3]) parts.push(sayNumber(m[3]));
+  }
+  void chargeDigits;
+  return parts.join(' ');
+}
+
+function sayFormulaMatch(all, coef, body, charge, state) {
+  let ch = charge || '';
+  let b = body;
+  // "Ca2+": a lone element followed by digits and a sign is an ion charge, not a subscript.
+  const lone = /^([A-Z][a-z]?)(\d+)$/.exec(b);
+  if (ch && lone && /^[+-]$/.test(ch)) { b = lone[1]; ch = lone[2] + ch; }
+  const caps = (b.match(/[A-Z]/g) || []).length;
+  if (caps < 2 && !/\d/.test(b) && !ch && !coef) return all; // plain words and single letters: "He", "In", "A"
+  const spoken = sayBody(b);
+  if (spoken === null) return all;
+  return ` ${[coef ? sayNumber(coef) : '', spoken, ch ? sayCharge(ch) : '', state ? STATES[state] : ''].filter(Boolean).join(' ')} `;
+}
+
 function formulasIn(text) {
-  return text.replace(/[A-Za-z0-9]+/g, (w) => sayFormula(w) || w);
+  return text.replace(FORMULA, sayFormulaMatch);
 }
 
 function carets(t) {
@@ -80,6 +83,7 @@ export function speakableText(input) {
   let t = String(input ?? '');
   // $...$ and $$...$$ math: drop delimiters, speak the content.
   t = t.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (_, a, b) => ` ${mathToSpeech(a ?? b)} `);
+  t = t.replace(/<=>|⇌|⇄/g, ' is in equilibrium with ').replace(/-->|->|→|⟶/g, ' yields ');
   t = t.replace(/<[^>]+>/g, ' ').replace(/\*\*|__|`/g, '');
   t = t.replace(/[₀-₉]/g, (c) => ` ${DIGIT_WORDS[SUB[c]]} `);
   t = t.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/g, (m) => {
@@ -87,8 +91,10 @@ export function speakableText(input) {
     return /^\d*[+-]$/.test(s) ? ` ${sayCharge(s)} ` : ` to the ${sayNumber(s.replace('-', ''))} `;
   });
   t = carets(t);
-  t = t.replace(/(\w)\/(\w)/g, '$1 per $2').replace(/\s→\s/g, ' yields ');
+  t = t.replace(/(\w)\/(\w)/g, '$1 per $2');
+  t = t.replace(/·|\u2022/g, ' dot ').replace(/×/g, ' times ').replace(/Δ/g, ' delta ').replace(/°/g, ' degrees ');
   t = formulasIn(t);
+  t = t.replace(/\s=\s/g, ' equals ');
   return t.replace(/\s+([,.;:?!])/g, '$1').replace(/\s+/g, ' ').trim();
 }
 

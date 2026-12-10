@@ -103,6 +103,7 @@ function makeMover(rt) {
     }
     currentEl = el;
     renderMath(el);
+    cards[i].marks?.refresh(); // highlights are painted after the math is drawn
   }
 
   function goTo(target, opts = {}) {
@@ -117,6 +118,7 @@ function makeMover(rt) {
       cards[i].el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     }
     rt.updateChrome();
+    rt.trackQuestion?.(i);
     if (changed) {
       rt.persist();
       rt.announcer.textContent = `Question ${i + 1} of ${total}`;
@@ -164,6 +166,7 @@ function makeMover(rt) {
     rt.modeLabel.textContent = state.mode === 'focus' ? 'Scroll view' : 'Focus view';
     rt.modeBtn?.setAttribute('aria-label', state.mode === 'focus' ? 'Switch to scroll view' : 'Switch to focus view');
     rt.updateChrome();
+    rt.trackQuestion?.(state.index);
   }
 
   function setMode(m) {

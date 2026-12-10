@@ -7,6 +7,7 @@ import { modeSwitcher } from './mode-switcher.js';
 import { openShortcuts } from './shortcuts.js';
 
 function buildHeader(rt) {
+  rt.comfortSlot = h('div', { class: 'runner-comfort' }); // filled by tools/comfort.js
   const { test, ctx, params, user, preview, attempt, state } = rt;
   const modeLabel = h('span', { class: 'runner-hbtn__label' });
   const modeIcon = h('span', { class: 'runner-hbtn__icon' });
@@ -33,7 +34,7 @@ function buildHeader(rt) {
           e.currentTarget.textContent = hidden ? 'Show' : 'Hide';
           rt.timerHidden?.(hidden);
         } } }, 'Hide')),
-    modeBtn, navToggle, userBadge(user)],
+    rt.comfortSlot, modeBtn, navToggle, userBadge(user)],
   });
   // Calm bar under the navy header: test title, timer, and the progress bar along its bottom edge.
   const runnerBar = h('div', { class: 'runner-bar' },

@@ -37,7 +37,8 @@ import { getUser } from './auth.js';
 
 export const profileKey = (email) => `profile:${String(email || '').toLowerCase()}`;
 const lc = (e) => String(e || '').toLowerCase();
-const PREF_KEYS = ['theme', 'accent', 'avatar', 'textSize', 'density', 'reduceMotion', 'dyslexia'];
+const PREF_KEYS = ['theme', 'accent', 'avatar', 'textSize', 'density', 'reduceMotion', 'dyslexia',
+  'letterSpacing', 'lineSpacing', 'formulaScale', 'paperContrast', 'lineReader', 'focusMode', 'speechRate'];
 const MATCH_WINDOW = 5 * 60 * 1000;
 
 const subscribers = new Map(); // email -> Set<fn>

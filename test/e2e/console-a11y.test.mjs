@@ -99,6 +99,7 @@ for (const theme of ['light', 'dark']) {
 
 const mix = () => ({
   code: 'CONSOLEMIX', title: 'Console mix', description: '', timeLimitMinutes: null,
+  tools: { explorer: false }, // the explorer reference pane (on by default since 8.1) would add its own tab stops before the bottom bar
   questions: [
     { id: 'q1', type: 'mcq', text: 'Pick B', points: 1, options: opts('A', 'B', 'C'), correctAnswer: 'b' },
     { id: 'q2', type: 'mcq', text: 'Pick C', points: 2, options: opts('A', 'B', 'C'), correctAnswer: 'c' },

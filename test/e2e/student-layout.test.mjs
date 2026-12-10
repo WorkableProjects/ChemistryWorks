@@ -22,7 +22,8 @@ const LONG = 'A long paragraph of prompt text that goes on and on so the line le
 
 const CODE = 'LAYOUT1';
 const layoutTest = () => ({
-  code: CODE, title: 'Layout', description: '', timeLimitMinutes: null, gameMode: true, showResults: true, showCorrectAnswers: true,
+  code: CODE, title: 'Layout', description: '', timeLimitMinutes: null, tools: { explorer: false }, // these tests measure the full-width console, so no reference pane
+  gameMode: true, showResults: true, showCorrectAnswers: true,
   questions: [
     { id: 'q1', type: 'mcq', text: LONG, points: 1, options: opts('Na', 'K', 'Li', 'Rb'), correctAnswer: 'b', explanation: 'K is potassium.' },
     { id: 'q2', type: 'mcq', text: 'Which statement describes the long option?', points: 1, correctAnswer: 'a',

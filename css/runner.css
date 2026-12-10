@@ -596,3 +596,63 @@ body[data-view="runner"] #app.view-enter { animation-fill-mode: backwards; }
 :root[data-motion="reduce"] .runner .opt, :root[data-motion="reduce"] .nav-tile, :root[data-motion="reduce"] .runner-qnav .icon, :root[data-motion="reduce"] .runner .btn, :root[data-motion="reduce"] .runner-timer { transition: none; }
 :root[data-motion="reduce"] .runner--focus .q-card.is-entering-next, :root[data-motion="reduce"] .runner--focus .q-card.is-entering-prev { transform: none; opacity: 1; }
 :root[data-motion="reduce"] .nav-tile.is-pop, :root[data-motion="reduce"] .q-help { animation: none; }
+
+/* ---------- Comfort options (#94): focus mode, reading options, line reader, high-contrast paper, breaks ---------- */
+.runner-comfort { display: contents; }
+.tool-marks[hidden], .tool-btn[hidden], .tool-read[hidden], .runner-comfort [hidden] { display: none; }
+.runner-comfort .runner-hbtn.is-spent { opacity: 0.6; }
+/* With the break button the right-hand group is wider; keep the centred clock clear of it. */
+@media (min-width: 1200px) and (max-width: 1499.98px) { .runner:has([data-testid="break-btn"]:not([hidden])) .runner-clock { left: 40%; } }
+.q-tf__btn.is-struck span:last-child { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.6; }
+
+/* The prompt rule above fixes letter spacing and line height for the ruled lines; the comfort variables take over from it. */
+.runner .q-prompt .q-text { letter-spacing: var(--cw-letter, 0); }
+html[data-dyslexia="1"] .runner .q-prompt .q-text { letter-spacing: max(var(--cw-letter, 0em), 0.05em); }
+/* Reading options. The variables are set on .runner by tools/comfort.js and only when the student turned them on. */
+.runner .opt__text, .runner .q-tf__btn, .runner .q-hintbox__text, .runner .q-section__instr { letter-spacing: var(--cw-letter, normal); line-height: var(--cw-line, inherit); }
+.runner .q-text, .runner .opt__text { word-spacing: calc(var(--cw-letter, 0em) * 3); }
+.runner .katex { font-size: calc(1.21em * var(--cw-formula, 1)); }
+html[data-dyslexia="1"] .runner { --font-body: 'Comic Sans MS', 'Comic Neue', Verdana, system-ui, sans-serif; --font-serif: 'Comic Sans MS', 'Comic Neue', Verdana, system-ui, sans-serif; }
+html[data-dyslexia="1"] .runner .opt__text { letter-spacing: max(var(--cw-letter, 0em), 0.05em); line-height: var(--cw-line, 1.8); }
+
+/* High-contrast paper: one plain surface, strong ink, no ruled lines. */
+.runner--contrast { --paper: var(--bg-elev); --paper-2: var(--bg-elev); --paper-rule: var(--border-strong); --paper-margin: transparent; --paper-ink: var(--text); }
+.runner--contrast .q-prompt, .runner--contrast .q-text { background-image: none; color: var(--text); }
+
+/* Focus mode: only the question and Back / Next. */
+.runner--calm .runner-top, .runner--calm .ref-pane, .runner--calm .runner-announcement, .runner--calm .tool-marks, .runner--calm .scratch,
+.runner--calm .q-answerfoot, .runner--calm .q-flagnote, .runner--calm .q-extras, .runner--calm .q-section, .runner--calm .q-card__sub,
+.runner--calm .runner-footer__status, .runner--calm .runner-footer__center, .runner--calm .runner-footer__hint, .runner--calm [data-testid="submit-btn"],
+.runner--calm [data-testid="review-btn"], .runner--calm .runner-preview { display: none; }
+.runner--calm .runner-footer__inner { justify-content: flex-end; }
+.cw-calm-exit { position: fixed; top: 12px; right: 12px; z-index: 40; background: var(--bg-elev); border: 1px solid var(--border-strong); }
+.cw-calm-exit[hidden] { display: none; }
+
+/* Comfort panel */
+.cw-panel { position: fixed; top: 64px; right: 12px; z-index: 60; width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 140px); overflow: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--bg-elev); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.cw-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cw-panel__title { margin: 0; font-family: var(--font-display); font-size: 16px; }
+.cw-row { display: flex; flex-direction: column; gap: 4px; }
+.cw-row__label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+.cw-row__hint { margin: 0; font-size: 13px; color: var(--text-muted); }
+.cw-check { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.cw-check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.cw-range { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; }
+.cw-range input { flex: 1; min-width: 0; accent-color: var(--primary); }
+.cw-range__out { min-width: 56px; text-align: right; font-weight: 500; color: var(--text-muted); }
+.cw-panel :focus-visible, .cw-break :focus-visible, .cw-ruler__handle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Line reader */
+.cw-ruler { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; pointer-events: none; }
+.cw-ruler__shade { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--text) 38%, transparent); }
+.cw-ruler__shade--top { top: 0; }
+.cw-ruler__shade--bottom { bottom: 0; }
+.cw-ruler__handle { position: absolute; left: 0; right: 0; pointer-events: auto; cursor: ns-resize; touch-action: none; border-top: 2px solid var(--primary); border-bottom: 2px solid var(--primary); background: transparent; }
+.cw-ruler__handle:focus-visible { outline-offset: -4px; }
+
+/* Break overlay */
+.cw-break { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: var(--bg); }
+.cw-break__card { width: min(440px, 100%); display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; padding: var(--space-5); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.cw-break__title { margin: 0; font-family: var(--font-display); font-size: 24px; }
+.cw-break__time { margin: 0; font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+.cw-break__note { margin: 0; color: var(--text-muted); font-size: 14px; }

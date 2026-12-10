@@ -57,7 +57,7 @@ export function openAttempt(test, opts = {}) {
 
   const state = {
     answers: {}, confidence: {}, hints: new Set(), flagged: new Set(), index: 0, mode: null, startedAt: Date.now(),
-    tabSwitches: 0, submitting: false, done: false, scratch: {}, struck: {}, flagNotes: {},
+    tabSwitches: 0, submitting: false, done: false, scratch: {}, struck: {}, flagNotes: {}, highlights: {}, qtimes: {}, breaks: { count: 0, usedSec: 0, pausedAt: 0 },
     lastMode: 'study', modeState: {}, wrong: new Set(),
   };
 
@@ -73,6 +73,10 @@ export function openAttempt(test, opts = {}) {
       if (saved.scratch && typeof saved.scratch === 'object') state.scratch = saved.scratch; // the runner normalizes it
       for (const [k, v] of Object.entries(saved.struck || {})) if (byId.has(k) && Array.isArray(v) && v.length) state.struck[k] = v.map(String);
       for (const [k, v] of Object.entries(saved.flagNotes || {})) if (byId.has(k) && typeof v === 'string') state.flagNotes[k] = v.slice(0, 200);
+      // Comfort options (#94): highlights per question, seconds on each question, and breaks taken.
+      for (const [k, v] of Object.entries(saved.highlights || {})) if (byId.has(k) && Array.isArray(v) && v.length) state.highlights[k] = v;
+      for (const [k, v] of Object.entries(saved.qtimes || {})) if (byId.has(k) && Number.isFinite(Number(v)) && Number(v) >= 0) state.qtimes[k] = Number(v);
+      if (saved.breaks && typeof saved.breaks === 'object') state.breaks = { count: Number(saved.breaks.count) || 0, usedSec: Number(saved.breaks.usedSec) || 0, pausedAt: Number(saved.breaks.pausedAt) || 0 };
     }
     state.index = Math.min(Math.max(Number(saved.index) || 0, 0), Math.max(total - 1, 0));
     if (saved.mode === 'focus' || saved.mode === 'scroll') state.mode = saved.mode;
@@ -92,7 +96,7 @@ export function openAttempt(test, opts = {}) {
     store.save(key, {
       answers: state.answers, confidence: state.confidence, hints: [...state.hints], flagged: [...state.flagged], index: state.index,
       startedAt: state.startedAt, tabSwitches: state.tabSwitches, mode: state.mode, updatedAt: Date.now(), title: test.title,
-      ...(tools ? { scratch: state.scratch, struck: state.struck, flagNotes: state.flagNotes } : {}),
+      ...(tools ? { scratch: state.scratch, struck: state.struck, flagNotes: state.flagNotes, highlights: state.highlights, qtimes: state.qtimes, breaks: state.breaks } : {}),
       lastMode: state.lastMode, modeState: state.modeState, wrong: [...state.wrong], total, v: 5,
     });
     emit({ type: 'save' });
@@ -181,6 +185,8 @@ export function openAttempt(test, opts = {}) {
       const grade = attempt.grade();
       const payload = buildPayload({
         test, grade, user, startedAt: state.startedAt, submittedAt,
+        ...(withNotes && Object.keys(state.qtimes).length ? { questionTimes: state.qtimes } : {}),
+        ...(withNotes && state.breaks.count ? { breaks: { count: state.breaks.count, seconds: Math.round(state.breaks.usedSec) } } : {}),
         flags: {
           tabSwitches: state.tabSwitches, autoSubmitted: auto, mode: layout,
           ...(withNotes && state.flagged.size ? { questions: Object.fromEntries([...state.flagged].map((id) => [id, String(state.flagNotes[id] || '').trim().slice(0, 200)])) } : {}),

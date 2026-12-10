@@ -5,7 +5,7 @@
 //   windowState(test, { extensionUntil }, now) -> { state: 'open'|'before'|'late'|'closed', opensAt, closesAt, lateUntil, penalty }
 //   latePenaltyPercent(penalty, closesAt, now) -> 0..100
 //   applyAccommodations(test, acc, seed) -> test copy: time limit × extraTime, one wrong mcq option removed (reducedChoices,
-//                                         deterministic per seed), tools.readAloud on; records test.instance.timeLimitApplied
+//                                         deterministic per seed), tools.readAloud on, comfort flags copied to instance.comfortAcc; records test.instance.timeLimitApplied
 //   formatWhen(iso) -> "Mon, Nov 10, 8:00 AM"
 
 const ms = (v) => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : null; };
@@ -56,6 +56,9 @@ export function applyAccommodations(test, acc, seed = '') {
     }
   }
   if (acc.readAloud) copy.tools = { ...(copy.tools || {}), readAloud: true };
+  // Comfort accommodations (#94): { focus, reading, eliminator, highlighter, tts, breaks, breakLimit, breakMinutes }.
+  // The runner turns the tools on for this student whatever the test says (js/views/tools/comfort-model.js).
+  if (acc.comfort && typeof acc.comfort === 'object') copy.instance.comfortAcc = JSON.parse(JSON.stringify(acc.comfort));
   return copy;
 }
 
