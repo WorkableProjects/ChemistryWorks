@@ -9,6 +9,7 @@ import { testExtrasPanel } from '../test-extras.js';
 import { field, switchEl, debounce, iconButton } from '../common.js';
 import { S, confirmDialog, sectionSummary, sectionTitleOf } from './state.js';
 import { renderList } from './questions.js';
+import { timingOf } from '../../../lib/feedback-rules.js';
 
 /** The "Test settings" card: code, title, limits and the on/off options. */
 export function settingsCard(bc) {
@@ -35,6 +36,22 @@ export function settingsCard(bc) {
     h('option', { value: 'scroll' }, 'Scroll (all on one page)'));
   mode.value = t.defaultMode || '';
   const sw = (key, label, hint, def) => switchEl({ label, hint, checked: t[key] ?? def, testid: `opt-${key}`, onChange: (v) => { S.test[key] = v; changed(); } });
+  // When students see worked solutions, tips for wrong answers and "Try one like this" (each: right after submit, after release, never).
+  const timingSel = (key, label, hint) => {
+    const sel = h('select', { class: 'select', dataset: { testid: `timing-${key}` }, on: { change: () => {
+      S.test.feedbackTiming = { ...timingOf(S.test), [key]: sel.value };
+      changed();
+    } } },
+    h('option', { value: 'immediate' }, 'Right after submit'), h('option', { value: 'release' }, 'When grades are released'), h('option', { value: 'never' }, 'Never'));
+    sel.value = timingOf(S.test)[key];
+    return field(label, sel, hint);
+  };
+  const timingBlock = h('fieldset', { class: 'adm-timing', dataset: { testid: 'feedback-timing' } },
+    h('legend', { class: 'field__label' }, 'Feedback after the test'),
+    h('div', { class: 'adm-grid adm-grid--3' },
+      timingSel('solutions', 'Worked solutions', 'Needs “Show correct answers”'),
+      timingSel('wrongAnswerTips', 'Tips for wrong answers'),
+      timingSel('retrySimilar', 'Try one like this', 'Also controls “Mistakes by skill”')));
   return h('section', { class: 'card adm-settings', 'aria-label': 'Test settings' },
     h('h3', { class: 'adm-h3' }, 'Test settings'),
     h('div', { class: 'adm-grid adm-grid--code' },
@@ -54,6 +71,7 @@ export function settingsCard(bc) {
       sw('gameMode', 'Allow game mode', 'Practice game option; scores not submitted', false),
       sw('singleSubmission', 'One submission per student', 'Blocks a second submission from the same email. Use Grading → Allow retake for exceptions.', false),
       sw('requireAllQuestions', 'All questions required', 'Students must answer every question before they can submit. Or mark single questions Required below.', false)),
+    timingBlock,
     S.test.gameMode ? (gameOptionsPanel(S.test, changed) || null) : null,
     testExtrasPanel(S.test, changed, ctx),
   );
