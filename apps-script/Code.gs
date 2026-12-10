@@ -7132,8 +7132,9 @@ function apiAdmin_labLog(body) {
 //
 // Setup: run setupGuardianTrigger() once from the Apps Script editor (the orchestrator wires it into setup()). It adds a daily
 // time-driven trigger for guardianDigestRun(). Needs the script.send_mail scope (already in appsscript.json). Importing guardians
-// from Google Classroom also needs the classroom.guardianlinks.students.readonly scope, which is NOT in appsscript.json yet:
-// until a deployer adds it and re-authorizes, that import answers classroom_not_teacher and the teacher imports a CSV instead.
+// from Google Classroom also needs the classroom.guardianlinks.students.readonly scope (in appsscript.json since 8.1.0; run setup()
+// once to grant it). Without it, or when the school's Classroom hides guardians, that import answers classroom_not_teacher and the
+// teacher imports a CSV instead.
 //
 // The digest text is built by gdModel_() / gdText_(), a mirror of digestModel() / digestText() in js/lib/guardian-digest.js
 // (test/unit/backend-guardians.test.mjs checks they agree). Keep the two in step.
