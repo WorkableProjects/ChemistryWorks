@@ -382,6 +382,7 @@ img { max-width: 100%; }
 
 .card__title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
 .notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); font-size: 14px; }
+.notice[hidden] { display: none; } /* .notice sets display: flex, which would otherwise override the hidden attribute */
 .notice--info { background: var(--primary-soft); color: var(--primary-ink); }
 .notice--success { background: var(--success-soft); color: var(--success-ink); }
 .notice--warning { background: var(--warning-soft); color: var(--warning-ink); }

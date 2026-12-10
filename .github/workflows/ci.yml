@@ -56,10 +56,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # --with-deps also apt-installs extra font packages that ubuntu-26.04 runners no longer carry (exit code 100), so the
+      # browser download and its system libraries are separate steps; install-deps chromium works on every image.
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --only-shell chromium
-      - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install --only-shell chromium
+      - run: npx playwright install-deps chromium
       - run: node scripts/ci-e2e.mjs ${{ matrix.shard }}/4
       - name: Upload failure screenshots
         # Also when a file only passed on retry (flaky): its first-run screenshot and HTML are kept.

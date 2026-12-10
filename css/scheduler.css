@@ -404,7 +404,8 @@
 .csa-titlebtn:disabled .csa-titlebtn__caret { display: none; }
 .csa-titlebtn:focus-visible { outline: none; box-shadow: var(--cs-focus); }
 .csa-titlebtn__caret { color: var(--cs-text-3); display: inline-flex; }
-.csa-search { width: 300px; }
+.csa-search { width: 300px; min-width: 120px; flex: 0 1 300px; } /* shrinks before the header pushes the gear off-screen (wider fonts) */
+.csa-v2 .csa-create, .csa-v2 .csa-gear { flex: none; }
 .csa-views.seg { flex: none; }
 .csa-v2 .csa-create { width: auto; height: 38px; padding: 0 var(--cs-s-4) 0 var(--cs-s-3); }
 .csa-pop--menu { width: 240px; }

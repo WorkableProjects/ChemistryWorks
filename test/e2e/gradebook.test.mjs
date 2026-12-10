@@ -107,7 +107,24 @@ test('student sees the late policy before submitting a late test', async () => {
     const { page } = s;
     await page.locator(tid('submit-btn')).click();
     await page.locator(tid('submit-modal')).waitFor();
+    // The notice stays hidden (no empty box) until the policy arrives, then shows its text.
     await page.locator(tid('late-policy')).waitFor();
     assert.match(await page.locator(tid('late-policy')).textContent(), /Late work loses 10% per day, up to 50%\./);
+  } finally { await s.close(); }
+});
+
+test('no late policy: the submit dialog shows no empty notice', async () => {
+  const { be, handle } = backend();
+  const s = await newSession(env);
+  try {
+    be.attach(s);
+    s.onGas = (b) => (b.action === 'getLatePolicy' ? { result: 'success', policy: null } : handle(b));
+    s.serveTest('CHEM101', adhocTest('CHEM101'));
+    await startTest(s, 'CHEM101');
+    const { page } = s;
+    await page.locator(tid('submit-btn')).click();
+    await page.locator(tid('submit-modal')).waitFor();
+    await page.waitForTimeout(300); // let the policy request answer
+    assert.equal(await page.locator(tid('late-policy')).isVisible(), false);
   } finally { await s.close(); }
 });
