@@ -31,7 +31,7 @@ export function isBackendOutdated(backendVersion, siteVersion = BACKEND_VERSION)
  */
 export const BACKEND_FEATURES = {
   '8.0.0': 'profile photos in Chem Scheduler',
-  '8.1.0': 'preset locations, 5-minute to 4-hour session checks, and clearer booking-window messages in Chem Scheduler',
+  '8.1.0': 'the gradebook, live sessions, lab notebooks, guardian updates, test corrections, folders and the unit planner saved for everyone, comfort accommodations, and Chem Scheduler preset locations, waitlists, recurring sessions, session notes and reminders',
 };
 
 /** Feature lines the backend lacks: every BACKEND_FEATURES entry newer than `backendVersion` and not newer than `siteVersion`. */

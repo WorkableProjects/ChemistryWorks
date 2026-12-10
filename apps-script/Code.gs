@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '8.0.0';
+var VERSION = '8.1.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -3131,7 +3131,8 @@ function triggerList_() {
     { handler: 'pruneSheets', schedule: { everyDays: 1, atHour: 3 } },
     { handler: 'publishDueClassroomWork', schedule: { everyHours: 1 } },
     { handler: 'csWeekendReminder', schedule: { everyHours: 1 } },
-    { handler: 'cspSendReminders', schedule: { everyHours: 1 } }
+    { handler: 'cspSendReminders', schedule: { everyHours: 1 } },
+    { handler: 'guardianDigestRun', schedule: { everyDays: 1, atHour: 7 } }
   ];
 }
 function setupTriggers() {
@@ -4773,4 +4774,3115 @@ function setupChemScheduler() {
   if (!hasSession) ScriptApp.newTrigger('cspSendReminders').timeBased().everyHours(1).create();
   Logger.log('Chem Scheduler sheets ready: ' + made.join(', ') + '. Schedulers has ' + people.length + ' people. Reminder trigger ' + (hasTrigger ? 'already installed.' : 'installed.'));
   return made;
+}
+
+// ===================================================================================================================
+// Chem Scheduler tutor program and workspace (#76, #93)
+// ===================================================================================================================
+
+// Chem Scheduler tutor program (#76) and tutor workspace (#93). Loaded with Code.gs; Code.gs routes cs* actions here
+// (csHandleInner_ -> cspStudent_ / cspStaff_), the hourly trigger is cspSendReminders (see triggerList_), and the one-click
+// cancel link is doGet?action=csCancelLink. Everything is prefixed csp / CSP_ to avoid clashes.
+//
+// Sheets (created on first use):
+//   Waitlist       id, slot_id, student_email, student_name, topic, note, created_at, status (waiting | promoted | removed)
+//   SessionLogs    slot_id, topics, teacher_note, logged_by, logged_at      (one row per session)
+//   TutorProfiles  email, topics, onboarding, updated_at                    (strong topics, checklist state)
+//   TutorResources id, topic, title, kind, url, note, created_by, created_at
+// Bookings gained: topic, attendance (attended | late | no_show), feedback (yes | no), feedback_comment, reminded (d1,h1)
+// Slots gained: series_id.
+
+var CSP_WAIT_SHEET = 'Waitlist';
+var CSP_WAIT_HEADERS = ['id', 'slot_id', 'student_email', 'student_name', 'topic', 'note', 'created_at', 'status'];
+var CSP_LOG_SHEET = 'SessionLogs';
+var CSP_LOG_HEADERS = ['slot_id', 'topics', 'teacher_note', 'logged_by', 'logged_at'];
+var CSP_PROFILE_SHEET = 'TutorProfiles';
+var CSP_PROFILE_HEADERS = ['email', 'topics', 'onboarding', 'updated_at'];
+var CSP_RES_SHEET = 'TutorResources';
+var CSP_RES_HEADERS = ['id', 'topic', 'title', 'kind', 'url', 'note', 'created_by', 'created_at'];
+var CSP_ATTENDANCE = ['attended', 'late', 'no_show'];
+var CSP_MAX_TOPICS = 40;
+var CSP_MAX_TOPIC_LEN = 60;
+var CSP_MIN_MAIL_QUOTA = 10;       // stop sending reminders below this many remaining MailApp sends
+var CSP_D1_MIN_H = 23, CSP_D1_MAX_H = 25;   // "day before" reminder window (hours before the start); hourly trigger plus margin
+var CSP_H1_MIN_H = 0.5, CSP_H1_MAX_H = 1.5; // "1 hour before" window
+var CSP_STUDENT_ACTIONS_ = { csJoinWaitlist: 1, csLeaveWaitlist: 1, csFeedback: 1 };
+
+// ---------- small helpers ----------
+function cspTopicList_(v) {
+  var raw = Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\n]/);
+  var out = [], seen = {};
+  raw.forEach(function (t) {
+    var s = text_(String(t == null ? '' : t).trim().replace(/\s+/g, ' ').slice(0, CSP_MAX_TOPIC_LEN));
+    var k = s.toLowerCase();
+    if (!s || seen[k] || out.length >= CSP_MAX_TOPICS) return;
+    seen[k] = true; out.push(s);
+  });
+  return out;
+}
+function cspSameTopic_(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase() && String(a || '').trim() !== ''; }
+function cspOnSlot_(auth, slot) { return auth.role === 'owner' || csTutorsOf_(slot).indexOf(auth.email) >= 0; }
+function cspSlotsById_() { var m = {}; csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).forEach(function (s) { m[s.id] = s; }); return m; }
+function cspNameOf_(email) { var n = ''; csPeople_().forEach(function (p) { if (normEmail_(p.email) === normEmail_(email)) n = p.name || ''; }); return n || String(email || '').split('@')[0]; }
+function cspMinutes_(s) { return Math.round((new Date(s.end).getTime() - new Date(s.start).getTime()) / 60000); }
+function cspIsAttended_(b) { return b.attendance === 'attended' || b.attendance === 'late'; }
+
+// ---------- semester and no-show limit ----------
+// The semester starts on the owner's `semester_start` date (when it is set and not in the future); otherwise on August 1 (months
+// August to December) or January 1 (January to July) of the current year. -> 'yyyy-MM-dd'
+function cspSemesterStart_(pol, todayYmd) {
+  var today = todayYmd || csLocalDate_(new Date().toISOString());
+  var set = pol && pol.semester_start ? String(pol.semester_start) : '';
+  if (DATE_RE_.test(set) && set <= today) return set;
+  var y = today.slice(0, 4), m = Number(today.slice(5, 7));
+  return m >= 8 ? y + '-08-01' : y + '-01-01';
+}
+// No-shows for one student since the semester began. bookings and slotsById come from the sheets.
+function cspNoShows_(email, bookings, slotsById, since) {
+  var n = 0;
+  bookings.forEach(function (b) {
+    if (normEmail_(b.student_email) !== email || b.attendance !== 'no_show') return;
+    var s = slotsById[b.slot_id];
+    if (s && csLocalDate_(s.start) >= since) n++;
+  });
+  return n;
+}
+function cspNoShowState_(email, bookings, slotsById, pol) {
+  var limit = Math.floor(num_(pol.no_show_limit, 3));
+  var count = cspNoShows_(email, bookings, slotsById, cspSemesterStart_(pol));
+  return { count: count, limit: limit, blocked: limit > 0 && count >= limit };
+}
+
+// ---------- mail ----------
+// Sends one email through MailApp. Skips (with a line in the Errors sheet) when the daily quota is low. -> true when sent.
+function cspMail_(to, subject, body) {
+  if (!to || typeof MailApp === 'undefined') return false;
+  try {
+    var left = MailApp.getRemainingDailyQuota ? MailApp.getRemainingDailyQuota() : 100;
+    if (left < CSP_MIN_MAIL_QUOTA) {
+      getSheet_(ERRORS_SHEET, ERROR_HEADERS).appendRow([new Date(), 'backend:csp:mail', text_('Skipped: ' + left + ' emails left today (below ' + CSP_MIN_MAIL_QUOTA + ')'), '', 'apps-script']);
+      return false;
+    }
+    MailApp.sendEmail({ to: to, subject: subject, body: body, name: 'Chem Scheduler' });
+    return true;
+  } catch (e) {
+    try { getSheet_(ERRORS_SHEET, ERROR_HEADERS).appendRow([new Date(), 'backend:csp:mail', text_(('Error: ' + e).slice(0, 400)), '', 'apps-script']); } catch (e2) { /* never throws */ }
+    return false;
+  }
+}
+
+// ---------- signed cancel token ----------
+function cspSecret_() {
+  var props = PropertiesService.getScriptProperties();
+  var s = props.getProperty('CSP_SECRET');
+  if (!s) {
+    s = '';
+    for (var i = 0; i < 48; i++) s += Math.floor(Math.random() * 36).toString(36);
+    props.setProperty('CSP_SECRET', s);
+  }
+  return s;
+}
+function cspHex_(bytes) { return bytes.map(function (b) { return ((b < 0 ? b + 256 : b) + 256).toString(16).slice(1); }).join(''); }
+function cspSig_(msg) { return cspHex_(Utilities.computeHmacSha256Signature(msg, cspSecret_())).slice(0, 32); }
+// Token = <bookingId>.<expires seconds>.<signature>. It stops working at `expSec` (the session start).
+function cspSign_(bookingId, expSec) {
+  var base = String(bookingId) + '.' + Math.floor(expSec);
+  return base + '.' + cspSig_(base);
+}
+// -> { ok: true, bookingId } | { ok: false, error: 'invalid' | 'expired' }
+function cspVerify_(token, nowMs) {
+  var parts = String(token || '').split('.');
+  if (parts.length !== 3 || !/^[A-Za-z0-9_-]{1,80}$/.test(parts[0]) || !/^\d{6,12}$/.test(parts[1])) return { ok: false, error: 'invalid' };
+  var want = cspSig_(parts[0] + '.' + parts[1]);
+  if (want.length !== parts[2].length) return { ok: false, error: 'invalid' };
+  var diff = 0;
+  for (var i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ parts[2].charCodeAt(i);
+  if (diff !== 0) return { ok: false, error: 'invalid' };
+  if ((nowMs === undefined ? new Date().getTime() : nowMs) >= Number(parts[1]) * 1000) return { ok: false, error: 'expired' };
+  return { ok: true, bookingId: parts[0] };
+}
+function cspWebAppUrl_() {
+  try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+}
+function cspCancelUrl_(b, s) {
+  var base = cspWebAppUrl_();
+  if (!base) return '';
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'action=csCancelLink&t=' + encodeURIComponent(cspSign_(b.id, new Date(s.start).getTime() / 1000));
+}
+function cspEsc_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+// doGet?action=csCancelLink&t=<token>: shows a confirm page; the button (a GET form with confirm=1) cancels the booking.
+// A plain link visit never cancels, so mail scanners that prefetch links can't cancel a booking.
+function csCancelLink_(p) {
+  var page = function (title, msg, extra) {
+    var html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + cspEsc_(title) + '</title></head>'
+      + '<body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.4rem">' + cspEsc_(title) + '</h1><p>' + cspEsc_(msg) + '</p>' + (extra || '') + '</body></html>';
+    return typeof HtmlService !== 'undefined' ? HtmlService.createHtmlOutput(html).setTitle(title) : ContentService.createTextOutput(title + ': ' + msg);
+  };
+  var v = cspVerify_(p && p.t);
+  if (!v.ok) return page(v.error === 'expired' ? 'This link has expired' : 'This link is not valid', v.error === 'expired' ? 'The session has already started, so it can no longer be cancelled here.' : 'Open Chem Scheduler and cancel from My sessions instead.');
+  return withLock_(function () {
+    var b = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).filter(function (x) { return x.id === v.bookingId; })[0];
+    if (!b) return page('Booking not found', 'It may already have been removed.');
+    if (b.status !== 'booked') return page('Already cancelled', 'This session is already cancelled. Nothing else to do.');
+    if (!csPolicies_().studentCancel) return page('Cancelling is turned off', 'Talk to your tutor to cancel this session.');
+    var slot = cspSlotsById_()[b.slot_id];
+    if (String(p.confirm || '') !== '1') {
+      var base = cspWebAppUrl_() || '';
+      var form = '<form method="get" action="' + cspEsc_(base) + '" target="_top">'
+        + '<input type="hidden" name="action" value="csCancelLink"><input type="hidden" name="t" value="' + cspEsc_(p.t) + '">'
+        + '<input type="hidden" name="confirm" value="1"><button type="submit" style="font:inherit;padding:.6rem 1rem">Cancel this session</button></form>';
+      return page('Cancel your tutoring session?', 'Your session' + (slot ? ' on ' + csFmtWhen_(slot.start) : '') + ' will be cancelled and the spot offered to the next student.', form);
+    }
+    var late = slot && new Date(slot.start).getTime() - new Date().getTime() < csPolicies_().cancelCutoffHours * 3600000;
+    var res = csCancelBooking_({ bookingId: b.id, reason: late ? 'Cancelled by student from the reminder link (late)' : 'Cancelled by student from the reminder link' }, normEmail_(b.student_email));
+    return res.result === 'success' ? page('Session cancelled', 'Your tutoring session' + (slot ? ' on ' + csFmtWhen_(slot.start) : '') + ' is cancelled. Book another time in Chem Scheduler any time.')
+      : page('Could not cancel', 'Open Chem Scheduler and cancel from My sessions instead.');
+  });
+}
+
+// ---------- reminders ----------
+// Which reminders are due for a booking? flags = comma list already sent ('d1,h1'). -> array of 'd1' | 'h1'.
+// "d1" goes out about a day ahead (23 to 25 hours), "h1" about an hour ahead (30 to 90 minutes). A booking made less than
+// 30 minutes ago gets none (it was just confirmed).
+function cspReminderDue_(startMs, createdMs, nowMs, flags) {
+  var have = String(flags || '').split(',');
+  var hours = (startMs - nowMs) / 3600000;
+  var out = [];
+  if (createdMs && nowMs - createdMs < 30 * 60000) return out;
+  if (hours >= CSP_D1_MIN_H && hours <= CSP_D1_MAX_H && have.indexOf('d1') < 0) out.push('d1');
+  if (hours >= CSP_H1_MIN_H && hours <= CSP_H1_MAX_H && have.indexOf('h1') < 0) out.push('h1');
+  return out;
+}
+// Hourly trigger. Emails students (when policy session_reminders is on) and posts the next hour's sessions to Discord.
+function cspSendReminders() {
+  resetRequest_();
+  var pol = csPolicies_();
+  if (pol.session_reminders === false) return { sent: 0, skipped: 'off' };
+  var now = new Date().getTime();
+  var slots = cspSlotsById_();
+  var sent = 0, skippedQuota = 0;
+  var soon = {};
+  withLock_(function () {
+    csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) {
+      if (b.status !== 'booked') return;
+      var s = slots[b.slot_id];
+      if (!s || s.status === 'cancelled') return;
+      var start = new Date(s.start).getTime();
+      if (!(start > now) || start - now > 26 * 3600000) return;
+      var due = cspReminderDue_(start, new Date(b.created_at).getTime(), now, b.reminded);
+      if (!due.length) return;
+      var kind = due[due.length - 1];
+      var cancel = pol.studentCancel ? cspCancelUrl_(b, s) : '';
+      var when = csFmtWhen_(s.start);
+      var lines = ['Hi ' + String(b.student_name || '').split(' ')[0] + ',', '',
+        kind === 'd1' ? 'A reminder that you have tutoring tomorrow.' : 'Your tutoring session starts in about an hour.', '',
+        'When: ' + when, 'Where: ' + (s.location || 'to be confirmed'), cspMinutes_(s) + ' minutes'];
+      if (b.topic || b.note) lines.push('Topic: ' + String(b.topic || b.note).slice(0, 200));
+      if (cancel) lines.push('', 'Cannot make it? Cancel in one click until the session starts:', cancel);
+      var ok = cspMail_(b.student_email, 'Tutoring ' + (kind === 'd1' ? 'tomorrow' : 'in about an hour') + ': ' + when, lines.join('\n'));
+      if (ok) {
+        sent++;
+        b.reminded = String(b.reminded || '').split(',').filter(Boolean).concat(due).join(',');
+        csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b);
+      } else skippedQuota++;
+      if (kind === 'h1') soon[s.id] = (soon[s.id] || []).concat([String(b.student_name || b.student_email) + (b.topic ? ' (' + b.topic + ')' : '')]);
+    });
+  });
+  var ids = Object.keys(soon);
+  if (ids.length) {
+    var fields = ids.map(function (id) {
+      var s = slots[id];
+      return { name: csFmtWhen_(s.start) + (s.location ? ' · ' + s.location : ''), value: soon[id].join(', ').slice(0, 900) + '\nTutors: ' + csJoinNames_(csTutorsOf_(s).map(cspNameOf_)) };
+    }).slice(0, 20);
+    var tutors = [];
+    ids.forEach(function (id) { tutors = tutors.concat(csTutorsOf_(slots[id])); });
+    csDiscord_('reminders', csWithPings_({ embeds: [{ title: 'Tutoring in about an hour', color: CS_DISCORD_COLORS.reminder, fields: fields }] }, csMentions_(tutors)));
+  }
+  return { sent: sent, skipped: skippedQuota };
+}
+
+// email -> strong topics (from TutorProfiles).
+function cspStrongTopics_() {
+  var m = {};
+  csRows_(CSP_PROFILE_SHEET, CSP_PROFILE_HEADERS).forEach(function (r) { m[normEmail_(r.email)] = cspTopicList_(r.topics); });
+  return m;
+}
+
+// ---------- waitlist ----------
+function cspWaitRows_() { return csRows_(CSP_WAIT_SHEET, CSP_WAIT_HEADERS); }
+// This week's window containing a date (Saturday to Friday), like csWindow_ but for any local date.
+function cspWindowOf_(ymd) {
+  var dow = new Date(ymd + 'T00:00:00Z').getUTCDay();
+  var from = csAddDays_(ymd, -((dow + 1) % 7));
+  return { from: from, to: csAddDays_(from, 7) };
+}
+// Fills free places on `slot` from its waitlist, first come first served. Runs under the lock (called from cancel and slot save).
+// A waiting student who can no longer take the place (already booked then, at the weekly limit, over the no-show limit) is skipped
+// and dropped from the list. -> array of promoted booking rows.
+function cspPromote_(slot) {
+  var waiting = cspWaitRows_().filter(function (w) { return w.slot_id === slot.id && w.status === 'waiting'; })
+    .sort(function (a, b) { return String(a.created_at) < String(b.created_at) ? -1 : 1; });
+  if (!waiting.length || !csLive_(slot) || new Date(slot.start).getTime() <= new Date().getTime()) return [];
+  if (csBlocked_(slot, csEvents_())) return [];
+  var pol = csPolicies_();
+  var slotsById = cspSlotsById_();
+  var all = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+  var cap = Number(slot.capacity) || 0;
+  var count = csCounts_(all)[slot.id] || 0;
+  var win = cspWindowOf_(csLocalDate_(slot.start));
+  var promoted = [];
+  for (var i = 0; i < waiting.length; i++) {
+    if (cap > 0 && count >= cap) break;
+    var w = waiting[i];
+    var email = normEmail_(w.student_email);
+    var mine = all.filter(function (b) { return normEmail_(b.student_email) === email && b.status === 'booked' && slotsById[b.slot_id]; });
+    var dup = mine.some(function (b) { var s = slotsById[b.slot_id]; return b.slot_id === slot.id || (s.start === slot.start && s.end === slot.end); });
+    var inWin = mine.filter(function (b) { var d = csLocalDate_(slotsById[b.slot_id].start); return d >= win.from && d < win.to; }).length;
+    var ns = cspNoShowState_(email, all, slotsById, pol);
+    w.status = dup || inWin >= pol.maxPerWindow || ns.blocked ? 'removed' : 'promoted';
+    csWrite_(CSP_WAIT_SHEET, CSP_WAIT_HEADERS, w);
+    if (w.status !== 'promoted') continue;
+    var cls = csClassOf_(email);
+    var b = { id: newId_('bk'), slot_id: slot.id, student_email: email, student_name: w.student_name, class_id: cls ? cls.id : '', test_id: '', note: w.note,
+      status: 'booked', created_at: new Date().toISOString(), cancelled_by: '', cancel_reason: '', topic: w.topic };
+    csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b);
+    all.push(b); count++;
+    promoted.push(b);
+    csNotifyBooking_('booked', b, slot, 'Moved up from the waitlist');
+    cspMail_(email, 'You got a spot: tutoring on ' + csFmtWhen_(slot.start), 'Hi ' + String(w.student_name || '').split(' ')[0] + ',\n\nA place opened up and you are now booked for tutoring on '
+      + csFmtWhen_(slot.start) + (slot.location ? ' at ' + slot.location : '') + '. You can see or cancel it under My sessions in Chem Scheduler.');
+  }
+  return promoted;
+}
+function cspJoinWaitlist_(body, who) {
+  var start = String(body.start || ''), end = String(body.end || '');
+  if (!start || !end || isNaN(new Date(start)) || isNaN(new Date(end))) return { result: 'error', error: 'invalid_time' };
+  var topic = text_(String(body.topic || '').trim().slice(0, 80));
+  var note = text_(String(body.note || '').slice(0, 500));
+  return withLock_(function () {
+    var win = csWindow_(), events = csEvents_();
+    var slots = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS);
+    var all = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+    var counts = csCounts_(all);
+    var slotsById = {};
+    slots.forEach(function (s) { slotsById[s.id] = s; });
+    var pol = csPolicies_();
+    var ns = cspNoShowState_(who.email, all, slotsById, pol);
+    if (ns.blocked) return { result: 'error', error: 'no_show_limit', limit: ns.limit, count: ns.count };
+    var atTime = slots.filter(function (s) {
+      return s.start === start && s.end === end && csLive_(s) && new Date(s.start).getTime() > new Date().getTime()
+        && csLocalDate_(s.start) >= win.from && csLocalDate_(s.start) < win.to && !csBlocked_(s, events);
+    });
+    if (!atTime.length) return { result: 'error', error: 'slot_taken' };
+    var full = atTime.filter(function (s) { var cap = Number(s.capacity) || 0; return cap > 0 && (counts[s.id] || 0) >= cap; });
+    if (full.length < atTime.length) return { result: 'error', error: 'slot_open' };
+    var waiting = cspWaitRows_().filter(function (w) { return w.status === 'waiting'; });
+    if (waiting.some(function (w) { return normEmail_(w.student_email) === who.email && slotsById[w.slot_id] && slotsById[w.slot_id].start === start && slotsById[w.slot_id].end === end; })) {
+      return { result: 'error', error: 'already_waitlisted' };
+    }
+    if (all.some(function (b) { return normEmail_(b.student_email) === who.email && b.status === 'booked' && slotsById[b.slot_id] && slotsById[b.slot_id].start === start && slotsById[b.slot_id].end === end; })) {
+      return { result: 'error', error: 'already_booked' };
+    }
+    var cls = csClassOf_(who.email);
+    var own = csTutorFor_(cls ? cls.id : '');
+    var pick = full.filter(function (s) { return own && csTutorsOf_(s).indexOf(own) >= 0; })[0]
+      || full.slice().sort(function (x, y) {
+        var wx = waiting.filter(function (w) { return w.slot_id === x.id; }).length, wy = waiting.filter(function (w) { return w.slot_id === y.id; }).length;
+        return wx - wy;
+      })[0];
+    var row = { id: newId_('wl'), slot_id: pick.id, student_email: who.email, student_name: text_(who.name || ''), topic: topic, note: note,
+      created_at: new Date().toISOString(), status: 'waiting' };
+    csWrite_(CSP_WAIT_SHEET, CSP_WAIT_HEADERS, row);
+    return { result: 'success', waitlist: { id: row.id, start: pick.start, end: pick.end } };
+  });
+}
+function cspLeaveWaitlist_(body, who) {
+  return withLock_(function () {
+    var w = cspWaitRows_().filter(function (x) { return x.id === String(body.id || ''); })[0];
+    if (!w || normEmail_(w.student_email) !== who.email) return { result: 'error', error: 'not_found' };
+    if (w.status === 'waiting') { w.status = 'removed'; csWrite_(CSP_WAIT_SHEET, CSP_WAIT_HEADERS, w); }
+    return { result: 'success' };
+  });
+}
+// A student's waiting entries (for csGetWeek): [{ id, start, end }].
+function cspWaitlistFor_(email, slotsById) {
+  return cspWaitRows_().filter(function (w) { return w.status === 'waiting' && normEmail_(w.student_email) === email && slotsById[w.slot_id]; })
+    .map(function (w) { var s = slotsById[w.slot_id]; return { id: w.id, start: s.start, end: s.end }; });
+}
+// Slot deleted: drop its waiting entries.
+function cspDropWaiting_(slotIds) {
+  var set = {};
+  slotIds.forEach(function (id) { set[id] = 1; });
+  cspWaitRows_().forEach(function (w) { if (w.status === 'waiting' && set[w.slot_id]) { w.status = 'removed'; csWrite_(CSP_WAIT_SHEET, CSP_WAIT_HEADERS, w); } });
+}
+
+// ---------- student feedback ----------
+function cspFeedback_(body, who) {
+  var helpful = body.helpful === true || body.helpful === 'yes' ? 'yes' : (body.helpful === false || body.helpful === 'no' ? 'no' : '');
+  if (!helpful) return { result: 'error', error: 'invalid_feedback' };
+  var comment = text_(String(body.comment || '').trim().slice(0, 500));
+  return withLock_(function () {
+    var b = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).filter(function (x) { return x.id === String(body.bookingId || ''); })[0];
+    if (!b || normEmail_(b.student_email) !== who.email) return { result: 'error', error: 'not_found' };
+    if (!cspIsAttended_(b)) return { result: 'error', error: 'not_attended' };
+    b.feedback = helpful; b.feedback_comment = comment;
+    csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b);
+    return { result: 'success' };
+  });
+}
+function cspStudent_(a, body, who) {
+  if (a === 'csJoinWaitlist') return cspJoinWaitlist_(body, who);
+  if (a === 'csLeaveWaitlist') return cspLeaveWaitlist_(body, who);
+  return cspFeedback_(body, who);
+}
+
+// ---------- session notes ----------
+function cspLogOf_(slotId) { return csRows_(CSP_LOG_SHEET, CSP_LOG_HEADERS).filter(function (r) { return r.slot_id === slotId; })[0] || null; }
+function cspLogSession_(body, auth) {
+  var slotId = String(body.slotId || '');
+  var topics = cspTopicList_(body.topics).slice(0, 10);
+  var note = text_(String(body.teacherNote || '').trim().slice(0, 1000));
+  var att = body.attendance && typeof body.attendance === 'object' ? body.attendance : {};
+  return withLock_(function () {
+    var slot = cspSlotsById_()[slotId];
+    if (!slot) return { result: 'error', error: 'not_found' };
+    if (!cspOnSlot_(auth, slot)) return csDenied_();
+    if (new Date(slot.start).getTime() > new Date().getTime()) return { result: 'error', error: 'too_early' };
+    var bookings = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).filter(function (b) { return b.slot_id === slotId && b.status === 'booked'; });
+    var byId = {};
+    bookings.forEach(function (b) { byId[b.id] = b; });
+    for (var id in att) {
+      if (!byId[id]) return { result: 'error', error: 'not_found', bookingId: id };
+      if (att[id] !== '' && CSP_ATTENDANCE.indexOf(att[id]) < 0) return { result: 'error', error: 'invalid_attendance', bookingId: id };
+    }
+    for (var k in att) { byId[k].attendance = att[k]; csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, byId[k]); }
+    var cur = cspLogOf_(slotId);
+    var o = cur || { slot_id: slotId };
+    o.topics = topics.join(', '); o.teacher_note = note; o.logged_by = auth.email; o.logged_at = new Date().toISOString();
+    csWrite_(CSP_LOG_SHEET, CSP_LOG_HEADERS, o);
+    return { result: 'success', log: csPublic_(o), bookings: bookings.map(function (b) { return { id: b.id, attendance: b.attendance }; }) };
+  });
+}
+
+// ---------- tutor workspace ----------
+// Per-student prep: recent scores on the topic and up to 5 missed questions. Only when the owner turned on share_scores_with_tutors.
+function cspTopicTagIds_(topic) {
+  var map = tagMap_(readTagRows_());
+  var ids = {};
+  Object.keys(map).forEach(function (id) {
+    var t = map[id], hops = 0;
+    while (t && t.mergedInto && map[t.mergedInto] && hops++ < 5) t = map[t.mergedInto];
+    if (t && !t.deletedAt && cspSameTopic_(t.name, topic)) ids[id] = 1;
+  });
+  return ids;
+}
+function cspPrep_(email, topic, cache) {
+  var out = { topic: topic, recent: [], missed: [] };
+  if (!topic) return out;
+  var key = 'tags:' + String(topic).toLowerCase();
+  var tagIds = cache[key] || (cache[key] = cspTopicTagIds_(topic));
+  if (!Object.keys(tagIds).length) return out;
+  var r = sheetRows_(SUBMISSIONS_SHEET, SUBMISSION_HEADERS);
+  var mine = r.values.filter(function (v) {
+    var st = String(v[COL.STATUS - 1] || '');
+    return normEmail_(v[3]) === email && st !== STATUS_EXTRA && st !== STATUS_CLOSED && st !== STATUS_NOT_ROSTER;
+  }).sort(function (a, b) { return iso_(a[0]) < iso_(b[0]) ? 1 : -1; }).slice(0, 12);
+  mine.forEach(function (v) {
+    var code = normalizeCode_(v[4]);
+    var qmap = cache['test:' + code];
+    if (!qmap) {
+      qmap = {};
+      var t = readTest_(code);
+      (t && Array.isArray(t.questions) ? t.questions : []).forEach(function (q) {
+        if (q && q.id !== undefined && Array.isArray(q.tags) && q.tags.some(function (x) { return tagIds[String(x)]; })) qmap[String(q.id)] = String(q.text || q.prompt || q.id).slice(0, 160);
+      });
+      cache['test:' + code] = qmap;
+    }
+    if (!Object.keys(qmap).length) return;
+    var responses = parseJson_(v[COL.RESPONSES - 1], []) || [];
+    var grades = parseJson_(v[COL.GRADES - 1], {}) || {};
+    var e = 0, p = 0;
+    responses.forEach(function (resp) {
+      if (!resp || resp.questionId === undefined || qmap[String(resp.questionId)] === undefined) return;
+      var graded = Object.prototype.hasOwnProperty.call(grades, resp.questionId);
+      if (resp.needsGrading && !graded) return;
+      var poss = Math.max(0, num_(resp.pointsPossible));
+      if (!poss) return;
+      var earned = Math.min(poss, Math.max(0, graded ? num_(grades[resp.questionId]) : num_(resp.pointsEarned)));
+      e += earned; p += poss;
+      if (earned < poss && out.missed.length < 5) out.missed.push({ test: String(v[5] || code), question: qmap[String(resp.questionId)], earned: earned, possible: poss });
+    });
+    if (p > 0 && out.recent.length < 5) out.recent.push({ test: String(v[5] || code), at: iso_(v[0]), pct: Math.round((e / p) * 1000) / 10 });
+  });
+  return out;
+}
+// Sessions a tutor leads or joins (owner: all) from 7 days ago to 14 days ahead, with their students, logs and (if allowed) prep.
+function cspWorkspace_(body, auth) {
+  var pol = csPolicies_();
+  var now = new Date().getTime();
+  var from = now - 7 * 86400000, to = now + 14 * 86400000;
+  var slots = csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).filter(function (s) {
+    var t = new Date(s.start).getTime();
+    return csLive_(s) && t >= from && t <= to && (body.slotId ? s.id === String(body.slotId) : true) && cspOnSlot_(auth, s);
+  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+  var bookings = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+  var logs = {};
+  csRows_(CSP_LOG_SHEET, CSP_LOG_HEADERS).forEach(function (l) { logs[l.slot_id] = csPublic_(l); });
+  var share = pol.share_scores_with_tutors === true;
+  var cache = {};
+  var sessions = slots.map(function (s) {
+    var o = csSlotOut_(s);
+    var studs = bookings.filter(function (b) { return b.slot_id === s.id && b.status === 'booked'; }).map(function (b) {
+      var st = { bookingId: b.id, email: normEmail_(b.student_email), name: b.student_name || b.student_email, topic: String(b.topic || ''), note: String(b.note || ''),
+        attendance: String(b.attendance || ''), feedback: String(b.feedback || '') };
+      if (share) st.prep = cspPrep_(st.email, st.topic, cache);
+      return st;
+    });
+    return { slot: o, students: studs, log: logs[s.id] || null };
+  });
+  return { result: 'success', sessions: sessions, sharesScores: share, topics: pol.topics };
+}
+// Repeat students and their history, for the tutor's own sessions (owner: every session).
+function cspMyStudents_(auth) {
+  var slotsById = cspSlotsById_();
+  var logs = {};
+  csRows_(CSP_LOG_SHEET, CSP_LOG_HEADERS).forEach(function (l) { logs[l.slot_id] = l; });
+  var by = {};
+  csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) {
+    var s = slotsById[b.slot_id];
+    if (!s || b.status !== 'booked' || !cspOnSlot_(auth, s)) return;
+    var email = normEmail_(b.student_email);
+    var st = by[email] = by[email] || { email: email, name: b.student_name || email, sessions: [] };
+    var log = logs[s.id];
+    st.sessions.push({ bookingId: b.id, start: s.start, end: s.end, location: s.location || '', topic: String(b.topic || ''), note: String(b.note || ''), attendance: String(b.attendance || ''),
+      feedback: String(b.feedback || ''), logTopics: log ? String(log.topics || '') : '', teacherNote: log ? String(log.teacher_note || '') : '', tutors: csTutorsOf_(s).map(cspNameOf_) });
+  });
+  var now = new Date().getTime();
+  var list = Object.keys(by).map(function (k) {
+    var st = by[k];
+    st.sessions.sort(function (a, b) { return a.start < b.start ? 1 : -1; });
+    var past = st.sessions.filter(function (x) { return new Date(x.end).getTime() <= now; });
+    st.total = st.sessions.length;
+    st.attended = st.sessions.filter(function (x) { return x.attendance === 'attended' || x.attendance === 'late'; }).length;
+    st.noShows = st.sessions.filter(function (x) { return x.attendance === 'no_show'; }).length;
+    st.repeat = past.length >= 2 || st.total >= 2;
+    st.last = st.sessions[0].start;
+    return st;
+  }).sort(function (a, b) { return (b.repeat ? 1 : 0) - (a.repeat ? 1 : 0) || (a.last < b.last ? 1 : -1); });
+  return { result: 'success', students: list };
+}
+
+// ---------- volunteer hours ----------
+// Sessions with at least one attended or late student count toward each tutor on the session (lead and co-tutors).
+// -> { semesterStart, tutors: [{ email, name, sessions, minutes, semester: { sessions, minutes }, months: [{ month, sessions, minutes }], rows: [...] }] }
+function cspHours_(slots, bookings, people, pol, nowMs) {
+  var since = cspSemesterStart_(pol, csLocalDate_(new Date(nowMs).toISOString()));
+  var attendedSlot = {};
+  bookings.forEach(function (b) { if (b.status === 'booked' && cspIsAttended_(b)) attendedSlot[b.slot_id] = (attendedSlot[b.slot_id] || 0) + 1; });
+  var names = {};
+  people.forEach(function (p) { names[normEmail_(p.email)] = p.name || String(p.email).split('@')[0]; });
+  var by = {};
+  slots.forEach(function (s) {
+    if (!csLive_(s) || !attendedSlot[s.id] || new Date(s.start).getTime() > nowMs) return;
+    var day = csLocalDate_(s.start), mins = cspMinutes_(s);
+    csTutorsOf_(s).forEach(function (t) {
+      var o = by[t] = by[t] || { email: t, name: names[t] || t.split('@')[0], sessions: 0, minutes: 0, semester: { sessions: 0, minutes: 0 }, monthMap: {}, rows: [] };
+      var m = o.monthMap[day.slice(0, 7)] = o.monthMap[day.slice(0, 7)] || { month: day.slice(0, 7), sessions: 0, minutes: 0 };
+      o.sessions++; o.minutes += mins; m.sessions++; m.minutes += mins;
+      if (day >= since) { o.semester.sessions++; o.semester.minutes += mins; }
+      o.rows.push({ date: day, start: s.start, end: s.end, minutes: mins, location: s.location || '', students: attendedSlot[s.id] });
+    });
+  });
+  var tutors = Object.keys(by).map(function (k) {
+    var o = by[k];
+    o.months = Object.keys(o.monthMap).sort().map(function (mk) { return o.monthMap[mk]; });
+    delete o.monthMap;
+    o.rows.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    return o;
+  }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+  return { semesterStart: since, tutors: tutors };
+}
+function cspHoursAction_(auth) {
+  var h = cspHours_(csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS), csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS), csPeople_(), csPolicies_(), new Date().getTime());
+  if (auth.role !== 'owner') h.tutors = h.tutors.filter(function (t) { return t.email === auth.email; });
+  return { result: 'success', semesterStart: h.semesterStart, tutors: h.tutors, me: auth.email };
+}
+
+// ---------- profile, onboarding ----------
+function cspProfile_(email) {
+  var r = csRows_(CSP_PROFILE_SHEET, CSP_PROFILE_HEADERS).filter(function (x) { return normEmail_(x.email) === email; })[0];
+  var ob = r ? parseJson_(r.onboarding, {}) || {} : {};
+  return { topics: r ? cspTopicList_(r.topics) : [], onboarding: { dismissed: ob.dismissed === true, done: Array.isArray(ob.done) ? ob.done.filter(function (x) { return /^[a-z_]{1,30}$/.test(String(x)); }).slice(0, 12) : [] } };
+}
+function cspSaveProfile_(body, auth) {
+  return withLock_(function () {
+    var cur = csRows_(CSP_PROFILE_SHEET, CSP_PROFILE_HEADERS).filter(function (x) { return normEmail_(x.email) === auth.email; })[0];
+    var o = cur || { email: auth.email };
+    var was = cspProfile_(auth.email);
+    if (body.topics !== undefined) o.topics = cspTopicList_(body.topics).join(', ');
+    if (body.onboarding && typeof body.onboarding === 'object') {
+      var done = Array.isArray(body.onboarding.done) ? body.onboarding.done.map(String).filter(function (x) { return /^[a-z_]{1,30}$/.test(x); }).slice(0, 12) : was.onboarding.done;
+      o.onboarding = JSON.stringify({ dismissed: body.onboarding.dismissed === undefined ? was.onboarding.dismissed : body.onboarding.dismissed === true, done: done });
+    }
+    o.updated_at = new Date().toISOString();
+    csWrite_(CSP_PROFILE_SHEET, CSP_PROFILE_HEADERS, o);
+    return { result: 'success', profile: cspProfile_(auth.email) };
+  });
+}
+
+// ---------- resource library ----------
+function cspListResources_() {
+  return { result: 'success', resources: csRows_(CSP_RES_SHEET, CSP_RES_HEADERS).map(csPublic_).sort(function (a, b) { return String(a.topic).toLowerCase() < String(b.topic).toLowerCase() ? -1 : 1; }) };
+}
+function cspSaveResource_(body, auth) {
+  var r = body.resource || {};
+  var title = text_(String(r.title || '').trim().slice(0, 120));
+  if (!title) return { result: 'error', error: 'missing_title' };
+  var kind = ['link', 'note', 'practice'].indexOf(String(r.kind)) >= 0 ? String(r.kind) : 'link';
+  var url = String(r.url || '').trim();
+  if (url && !/^https:\/\/[^\s"'<>]{1,500}$/i.test(url)) return { result: 'error', error: 'invalid_url' };
+  if (kind === 'link' && !url) return { result: 'error', error: 'invalid_url' };
+  return withLock_(function () {
+    var cur = r.id ? csRows_(CSP_RES_SHEET, CSP_RES_HEADERS).filter(function (x) { return x.id === String(r.id); })[0] : null;
+    if (r.id && !cur) return { result: 'error', error: 'not_found' };
+    var o = cur || { id: newId_('rs'), created_by: auth.email, created_at: new Date().toISOString() };
+    o.topic = cspTopicList_([r.topic])[0] || ''; o.title = title; o.kind = kind; o.url = url; o.note = text_(String(r.note || '').trim().slice(0, 1000));
+    csWrite_(CSP_RES_SHEET, CSP_RES_HEADERS, o);
+    return { result: 'success', resource: csPublic_(o) };
+  });
+}
+function cspDeleteResource_(body) {
+  return withLock_(function () {
+    var r = csRows_(CSP_RES_SHEET, CSP_RES_HEADERS).filter(function (x) { return x.id === String(body.id || ''); })[0];
+    if (!r) return { result: 'error', error: 'not_found' };
+    csDelete_(CSP_RES_SHEET, CSP_RES_HEADERS, r._row);
+    return { result: 'success' };
+  });
+}
+
+// ---------- analytics (owner) ----------
+// Monday-based week label for a local date.
+function cspWeekOf_(ymd) {
+  var dow = new Date(ymd + 'T00:00:00Z').getUTCDay();
+  return csAddDays_(ymd, -((dow + 6) % 7));
+}
+// pct changes: attended vs not, per class, around the first attended session. subs: { email: [{ at: ms, pct }] }.
+// firstAttended: { email: ms }. classOf: { email: classId }. -> { attended: { n, avgChange }, notAttended: { n, avgChange } }
+function cspScoreChange_(subs, firstAttended, classOf) {
+  var avg = function (xs) { return xs.length ? xs.reduce(function (a, b) { return a + b; }, 0) / xs.length : null; };
+  var cutoffByClass = {};
+  Object.keys(firstAttended).forEach(function (e) {
+    var c = classOf[e] || '';
+    if (cutoffByClass[c] === undefined || firstAttended[e] < cutoffByClass[c]) cutoffByClass[c] = firstAttended[e];
+  });
+  var res = { attended: [], notAttended: [] };
+  Object.keys(subs).forEach(function (e) {
+    var att = firstAttended[e] !== undefined;
+    var cutoff = att ? firstAttended[e] : cutoffByClass[classOf[e] || ''];
+    if (cutoff === undefined) return;
+    var list = subs[e].slice().sort(function (a, b) { return a.at - b.at; });
+    var before = list.filter(function (x) { return x.at < cutoff; }).slice(-3).map(function (x) { return x.pct; });
+    var after = list.filter(function (x) { return x.at >= cutoff; }).slice(0, 3).map(function (x) { return x.pct; });
+    if (!before.length || !after.length) return;
+    (att ? res.attended : res.notAttended).push(avg(after) - avg(before));
+  });
+  var fin = function (xs) { var m = avg(xs); return { n: xs.length, avgChange: m === null ? null : Math.round(m * 10) / 10 }; };
+  return { attended: fin(res.attended), notAttended: fin(res.notAttended) };
+}
+function cspAnalytics_() {
+  var slotsById = cspSlotsById_();
+  var bookings = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+  var now = new Date().getTime();
+  var weeks = {}, topics = {}, att = 0, nos = 0, firstAttended = {}, classOf = {};
+  bookings.forEach(function (b) {
+    var s = slotsById[b.slot_id];
+    if (!s || b.status !== 'booked') return;
+    var email = normEmail_(b.student_email);
+    if (b.class_id) classOf[email] = b.class_id;
+    var t = new Date(s.start).getTime();
+    if (t > now) return;
+    var wk = cspWeekOf_(csLocalDate_(s.start));
+    weeks[wk] = (weeks[wk] || 0) + 1;
+    var topic = String(b.topic || '').trim();
+    if (topic) { var k = topic.toLowerCase(); topics[k] = topics[k] || { topic: topic, count: 0 }; topics[k].count++; }
+    if (b.attendance === 'no_show') nos++;
+    if (cspIsAttended_(b)) { att++; if (firstAttended[email] === undefined || t < firstAttended[email]) firstAttended[email] = t; }
+  });
+  var subs = {};
+  sheetRows_(SUBMISSIONS_SHEET, SUBMISSION_HEADERS).values.forEach(function (v) {
+    var email = normEmail_(v[3]);
+    var st = String(v[COL.STATUS - 1] || '');
+    if (!email || st === STATUS_EXTRA || st === STATUS_CLOSED || st === STATUS_NOT_ROSTER) return;
+    var fin = v[COL.FINAL_PCT - 1];
+    var pct = fin === '' || fin === null ? num_(v[8], NaN) : num_(fin, NaN);
+    var at = new Date(iso_(v[0])).getTime();
+    if (!isFinite(pct) || !isFinite(at)) return;
+    (subs[email] = subs[email] || []).push({ at: at, pct: pct });
+    if (!classOf[email]) { var c = csClassOf_(email); if (c) classOf[email] = c.id; }
+  });
+  var weekList = Object.keys(weeks).sort().slice(-12).map(function (w) { return { week: w, sessions: weeks[w] }; });
+  var topicList = Object.keys(topics).map(function (k) { return topics[k]; }).sort(function (a, b) { return b.count - a.count || (a.topic < b.topic ? -1 : 1); }).slice(0, 10);
+  var logged = att + nos;
+  return { result: 'success', weeks: weekList, topics: topicList, logged: logged, attended: att, noShows: nos, noShowRate: logged ? Math.round((nos / logged) * 1000) / 10 : null,
+    scoreChange: cspScoreChange_(subs, firstAttended, classOf),
+    note: 'Students who came to tutoring and students who did not are not matched on anything else, so this is a correlation and does not show that tutoring caused the change.' };
+}
+
+// ---------- student view of the teacher's log (CSV-friendly, owner) ----------
+function cspStudentSessions_(body) {
+  var email = normEmail_(body.email);
+  var res = cspMyStudents_({ role: 'owner', email: '' });
+  var st = res.students.filter(function (x) { return x.email === email; })[0];
+  return { result: 'success', student: st || { email: email, sessions: [], total: 0, attended: 0, noShows: 0 } };
+}
+// Teacher panel (ChemistryWorks admin sign-in): sessions and tutor notes for one student.
+function apiAdmin_studentTutoring(body, auth) { return cspStudentSessions_(body); }
+
+// ---------- staff router ----------
+// Called from csHandleInner_ for actions it does not handle itself. `write` = owner or tutor, `owner` = owner.
+function cspStaff_(a, body, auth, write, owner) {
+  switch (a) {
+    case 'csLogSession': return write ? cspLogSession_(body, auth) : csDenied_();
+    case 'csGetWorkspace': return write ? cspWorkspace_(body, auth) : csDenied_();
+    case 'csMyStudents': return write ? cspMyStudents_(auth) : csDenied_();
+    case 'csHours': return write ? cspHoursAction_(auth) : csDenied_();
+    case 'csSaveProfile': return write ? cspSaveProfile_(body, auth) : csDenied_();
+    case 'csListResources': return cspListResources_();
+    case 'csSaveResource': return owner ? cspSaveResource_(body, auth) : csDenied_();
+    case 'csDeleteResource': return owner ? cspDeleteResource_(body) : csDenied_();
+    case 'csAnalytics': return owner ? cspAnalytics_() : csDenied_();
+    default: return { result: 'error', error: 'unknown_action' };
+  }
+}
+// Sheets the setup creates.
+function cspEnsureSheets_() {
+  [[CSP_WAIT_SHEET, CSP_WAIT_HEADERS], [CSP_LOG_SHEET, CSP_LOG_HEADERS], [CSP_PROFILE_SHEET, CSP_PROFILE_HEADERS], [CSP_RES_SHEET, CSP_RES_HEADERS]]
+    .forEach(function (s) { getSheet_(s[0], s[1]); });
+}
+
+// ===================================================================================================================
+// Gradebook (#89)
+// ===================================================================================================================
+
+// ===========================================================================
+// Gradebook (8.1.0): per-class categories, weights, late policy, letter scale, grading mode and teacher cell overrides.
+// Dispatched through Code.gs's extension hook: apiAdmin_<action>(body, auth) and apiPublic_<action>(body).
+//
+// Sheets
+//   Gradebook          classId | settingsJson | updatedBy | updatedAt          one row per class
+//   GradebookOverrides classId | email | assignmentId | json | updatedAt      one row per edited cell ('' json = cleared)
+//
+// Settings (the browser has the same rules in js/lib/gradebook.js normalizeSettings):
+//   { categories: [{ id, name, weight 0-100 (scaled to 100), dropLowest 0-5 }], assignmentCategory: { assignmentId: categoryId },
+//     latePolicy: { percentPerDay 0-100, cap 0-100, graceHours 0-720 }, scale: [{ letter, min 0-100 }], mode: 'points' | 'standards' }
+// Cell: { score?: 0-100, excused?: true, late?: true|false, missing?: true }   (a cell with nothing set is removed)
+// ===========================================================================
+
+var GB_SHEET = 'Gradebook';
+var GB_HEADERS = ['classId', 'settingsJson', 'updatedBy', 'updatedAt'];
+var GB_OVR_SHEET = 'GradebookOverrides';
+var GB_OVR_HEADERS = ['classId', 'email', 'assignmentId', 'json', 'updatedAt'];
+var GB_MAX_CATEGORIES = 12;
+var GB_MAX_SCALE = 20;
+var GB_DEFAULT_SCALE = [['A+', 100], ['A', 93], ['A-', 90], ['B+', 87], ['B', 83], ['B-', 80], ['C+', 77], ['C', 73], ['C-', 70], ['D+', 67], ['D', 63], ['D-', 60], ['F', 0]];
+
+function gbNum_(v, fallback) {
+  var n = typeof v === 'number' ? v : parseFloat(v);
+  return isFinite(n) ? n : fallback;
+}
+function gbClamp_(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+function gbRound_(n, places) { var f = Math.pow(10, places); return Math.round(n * f) / f; }
+function gbIsObj_(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+function gbDefaultScale_() {
+  return GB_DEFAULT_SCALE.map(function (s) { return { letter: s[0], min: s[1] }; });
+}
+
+function gbCleanScale_(raw) {
+  var out = [];
+  var used = {};
+  (Array.isArray(raw) ? raw : []).slice(0, GB_MAX_SCALE).forEach(function (s) {
+    if (!gbIsObj_(s)) return;
+    var letter = String(s.letter === undefined || s.letter === null ? '' : s.letter).trim().slice(0, 3);
+    var min = gbNum_(s.min, NaN);
+    if (!letter || !isFinite(min) || used[letter]) return;
+    used[letter] = true;
+    out.push({ letter: letter, min: gbRound_(gbClamp_(min, 0, 100), 2) });
+  });
+  if (!out.length) return gbDefaultScale_();
+  out.sort(function (a, b) { return b.min - a.min; });
+  if (out[out.length - 1].min > 0) out.push({ letter: used['F'] ? 'F*' : 'F', min: 0 });
+  return out;
+}
+
+// Weights 0-100; when they do not add up to 100 they are scaled to 100 (all zero stays zero).
+function gbCleanWeights_(list) {
+  var w = list.map(function (x) { return gbClamp_(gbNum_(x, 0), 0, 100); });
+  var sum = w.reduce(function (a, b) { return a + b; }, 0);
+  if (sum <= 0 || Math.abs(sum - 100) < 0.05) return w.map(function (x) { return gbRound_(x, 1); });
+  var scaled = w.map(function (x) { return gbRound_((x / sum) * 100, 1); });
+  var diff = gbRound_(100 - scaled.reduce(function (a, b) { return a + b; }, 0), 1);
+  if (diff !== 0) {
+    var at = scaled.indexOf(Math.max.apply(null, scaled));
+    scaled[at] = gbRound_(scaled[at] + diff, 1);
+  }
+  return scaled;
+}
+
+function gbCleanSettings_(raw) {
+  var r = gbIsObj_(raw) ? raw : {};
+  var seen = {};
+  var cats = (Array.isArray(r.categories) ? r.categories : []).filter(gbIsObj_).slice(0, GB_MAX_CATEGORIES).map(function (c, i) {
+    var id = ID_SAFE_RE.test(String(c.id || '')) ? String(c.id) : 'cat' + (i + 1);
+    while (seen[id]) id += 'x';
+    seen[id] = true;
+    var name = String(c.name === undefined || c.name === null ? '' : c.name).trim().slice(0, 60) || 'Category ' + (i + 1);
+    return { id: id, name: name, weight: gbClamp_(gbNum_(c.weight, 0), 0, 100), dropLowest: Math.round(gbClamp_(gbNum_(c.dropLowest, 0), 0, 5)) };
+  });
+  var weights = gbCleanWeights_(cats.map(function (c) { return c.weight; }));
+  cats.forEach(function (c, i) { c.weight = weights[i]; });
+  var link = {};
+  if (gbIsObj_(r.assignmentCategory)) {
+    Object.keys(r.assignmentCategory).slice(0, 500).forEach(function (aid) {
+      if (ID_SAFE_RE.test(aid) && seen[String(r.assignmentCategory[aid])] === true) link[aid] = String(r.assignmentCategory[aid]);
+    });
+  }
+  var lp = gbIsObj_(r.latePolicy) ? r.latePolicy : {};
+  return {
+    categories: cats,
+    assignmentCategory: link,
+    latePolicy: {
+      percentPerDay: gbRound_(gbClamp_(gbNum_(lp.percentPerDay, 0), 0, 100), 2),
+      cap: gbRound_(gbClamp_(gbNum_(lp.cap, 50), 0, 100), 2),
+      graceHours: gbRound_(gbClamp_(gbNum_(lp.graceHours, 0), 0, 720), 2)
+    },
+    scale: gbCleanScale_(r.scale),
+    mode: r.mode === 'standards' ? 'standards' : 'points'
+  };
+}
+
+function gbDefaultSettings_() { return gbCleanSettings_({}); }
+
+// A cell with only the allowed fields; {} when nothing is set.
+function gbCleanCell_(raw) {
+  var c = gbIsObj_(raw) ? raw : {};
+  var out = {};
+  if (c.score !== undefined && c.score !== null && c.score !== '') {
+    var s = gbNum_(c.score, NaN);
+    if (isFinite(s)) out.score = gbRound_(gbClamp_(s, 0, 100), 2);
+  }
+  if (c.excused === true) out.excused = true;
+  if (c.late === true || c.late === false) out.late = c.late;
+  if (c.missing === true) out.missing = true;
+  return out;
+}
+
+function gbClassOrError_(body) {
+  var classId = String((body && body.classId) || '').trim();
+  if (!ID_SAFE_RE.test(classId)) return { error: 'invalid_request' };
+  var hit = classesCached_().filter(function (c) { return c.id === classId; })[0];
+  if (!hit) return { error: 'unknown_class' };
+  return { id: classId, cls: hit };
+}
+
+function gbSettingsRow_(classId) {
+  var rows = sheetRows_(GB_SHEET, GB_HEADERS).values;
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === classId) return rows[i];
+  }
+  return null;
+}
+
+function gbOverrides_(classId) {
+  var out = {};
+  sheetRows_(GB_OVR_SHEET, GB_OVR_HEADERS).values.forEach(function (v) {
+    if (String(v[0]) !== classId) return;
+    var cell = gbCleanCell_(parseJson_(v[3], {}));
+    if (!Object.keys(cell).length) return;
+    var email = String(v[1]).toLowerCase();
+    if (!out[email]) out[email] = {};
+    out[email][String(v[2])] = cell;
+  });
+  return out;
+}
+
+// { classId } -> { settings, overrides, updatedAt }. A class with no saved settings gets the defaults.
+function apiAdmin_getGradebook(body, auth) {
+  var c = gbClassOrError_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  var row = gbSettingsRow_(c.id);
+  var settings = row ? gbCleanSettings_(parseJson_(row[1], {})) : gbDefaultSettings_();
+  return { result: 'success', classId: c.id, settings: settings, overrides: gbOverrides_(c.id), updatedAt: row ? iso_(row[3]) : '', saved: !!row };
+}
+
+// { classId, settings } -> { settings } (the cleaned copy that was stored).
+function apiAdmin_saveGradebookSettings(body, auth) {
+  var c = gbClassOrError_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  if (!gbIsObj_(body.settings)) return { result: 'error', error: 'invalid_request' };
+  var settings = gbCleanSettings_(body.settings);
+  var json = JSON.stringify(settings);
+  if (json.length > MAX_CELL_CHARS) return { result: 'error', error: 'settings_too_large' };
+  var stored = upsertByKey_(getSheet_(GB_SHEET, GB_HEADERS), ['classId'], {
+    classId: c.id, settingsJson: json, updatedBy: actorOf_(auth), updatedAt: new Date()
+  });
+  return { result: 'success', classId: c.id, settings: settings, updatedAt: iso_(stored.values.updatedAt) };
+}
+
+// { classId, email, assignmentId, cell } -> { cell }. An empty cell clears the override.
+function apiAdmin_saveGradebookCell(body, auth) {
+  var c = gbClassOrError_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  var email = normEmail_(body.email);
+  if (!email || !EMAIL_RE.test(email)) return { result: 'error', error: 'invalid_email' };
+  if (c.cls.emails.indexOf(email) < 0) return { result: 'error', error: 'not_on_roster' };
+  var aid = String(body.assignmentId || '').trim();
+  if (!ID_SAFE_RE.test(aid)) return { result: 'error', error: 'invalid_request' };
+  var known = assignmentsCached_().filter(function (a) { return a.id === aid && a.classId === c.id; })[0];
+  if (!known) return { result: 'error', error: 'unknown_assignment' };
+  var cell = gbCleanCell_(body.cell);
+  var empty = !Object.keys(cell).length;
+  upsertByKey_(getSheet_(GB_OVR_SHEET, GB_OVR_HEADERS), ['classId', 'email', 'assignmentId'], {
+    classId: c.id, email: email, assignmentId: aid, json: empty ? '' : JSON.stringify(cell), updatedAt: new Date()
+  });
+  return { result: 'success', classId: c.id, email: email, assignmentId: aid, cell: cell };
+}
+
+// Student, before submitting: { testCode } -> { policy, dueAt, text? }. Only the signed-in student's own classes count,
+// and only a class with a late policy (percentPerDay > 0) returns one.
+function apiPublic_getLatePolicy(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  var code = normalizeCode_(body && body.testCode);
+  if (!code) return { result: 'error', error: 'invalid_request' };
+  var mine = assignmentsCached_().filter(function (a) {
+    return a.testCode === code && rosterOf_(a.classId).indexOf(who.email) >= 0;
+  });
+  for (var i = 0; i < mine.length; i++) {
+    var row = gbSettingsRow_(mine[i].classId);
+    if (!row) continue;
+    var policy = gbCleanSettings_(parseJson_(row[1], {})).latePolicy;
+    if (policy.percentPerDay > 0) return { result: 'success', policy: policy, dueAt: mine[i].dueAt, assignmentId: mine[i].id };
+  }
+  return { result: 'success', policy: null, dueAt: mine.length ? mine[0].dueAt : '' };
+}
+
+// ===================================================================================================================
+// Portfolio: corrections and reflections (#80)
+// ===================================================================================================================
+
+/**
+ * ChemistryWorks portfolio backend: test corrections and reflection notes.
+ * Loaded beside Code.gs (one shared global scope); Code.gs dispatches to the apiPublic_* / apiAdmin_* functions below.
+ *
+ *   apiPublic_submitCorrection   student: explain missed questions of a released test (test setting `corrections.enabled`)
+ *   apiPublic_saveReflection     student: "What will you do differently?" note for a test (one per student and test)
+ *   apiPublic_portfolioData      student: my corrections and reflections
+ *   apiAdmin_listCorrections     teacher: corrections, filter by email, testCode, submissionId, status
+ *   apiAdmin_reviewCorrection    teacher: approve (with credit points) or reject a correction
+ *   apiAdmin_listReflections     teacher: reflections, filter by email, testCode
+ *
+ * Sheets: Corrections, Reflections (created on first use). Credit is recorded on the Corrections row for the gradebook;
+ * the submission itself is not changed.
+ */
+
+var PF_CORRECTIONS_SHEET = 'Corrections';
+var PF_CORRECTION_HEADERS = ['ID', 'Submission ID', 'Student Email', 'Student Name', 'Test Code', 'Question ID', 'Question Text', 'Explanation', 'Status',
+  'Points Possible', 'Points Earned', 'Credit Points', 'Teacher Note', 'Submitted At', 'Reviewed At', 'Reviewed By'];
+var PF_REFLECTIONS_SHEET = 'Reflections';
+var PF_REFLECTION_HEADERS = ['Student Email', 'Student Name', 'Test Code', 'Text', 'Updated At'];
+var PF_MAX_ITEMS = 60;
+var PF_MIN_EXPLANATION = 10;
+var PF_MAX_EXPLANATION = 1000;
+var PF_MAX_REFLECTION = 1000;
+var PF_MAX_NOTE = 500;
+var PF_LIST_MAX = 1000;
+
+function pfRound_(n) { return Math.round(n * 100) / 100; }
+
+function pfCorrectionSettings_(test) {
+  var c = test && test.corrections && typeof test.corrections === 'object' ? test.corrections : {};
+  var pct = num_(c.maxCreditBack, 50);
+  return { enabled: c.enabled === true, maxCreditBack: Math.min(100, Math.max(0, Math.round(pct))) };
+}
+
+function pfAllRows_(name, headers) {
+  var sheet = getSheet_(name, headers);
+  var last = sheet.getLastRow();
+  return { sheet: sheet, values: last < 2 ? [] : sheet.getRange(2, 1, last - 1, headers.length).getValues() };
+}
+
+function pfCorrection_(v) {
+  return {
+    id: String(v[0]), submissionId: String(v[1]), email: String(v[2]), name: String(v[3]), testCode: String(v[4]), questionId: String(v[5]),
+    questionText: String(v[6]), explanation: String(v[7]), status: String(v[8] || 'pending'), pointsPossible: num_(v[9]), pointsEarned: num_(v[10]),
+    creditPoints: num_(v[11]), teacherNote: String(v[12] || ''), submittedAt: iso_(v[13]), reviewedAt: iso_(v[14]), reviewedBy: String(v[15] || '')
+  };
+}
+
+function pfReflection_(v) {
+  return { email: String(v[0]), name: String(v[1]), testCode: String(v[2]), text: String(v[3]), updatedAt: iso_(v[4]) };
+}
+
+// Missed questions of one submission row: { [questionId]: { possible, earned, text } }. A teacher-graded answer with no grade yet is skipped.
+function pfMissed_(rowValues) {
+  var responses = parseJson_(rowValues[COL.RESPONSES - 1], []);
+  var grades = parseJson_(rowValues[COL.GRADES - 1], {}) || {};
+  var out = {};
+  (Array.isArray(responses) ? responses : []).forEach(function (r) {
+    if (!r || r.questionId === undefined || r.questionId === null) return;
+    var id = String(r.questionId);
+    var graded = Object.prototype.hasOwnProperty.call(grades, id) && grades[id] !== '' && grades[id] !== null && isFinite(parseFloat(grades[id]));
+    if (r.needsGrading && !graded) return;
+    var possible = num_(r.pointsPossible);
+    var earned = graded ? num_(grades[id]) : num_(r.pointsEarned);
+    if (possible > 0 && earned < possible) out[id] = { possible: possible, earned: earned, text: String(r.questionText || '') };
+  });
+  return out;
+}
+
+// body: { idToken, submissionId, items: [{ questionId, explanation }] }
+function apiPublic_submitCorrection(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  var id = body && body.submissionId ? String(body.submissionId) : '';
+  if (!id) return { result: 'error', error: 'missing_submission_id' };
+  var items = body && Array.isArray(body.items) ? body.items : [];
+  if (!items.length || items.length > PF_MAX_ITEMS) return { result: 'error', error: 'invalid_items' };
+  var subs = getSheet_(SUBMISSIONS_SHEET, SUBMISSION_HEADERS);
+  var row = findRow_(subs, 2, id);
+  if (!row) return { result: 'error', error: 'not_found' };
+  var v = subs.getRange(row, 1, 1, SUBMISSION_HEADERS.length).getValues()[0];
+  if (String(v[COL.EMAIL - 1]).trim().toLowerCase() !== who.email) return { result: 'error', error: 'not_authorized' };
+  var code = normalizeCode_(v[4]);
+  var settings = pfCorrectionSettings_(publishedTest_(code));
+  if (!settings.enabled) return { result: 'error', error: 'corrections_off' };
+  if (!iso_(v[COL.RELEASED_AT - 1])) return { result: 'error', error: 'not_released' };
+  var missed = pfMissed_(v);
+  var clean = [];
+  var seen = {};
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] && typeof items[i] === 'object' ? items[i] : {};
+    var qid = String(it.questionId === undefined || it.questionId === null ? '' : it.questionId);
+    if (!qid || !missed[qid]) return { result: 'error', error: 'not_a_missed_question' };
+    if (seen[qid]) continue;
+    seen[qid] = true;
+    var expl = String(it.explanation === undefined || it.explanation === null ? '' : it.explanation).trim();
+    if (expl.length < PF_MIN_EXPLANATION) return { result: 'error', error: 'explanation_required' };
+    clean.push({ qid: qid, explanation: expl.slice(0, PF_MAX_EXPLANATION), m: missed[qid] });
+  }
+  return withLock_(function () {
+    var all = pfAllRows_(PF_CORRECTIONS_SHEET, PF_CORRECTION_HEADERS);
+    var existing = {};
+    all.values.forEach(function (r, k) { if (String(r[1]) === id) existing[String(r[5])] = { index: k + 2, status: String(r[8] || 'pending'), id: String(r[0]) }; });
+    for (var j = 0; j < clean.length; j++) {
+      var e = existing[clean[j].qid];
+      if (e && e.status !== 'pending') return { result: 'error', error: 'already_reviewed' };
+    }
+    var now = new Date();
+    var saved = [];
+    clean.forEach(function (c) {
+      var e = existing[c.qid];
+      var rec;
+      if (e) {
+        all.sheet.getRange(e.index, 8).setValue(text_(c.explanation));
+        all.sheet.getRange(e.index, 14).setValue(now);
+        rec = all.sheet.getRange(e.index, 1, 1, PF_CORRECTION_HEADERS.length).getValues()[0];
+      } else {
+        rec = [newId_('cor'), id, who.email, text_(who.name), code, text_(c.qid), text_(String(c.m.text).slice(0, 600)), text_(c.explanation), 'pending',
+          c.m.possible, c.m.earned, 0, '', now, '', ''];
+        all.sheet.appendRow(rec);
+      }
+      saved.push(pfCorrection_(rec));
+    });
+    return { result: 'success', saved: saved.length, corrections: saved };
+  });
+}
+
+// body: { idToken, testCode, text }
+function apiPublic_saveReflection(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  var code = normalizeCode_(body && body.testCode);
+  if (!/^[A-Z0-9_-]{2,32}$/.test(code)) return { result: 'error', error: 'invalid_test_code' };
+  var txt = String(body && body.text !== undefined && body.text !== null ? body.text : '').trim();
+  if (!txt) return { result: 'error', error: 'empty_text' };
+  txt = txt.slice(0, PF_MAX_REFLECTION);
+  var subs = getSheet_(SUBMISSIONS_SHEET, SUBMISSION_HEADERS);
+  if (!findRowsByEmailCode_(subs, who.email, code).length) return { result: 'error', error: 'no_submission' };
+  return withLock_(function () {
+    var all = pfAllRows_(PF_REFLECTIONS_SHEET, PF_REFLECTION_HEADERS);
+    var at = -1;
+    all.values.forEach(function (r, k) { if (String(r[0]).trim().toLowerCase() === who.email && normalizeCode_(r[2]) === code) at = k + 2; });
+    var rec = [who.email, text_(who.name), code, text_(txt), new Date()];
+    if (at > 0) all.sheet.getRange(at, 1, 1, PF_REFLECTION_HEADERS.length).setValues([rec]);
+    else all.sheet.appendRow(rec);
+    return { result: 'success', reflection: pfReflection_(rec) };
+  });
+}
+
+// body: { idToken } -> { corrections, reflections, settings: { [testCode]: { enabled, maxCreditBack } } } for this student
+function apiPublic_portfolioData(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  var corrections = pfAllRows_(PF_CORRECTIONS_SHEET, PF_CORRECTION_HEADERS).values.filter(function (r) { return String(r[2]).trim().toLowerCase() === who.email; }).map(pfCorrection_);
+  var reflections = pfAllRows_(PF_REFLECTIONS_SHEET, PF_REFLECTION_HEADERS).values.filter(function (r) { return String(r[0]).trim().toLowerCase() === who.email; }).map(pfReflection_);
+  var settings = {};
+  corrections.forEach(function (c) { if (!settings[c.testCode]) settings[c.testCode] = pfCorrectionSettings_(publishedTest_(c.testCode)); });
+  return { result: 'success', corrections: corrections, reflections: reflections, settings: settings };
+}
+
+// body: { email?, testCode?, submissionId?, status? }. Newest first, at most 1000.
+function apiAdmin_listCorrections(body, auth) {
+  var email = normEmail_(body && body.email);
+  var code = body && body.testCode ? normalizeCode_(body.testCode) : '';
+  var sid = body && body.submissionId ? String(body.submissionId) : '';
+  var status = body && body.status ? String(body.status) : '';
+  var list = pfAllRows_(PF_CORRECTIONS_SHEET, PF_CORRECTION_HEADERS).values.filter(function (r) {
+    return (!email || String(r[2]).trim().toLowerCase() === email) && (!code || normalizeCode_(r[4]) === code) && (!sid || String(r[1]) === sid) && (!status || String(r[8] || 'pending') === status);
+  }).map(pfCorrection_);
+  list.sort(function (a, b) { return a.submittedAt < b.submittedAt ? 1 : a.submittedAt > b.submittedAt ? -1 : 0; });
+  var settings = {};
+  list.forEach(function (c) { if (!settings[c.testCode]) settings[c.testCode] = pfCorrectionSettings_(publishedTest_(c.testCode)); });
+  return { result: 'success', corrections: list.slice(0, PF_LIST_MAX), settings: settings };
+}
+
+// body: { id, status: 'approved' | 'rejected' | 'pending', creditPoints?, note? }
+// Approved with no creditPoints gives the most the test allows: missed points x maxCreditBack %. More than that is refused.
+function apiAdmin_reviewCorrection(body, auth) {
+  var id = body && body.id ? String(body.id) : '';
+  var status = body && body.status ? String(body.status) : '';
+  if (!id) return { result: 'error', error: 'missing_id' };
+  if (status !== 'approved' && status !== 'rejected' && status !== 'pending') return { result: 'error', error: 'invalid_status' };
+  var note = String(body && body.note !== undefined && body.note !== null ? body.note : '').trim().slice(0, PF_MAX_NOTE);
+  return withLock_(function () {
+    var all = pfAllRows_(PF_CORRECTIONS_SHEET, PF_CORRECTION_HEADERS);
+    var at = -1;
+    all.values.forEach(function (r, k) { if (String(r[0]) === id) at = k; });
+    if (at < 0) return { result: 'error', error: 'not_found' };
+    var r = all.values[at];
+    var max = pfRound_(Math.max(0, num_(r[9]) - num_(r[10])) * pfCorrectionSettings_(publishedTest_(normalizeCode_(r[4]))).maxCreditBack / 100);
+    var credit = 0;
+    if (status === 'approved') {
+      credit = body.creditPoints === undefined || body.creditPoints === null || body.creditPoints === '' ? max : num_(body.creditPoints, NaN);
+      if (!isFinite(credit) || credit < 0) return { result: 'error', error: 'invalid_credit' };
+      if (credit > max + 0.0001) return { result: 'error', error: 'credit_too_high', max: max };
+      credit = pfRound_(credit);
+    }
+    var who = auth && auth.via === 'google' ? auth.email : 'ADMIN_KEY';
+    var rec = r.slice();
+    rec[8] = status; rec[11] = credit; rec[12] = text_(note);
+    rec[14] = status === 'pending' ? '' : new Date();
+    rec[15] = status === 'pending' ? '' : text_(who);
+    all.sheet.getRange(at + 2, 1, 1, PF_CORRECTION_HEADERS.length).setValues([rec]);
+    appendLog_(auth, 'reviewCorrection', id, status + ' ' + credit);
+    return { result: 'success', correction: pfCorrection_(rec), max: max };
+  });
+}
+
+// body: { email?, testCode? }
+function apiAdmin_listReflections(body, auth) {
+  var email = normEmail_(body && body.email);
+  var code = body && body.testCode ? normalizeCode_(body.testCode) : '';
+  var list = pfAllRows_(PF_REFLECTIONS_SHEET, PF_REFLECTION_HEADERS).values.filter(function (r) {
+    return (!email || String(r[0]).trim().toLowerCase() === email) && (!code || normalizeCode_(r[2]) === code);
+  }).map(pfReflection_);
+  list.sort(function (a, b) { return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0; });
+  return { result: 'success', reflections: list.slice(0, PF_LIST_MAX) };
+}
+
+// ===================================================================================================================
+// Unit planner, folders and archive (#90)
+// ===================================================================================================================
+
+// ===========================================================================
+// Teacher planning (8.1.0): library folders and archive flags, and the unit planner (one plan per class).
+// Dispatched through Code.gs's extension hook: apiAdmin_<action>(body, auth). Admin only.
+//
+// Sheets
+//   TestMeta   code | folder | archived | updatedBy | updatedAt          one row per test code that has a folder or is archived
+//   Planner    classId | planJson | updatedBy | updatedAt                one row per class
+//
+// Plan: { items: [{ id, kind, title, date 'YYYY-MM-DD', time?, testCode?, publishDate?, assignmentId? }], holidays: ['YYYY-MM-DD'] }
+// The test rows themselves are not touched, so the Tests sheet format stays as it is. Archived tests stay published;
+// archiving only hides them in the library.
+// ===========================================================================
+
+var PL_META_SHEET = 'TestMeta';
+var PL_META_HEADERS = ['code', 'folder', 'archived', 'updatedBy', 'updatedAt'];
+var PL_PLAN_SHEET = 'Planner';
+var PL_PLAN_HEADERS = ['classId', 'planJson', 'updatedBy', 'updatedAt'];
+var PL_MAX_CODES = 200;
+var PL_MAX_ITEMS = 300;
+var PL_MAX_HOLIDAYS = 800;
+var PL_KINDS = ['lesson', 'practice', 'lab', 'quiz', 'test'];
+var PL_ASSIGNABLE = ['practice', 'lab', 'quiz', 'test'];
+var PL_CODE_RE = /^[A-Z0-9_-]{2,32}$/;
+var PL_YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function plFolder_(v) {
+  // Leading = + - @ would be escaped as a formula by the sheet writer, so they are dropped here.
+  return String(v === undefined || v === null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/^[=+\-@\s]+/, '').trim().slice(0, 60);
+}
+
+function plDateOk_(s) {
+  if (!PL_YMD_RE.test(String(s))) return false;
+  var p = String(s).split('-');
+  var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  return d.getUTCFullYear() === +p[0] && d.getUTCMonth() === +p[1] - 1 && d.getUTCDate() === +p[2];
+}
+
+function plMeta_() {
+  var out = {};
+  sheetRows_(PL_META_SHEET, PL_META_HEADERS).values.forEach(function (v) {
+    var code = normalizeCode_(v[0]);
+    var folder = plFolder_(v[1]);
+    var archived = boolCell_(v[2]);
+    if (!code || (!folder && !archived)) return;
+    out[code] = { folder: folder, archived: archived };
+  });
+  return out;
+}
+
+// -> { meta: { CODE: { folder, archived } }, folders: [names] }
+function apiAdmin_getTestMeta(body, auth) {
+  var meta = plMeta_();
+  var seen = {};
+  Object.keys(meta).forEach(function (c) { if (meta[c].folder) seen[meta[c].folder] = 1; });
+  return { result: 'success', meta: meta, folders: Object.keys(seen).sort() };
+}
+
+// { codes: [..], folder?: string, archived?: bool } -> { meta, updated }. A field that is left out stays as it was;
+// folder '' takes the tests out of their folder.
+function apiAdmin_saveTestMeta(body, auth) {
+  var raw = Array.isArray(body && body.codes) ? body.codes : [];
+  if (!raw.length) return { result: 'error', error: 'invalid_request' };
+  if (raw.length > PL_MAX_CODES) return { result: 'error', error: 'too_many_codes' };
+  var hasFolder = body.folder !== undefined && body.folder !== null;
+  var hasArchived = body.archived !== undefined && body.archived !== null;
+  if (!hasFolder && !hasArchived) return { result: 'error', error: 'invalid_request' };
+  var codes = [];
+  var seen = {};
+  for (var i = 0; i < raw.length; i++) {
+    var c = normalizeCode_(raw[i]);
+    if (!PL_CODE_RE.test(c)) return { result: 'error', error: 'invalid_code' };
+    if (!seen[c]) { seen[c] = 1; codes.push(c); }
+  }
+  var folder = hasFolder ? plFolder_(body.folder) : '';
+  var archived = body.archived === true || body.archived === 'true';
+  var sheet = getSheet_(PL_META_SHEET, PL_META_HEADERS);
+  codes.forEach(function (code) {
+    upsertByKey_(sheet, ['code'], { code: code, updatedBy: actorOf_(auth), updatedAt: new Date() }, function (existing) {
+      var cur = existing || {};
+      return {
+        folder: hasFolder ? folder : plFolder_(cur.folder),
+        archived: hasArchived ? archived : boolCell_(cur.archived)
+      };
+    });
+  });
+  return { result: 'success', updated: codes.length, meta: plMeta_() };
+}
+
+function plCleanPlan_(plan) {
+  var p = plan && typeof plan === 'object' && !Array.isArray(plan) ? plan : {};
+  var items = [];
+  var ids = {};
+  (Array.isArray(p.items) ? p.items : []).forEach(function (it) {
+    if (items.length >= PL_MAX_ITEMS || !it || typeof it !== 'object' || !plDateOk_(it.date)) return;
+    var id = String(it.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+    if (!id || ids[id]) id = 'i' + (items.length + 1) + '-' + Math.floor(Math.random() * 1e6).toString(36);
+    ids[id] = 1;
+    var kind = PL_KINDS.indexOf(it.kind) >= 0 ? it.kind : 'lesson';
+    var out = { id: id, kind: kind, title: String(it.title || '').trim().slice(0, 120) || kind, date: String(it.date) };
+    if (/^\d{1,2}:\d{2}$/.test(String(it.time || ''))) out.time = String(it.time);
+    var code = normalizeCode_(it.testCode);
+    if (code && PL_CODE_RE.test(code) && PL_ASSIGNABLE.indexOf(kind) >= 0) out.testCode = code;
+    if (plDateOk_(it.publishDate)) out.publishDate = String(it.publishDate);
+    if (it.assignmentId && ID_SAFE_RE.test(String(it.assignmentId))) out.assignmentId = String(it.assignmentId);
+    items.push(out);
+  });
+  var hol = [];
+  var hs = {};
+  (Array.isArray(p.holidays) ? p.holidays : []).forEach(function (d) {
+    if (hol.length < PL_MAX_HOLIDAYS && plDateOk_(d) && !hs[d]) { hs[d] = 1; hol.push(String(d)); }
+  });
+  hol.sort();
+  return { items: items, holidays: hol };
+}
+
+function plClassOrError_(body) {
+  var classId = String((body && body.classId) || '').trim();
+  if (!ID_SAFE_RE.test(classId)) return { error: 'invalid_request' };
+  var hit = classesCached_().filter(function (c) { return c.id === classId; })[0];
+  if (!hit) return { error: 'unknown_class' };
+  return { id: classId, cls: hit };
+}
+
+function plPlanRow_(classId) {
+  var rows = sheetRows_(PL_PLAN_SHEET, PL_PLAN_HEADERS).values;
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === classId) return rows[i];
+  return null;
+}
+
+// { classId } -> { plan, saved, updatedAt }
+function apiAdmin_getPlanner(body, auth) {
+  var c = plClassOrError_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  var row = plPlanRow_(c.id);
+  return { result: 'success', classId: c.id, plan: plCleanPlan_(row ? parseJson_(row[1], {}) : {}), saved: !!row, updatedAt: row ? iso_(row[3]) : '' };
+}
+
+// { classId, plan } -> { plan } (the cleaned copy that was stored)
+function apiAdmin_savePlanner(body, auth) {
+  var c = plClassOrError_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  if (!body.plan || typeof body.plan !== 'object' || Array.isArray(body.plan)) return { result: 'error', error: 'invalid_request' };
+  var plan = plCleanPlan_(body.plan);
+  var json = JSON.stringify(plan);
+  if (json.length > MAX_CELL_CHARS) return { result: 'error', error: 'plan_too_large' };
+  var stored = upsertByKey_(getSheet_(PL_PLAN_SHEET, PL_PLAN_HEADERS), ['classId'], {
+    classId: c.id, planJson: json, updatedBy: actorOf_(auth), updatedAt: new Date()
+  });
+  return { result: 'success', classId: c.id, plan: plan, updatedAt: iso_(stored.values.updatedAt) };
+}
+
+// {} -> { events: [{ type, title, start_date, end_date }] }: school-wide holidays and days off from Chem Scheduler's
+// calendar (a day off for one tutor is not a school closure, so it is left out).
+function apiAdmin_plannerHolidays(body, auth) {
+  var events = [];
+  try {
+    csEvents_().forEach(function (e) {
+      if (e.type === 'holiday' || (e.type === 'dayoff' && !e.tutor_email)) {
+        events.push({ type: e.type, title: String(e.title || ''), start_date: e.start_date, end_date: e.end_date });
+      }
+    });
+  } catch (err) { events = []; }
+  return { result: 'success', events: events };
+}
+
+// ===================================================================================================================
+// Comfort accommodations (#94)
+// ===================================================================================================================
+
+// ===========================================================================
+// Comfort accommodations (#94): per-student switches for the test-page comfort tools (focus mode, reading options, answer
+// eliminator, highlighter, read aloud, breaks) and the break limits. Kept in their own sheet so the standard Accommodations sheet
+// (Code.gs) does not change. Dispatched through Code.gs's extension hook: apiAdmin_<action>(body, auth), apiPublic_<action>(body).
+//
+// Sheet "ComfortAccommodations": email, testCode ('*' = every test), comfortJson, updatedBy, updatedAt.
+// comfortJson: { focus, reading, eliminator, highlighter, tts, breaks (booleans), breakLimit, breakMinutes }.
+// Mirror of cleanComfortAcc() in js/lib/comfort-api.js: keep the two in step.
+// ===========================================================================
+
+var CF_SHEET = 'ComfortAccommodations';
+var CF_HEADERS = ['email', 'testCode', 'comfortJson', 'updatedBy', 'updatedAt'];
+var CF_TOOLS = ['focus', 'reading', 'eliminator', 'highlighter', 'tts', 'breaks'];
+
+function cfClean_(raw) {
+  var r = raw && typeof raw === 'object' ? raw : {};
+  var out = {};
+  CF_TOOLS.forEach(function (k) { if (r[k] === true) out[k] = true; });
+  var lim = Math.floor(num_(r.breakLimit, 0));
+  var min = Math.floor(num_(r.breakMinutes, 0));
+  if (out.breaks && lim >= 1) out.breakLimit = Math.min(20, lim);
+  if (out.breaks && min >= 1) out.breakMinutes = Math.min(60, min);
+  return out;
+}
+
+function cfRows_() {
+  var sheet = getSheet_(CF_SHEET, CF_HEADERS);
+  var last = sheet.getLastRow();
+  var vals = last < 2 ? [] : sheet.getRange(2, 1, last - 1, CF_HEADERS.length).getValues();
+  return { sheet: sheet, vals: vals };
+}
+
+function cfRow_(v) {
+  return { email: normEmail_(v[0]), testCode: normalizeCode_(v[1]) || '*', comfort: cfClean_(parseJson_(v[2], {})), updated_by: String(v[3] || ''), updated_at: iso_(v[4]) };
+}
+
+// Student: { testCode } -> { comfort } merged from the '*' row and the test's own row (the test row wins per switch).
+function apiPublic_getComfortAccommodation(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  var code = normalizeCode_(body && body.testCode);
+  if (!code) return { result: 'error', error: 'invalid_request' };
+  var rows = cfRows_().vals.map(cfRow_).filter(function (a) { return a.email === who.email && (a.testCode === '*' || a.testCode === code); });
+  rows.sort(function (a, b) { return a.testCode === '*' ? -1 : b.testCode === '*' ? 1 : 0; });
+  var out = {};
+  rows.forEach(function (a) { Object.keys(a.comfort).forEach(function (k) { out[k] = a.comfort[k]; }); });
+  return { result: 'success', comfort: out };
+}
+
+function apiAdmin_getComfortAccommodations(body, auth) {
+  var list = cfRows_().vals.filter(function (v) { return String(v[0]); }).map(cfRow_);
+  return { result: 'success', list: list };
+}
+
+// { email, testCode?, comfort } -> { accommodation }. An empty comfort object removes the row.
+function apiAdmin_saveComfortAccommodation(body, auth) {
+  var email = normEmail_(body && body.email);
+  if (!EMAIL_RE.test(email)) return { result: 'error', error: 'invalid_email' };
+  var code = body.testCode ? normalizeCode_(body.testCode) : '*';
+  var comfort = cfClean_(body.comfort);
+  return withLock_(function () {
+    var r = cfRows_();
+    var row = 0;
+    for (var i = 0; i < r.vals.length; i++) if (normEmail_(r.vals[i][0]) === email && (normalizeCode_(r.vals[i][1]) || '*') === code) { row = i + 2; break; }
+    if (!Object.keys(comfort).length) {
+      if (row) r.sheet.deleteRow(row);
+      return { result: 'success', accommodation: { email: email, testCode: code, comfort: {} } };
+    }
+    var rowVals = [email, text_(code), JSON.stringify(comfort), text_(actorOf_(auth)), new Date()];
+    if (row) r.sheet.getRange(row, 1, 1, rowVals.length).setValues([rowVals]); else r.sheet.appendRow(rowVals);
+    return { result: 'success', accommodation: cfRow_(rowVals) };
+  });
+}
+
+function apiAdmin_deleteComfortAccommodation(body, auth) {
+  var email = normEmail_(body && body.email);
+  var code = body && body.testCode ? normalizeCode_(body.testCode) : '*';
+  return withLock_(function () {
+    var r = cfRows_();
+    for (var i = 0; i < r.vals.length; i++) {
+      if (normEmail_(r.vals[i][0]) === email && (normalizeCode_(r.vals[i][1]) || '*') === code) { r.sheet.deleteRow(i + 2); return { result: 'success' }; }
+    }
+    return { result: 'error', error: 'not_found' };
+  });
+}
+
+// ===================================================================================================================
+// Live class sessions (#75)
+// ===================================================================================================================
+
+// ===========================================================================
+// Live teacher-paced class sessions (8.1.0). The teacher shows one question at a time; students join with a short code
+// and answer on their own devices. Dispatched through Code.gs's extension hook: apiAdmin_<action>(body, auth) and
+// apiPublic_<action>(body). Transport is polling: students call liveState every ~2 s, the teacher calls liveResults.
+//
+// Hot state lives in CacheService (session, answers of the current question, participants, code lookup) so a poll costs no
+// Sheet read; the Sheets below are the durable copy and rebuild the cache when it is empty.
+//
+// Sheets
+//   LiveSessions   sessionId | code | owner | title | mode | teamCount | leaderboard | phase | index | total | rev | status |
+//                  createdAt | expiresAt | updatedAt | source                      one row per session
+//   LiveQuestions  key (sessionId|index) | sessionId | index | json                one row per question
+//   LiveAnswers    key (sessionId|index|email) | sessionId | index | email | name | team | answerJson | answeredAt | updatedAt
+//                  (modes 'cfu' and 'team' only; practice keeps answers in the cache, nothing is saved)
+//   LiveJoins      key (sessionId|email) | sessionId | email | name | team | joinedAt
+//
+// Modes: 'practice' (nothing saved), 'cfu' (check for understanding: answers saved), 'team' (answers saved, students on teams).
+// Phases: lobby -> question -> locked -> revealed -> question (next) ... -> ended.
+//
+// Actions
+//   admin   liveCreate { title, mode, teamCount, leaderboard, questions[], source }    -> { session }
+//           liveControl { sessionId, op: start | lock | reopen | reveal | next | end | board, leaderboard? } -> { session }
+//           liveResults { sessionId, index?, all? }  -> { session, joined[], answers[] | answersByIndex }
+//           liveQuestions { sessionId }              -> { questions[] }
+//           liveMine {}                              -> { sessions[] }   (the caller's open sessions, to resume after a reload)
+//   student liveJoin { code, team?, name? } / liveState { code, rev? } / liveAnswer { code, index, answer }
+//
+// Answers are stored raw; the teacher's browser grades them (answer keys are in the question data, client side by design).
+// Students are only ever sent the question that is on screen.
+// ===========================================================================
+
+var LS_SESSIONS = 'LiveSessions';
+var LS_SESSION_HEADERS = ['sessionId', 'code', 'owner', 'title', 'mode', 'teamCount', 'leaderboard', 'phase', 'index', 'total', 'rev', 'status', 'createdAt', 'expiresAt', 'updatedAt', 'source'];
+var LS_QUESTIONS = 'LiveQuestions';
+var LS_QUESTION_HEADERS = ['key', 'sessionId', 'index', 'json'];
+var LS_ANSWERS = 'LiveAnswers';
+var LS_ANSWER_HEADERS = ['key', 'sessionId', 'index', 'email', 'name', 'team', 'answerJson', 'answeredAt', 'updatedAt'];
+var LS_JOINS = 'LiveJoins';
+var LS_JOIN_HEADERS = ['key', 'sessionId', 'email', 'name', 'team', 'joinedAt'];
+
+var LS_TTL_MS = 3 * 60 * 60 * 1000;          // a join code expires 3 hours after the session is created
+var LS_CACHE_SECONDS = 3 * 60 * 60 + 600;
+var LS_ALPHABET = 'ACDEFGHJKMNPRTUWXY';       // no letters that look like digits or each other
+var LS_CODE_LENGTH = 5;
+var LS_MODES = ['practice', 'cfu', 'team'];
+var LS_MAX_QUESTIONS = 60;
+var LS_MAX_QUESTION_CHARS = 45000;
+var LS_MAX_ANSWER_CHARS = 2000;
+var LS_MAX_PARTICIPANTS = 200;
+var LS_MAX_OPEN_PER_OWNER = 5;
+var LS_MAX_CREATES_PER_HOUR = 30;
+var LS_CACHE_VALUE_CHARS = 90000;             // CacheService values are limited to 100 KB
+
+// ---------------------------------------------------------------- small helpers
+
+function ls_now_() { return new Date().getTime(); }
+function ls_cache_() { try { return CacheService.getScriptCache(); } catch (e) { return null; } }
+function ls_cget_(key) {
+  var c = ls_cache_();
+  if (!c) return null;
+  try { var v = c.get(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+// false when the value is too large (the key is removed so a stale copy is never read).
+function ls_cput_(key, obj) {
+  var c = ls_cache_();
+  if (!c) return false;
+  try {
+    var s = JSON.stringify(obj);
+    if (s.length > LS_CACHE_VALUE_CHARS) { c.remove(key); return false; }
+    c.put(key, s, LS_CACHE_SECONDS);
+    return true;
+  } catch (e) { return false; }
+}
+function ls_cdel_(key) { var c = ls_cache_(); if (c) { try { c.remove(key); } catch (e) { /* ignore */ } } }
+
+// Per-minute counter; false once `limit` calls were made in this minute. No cache -> always allowed.
+function ls_rate_(name, limit) {
+  var c = ls_cache_();
+  if (!c) return true;
+  try {
+    var k = 'lsr:' + name + ':' + Math.floor(ls_now_() / 60000);
+    var n = num_(c.get(k), 0);
+    if (n >= limit) return false;
+    c.put(k, String(n + 1), 120);
+    return true;
+  } catch (e) { return true; }
+}
+
+function ls_normCode_(code) { return String(code == null ? '' : code).toUpperCase().replace(/[^A-Z]/g, ''); }
+
+function ls_cleanName_(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); }
+
+function ls_nameFor_(who, body) {
+  var given = ls_cleanName_(body && body.name);
+  if (given) return given;
+  if (who.name) return ls_cleanName_(who.name);
+  return ls_cleanName_(String(who.email).split('@')[0]);
+}
+
+function ls_owner_(auth) { return auth && auth.email ? auth.email : 'ADMIN_KEY'; }
+
+// ---------------------------------------------------------------- sessions
+
+function ls_toSession_(o) {
+  return {
+    sessionId: String(o.sessionId), code: String(o.code), owner: String(o.owner || ''), title: String(o.title || ''),
+    mode: LS_MODES.indexOf(String(o.mode)) >= 0 ? String(o.mode) : 'practice', teamCount: Math.max(0, Math.floor(num_(o.teamCount, 0))),
+    leaderboard: o.leaderboard === true || o.leaderboard === 'true', phase: String(o.phase || 'lobby'),
+    index: Math.max(0, Math.floor(num_(o.index, 0))), total: Math.max(0, Math.floor(num_(o.total, 0))), rev: Math.max(0, Math.floor(num_(o.rev, 0))),
+    status: String(o.status || 'open'), createdAt: iso_(o.createdAt), expiresAt: iso_(o.expiresAt), updatedAt: iso_(o.updatedAt), source: String(o.source || '')
+  };
+}
+
+function ls_sessionRows_() {
+  var sheet = getSheet_(LS_SESSIONS, LS_SESSION_HEADERS);
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, LS_SESSION_HEADERS.length).getValues().map(function (v) {
+    var o = {};
+    for (var i = 0; i < LS_SESSION_HEADERS.length; i++) o[LS_SESSION_HEADERS[i]] = v[i];
+    return ls_toSession_(o);
+  }).filter(function (s) { return s.sessionId; });
+}
+
+function ls_expired_(s) {
+  var at = Date.parse(s.expiresAt);
+  return isFinite(at) && at <= ls_now_();
+}
+
+function ls_save_(s) {
+  withLock_(function () {
+    var sheet = getSheet_(LS_SESSIONS, LS_SESSION_HEADERS);
+    var vals = [LS_SESSION_HEADERS.map(function (h) { return s[h]; })];
+    var row = findRow_(sheet, 1, s.sessionId);
+    if (row) sheet.getRange(row, 1, 1, LS_SESSION_HEADERS.length).setValues(vals);
+    else sheet.appendRow(vals[0]);
+    ls_cput_('ls:' + s.sessionId, s);
+  });
+}
+
+// The session by id (cache first). An open session past its expiry is closed here, so every caller sees it as ended.
+function ls_load_(sid) {
+  sid = String(sid || '');
+  if (!sid) return null;
+  var s = ls_cget_('ls:' + sid);
+  if (!s) {
+    var sheet = getSheet_(LS_SESSIONS, LS_SESSION_HEADERS);
+    var row = findRow_(sheet, 1, sid);
+    if (!row) return null;
+    var v = sheet.getRange(row, 1, 1, LS_SESSION_HEADERS.length).getValues()[0];
+    var o = {};
+    for (var i = 0; i < LS_SESSION_HEADERS.length; i++) o[LS_SESSION_HEADERS[i]] = v[i];
+    s = ls_toSession_(o);
+    ls_cput_('ls:' + sid, s);
+  }
+  if (s.status === 'open' && ls_expired_(s)) {
+    s.status = 'ended'; s.phase = 'ended'; s.rev += 1; s.updatedAt = new Date(ls_now_()).toISOString();
+    ls_save_(s);
+  }
+  return s;
+}
+
+// The open session that has this code, else the session that last had it (ended), else null.
+function ls_byCode_(code) {
+  code = ls_normCode_(code);
+  if (code.length !== LS_CODE_LENGTH) return null;
+  var sid = ls_cget_('lsc:' + code);
+  var s = sid ? ls_load_(sid) : null;
+  if (s && s.code === code && s.status === 'open') return s;
+  var best = null;
+  ls_sessionRows_().forEach(function (r) {
+    if (r.code !== code) return;
+    if (!best || (r.status === 'open' && best.status !== 'open') || (r.status === best.status && r.createdAt > best.createdAt)) best = r;
+  });
+  if (!best) return null;
+  var fresh = ls_load_(best.sessionId);
+  if (fresh && fresh.status === 'open') ls_cput_('lsc:' + code, fresh.sessionId);
+  return fresh;
+}
+
+function ls_newCode_() {
+  var used = {};
+  ls_sessionRows_().forEach(function (r) { if (r.status === 'open' && !ls_expired_(r)) used[r.code] = true; });
+  for (var tries = 0; tries < 200; tries++) {
+    var code = '';
+    for (var i = 0; i < LS_CODE_LENGTH; i++) code += LS_ALPHABET.charAt(Math.floor(Math.random() * LS_ALPHABET.length));
+    if (!used[code]) return code;
+  }
+  return '';
+}
+
+function ls_publicSession_(s) {
+  return { id: s.sessionId, code: s.code, title: s.title, mode: s.mode, teamCount: s.teamCount, phase: s.phase, index: s.index, total: s.total, rev: s.rev, status: s.status };
+}
+
+function ls_adminSession_(s) {
+  var o = ls_publicSession_(s);
+  o.sessionId = s.sessionId; o.leaderboard = s.leaderboard; o.createdAt = s.createdAt; o.expiresAt = s.expiresAt; o.updatedAt = s.updatedAt; o.source = s.source; o.owner = s.owner;
+  return o;
+}
+
+// ---------------------------------------------------------------- questions
+
+function ls_question_(sid, index) {
+  var ck = 'lsq:' + sid + ':' + index;
+  var hit = ls_cget_(ck);
+  if (hit) return hit;
+  var sheet = getSheet_(LS_QUESTIONS, LS_QUESTION_HEADERS);
+  var row = findRow_(sheet, 1, sid + '|' + index);
+  if (!row) return null;
+  var q = parseJson_(sheet.getRange(row, 4).getValue(), null);
+  if (q) ls_cput_(ck, q);
+  return q;
+}
+
+// ---------------------------------------------------------------- participants
+
+function ls_joins_(sid) {
+  var ck = 'lsj:' + sid;
+  var hit = ls_cget_(ck);
+  if (hit) return hit;
+  var map = {};
+  readCols_(getSheet_(LS_JOINS, LS_JOIN_HEADERS), ['sessionId', 'email', 'name', 'team', 'joinedAt']).forEach(function (r) {
+    if (String(r.sessionId) !== sid) return;
+    map[String(r.email)] = { name: String(r.name), team: Math.floor(num_(r.team, -1)), at: iso_(r.joinedAt) };
+  });
+  ls_cput_(ck, map);
+  return map;
+}
+
+function ls_smallestTeam_(map, count) {
+  var n = [];
+  for (var i = 0; i < count; i++) n.push(0);
+  Object.keys(map).forEach(function (e) { var t = map[e].team; if (t >= 0 && t < count) n[t] += 1; });
+  var best = 0;
+  for (var j = 1; j < count; j++) if (n[j] < n[best]) best = j;
+  return best;
+}
+
+// ---------------------------------------------------------------- answers
+
+// email -> { name, team, answer, at } for one question. Cache first; durable modes rebuild it from LiveAnswers.
+function ls_answers_(s, index) {
+  var ck = 'lsa:' + s.sessionId + ':' + index;
+  var hit = ls_cget_(ck);
+  if (hit) return hit;
+  var map = {};
+  if (s.mode !== 'practice') {
+    readCols_(getSheet_(LS_ANSWERS, LS_ANSWER_HEADERS), ['sessionId', 'index', 'email', 'name', 'team', 'answerJson', 'updatedAt']).forEach(function (r) {
+      if (String(r.sessionId) !== s.sessionId || Math.floor(num_(r.index, -1)) !== index) return;
+      map[String(r.email)] = { name: String(r.name), team: Math.floor(num_(r.team, -1)), answer: parseJson_(r.answerJson, null), at: iso_(r.updatedAt) };
+    });
+    ls_cput_(ck, map);
+  }
+  return map;
+}
+
+function ls_answersAll_(s) {
+  var out = {};
+  if (s.mode === 'practice') {
+    for (var i = 0; i < s.total; i++) { var m = ls_answers_(s, i); if (Object.keys(m).length) out[i] = m; }
+    return out;
+  }
+  readCols_(getSheet_(LS_ANSWERS, LS_ANSWER_HEADERS), ['sessionId', 'index', 'email', 'name', 'team', 'answerJson', 'updatedAt']).forEach(function (r) {
+    if (String(r.sessionId) !== s.sessionId) return;
+    var idx = Math.floor(num_(r.index, -1));
+    if (idx < 0) return;
+    if (!out[idx]) out[idx] = {};
+    out[idx][String(r.email)] = { name: String(r.name), team: Math.floor(num_(r.team, -1)), answer: parseJson_(r.answerJson, null), at: iso_(r.updatedAt) };
+  });
+  return out;
+}
+
+function ls_answerList_(map) {
+  return Object.keys(map).map(function (e) {
+    return { email: e, name: map[e].name, team: map[e].team, answer: map[e].answer, at: map[e].at };
+  });
+}
+
+// ---------------------------------------------------------------- teacher actions
+
+function apiAdmin_liveCreate(body, auth) {
+  var owner = ls_owner_(auth);
+  if (!ls_rate_('create:' + owner, LS_MAX_CREATES_PER_HOUR)) return { result: 'error', error: 'rate_limited' };
+  var qs = body && body.questions;
+  if (!Array.isArray(qs) || !qs.length) return { result: 'error', error: 'no_questions' };
+  if (qs.length > LS_MAX_QUESTIONS) return { result: 'error', error: 'too_many_questions' };
+  var jsons = [];
+  for (var i = 0; i < qs.length; i++) {
+    var q = qs[i];
+    if (!q || typeof q !== 'object' || Array.isArray(q) || !q.type || q.id === undefined || q.id === null) return { result: 'error', error: 'invalid_question' };
+    var json = JSON.stringify(q);
+    if (json.length > LS_MAX_QUESTION_CHARS) return { result: 'error', error: 'question_too_large' };
+    jsons.push(json);
+  }
+  var mode = String(body.mode || 'practice');
+  if (LS_MODES.indexOf(mode) < 0) return { result: 'error', error: 'invalid_mode' };
+  var teamCount = mode === 'team' ? Math.floor(num_(body.teamCount, 2)) : 0;
+  if (mode === 'team' && (teamCount < 2 || teamCount > 6)) return { result: 'error', error: 'invalid_team_count' };
+
+  return withLock_(function () {
+    var now = ls_now_();
+    var mine = ls_sessionRows_().filter(function (r) { return r.owner === owner && r.status === 'open' && !ls_expired_(r); });
+    if (mine.length >= LS_MAX_OPEN_PER_OWNER) return { result: 'error', error: 'too_many_sessions' };
+    var code = ls_newCode_();
+    if (!code) return { result: 'error', error: 'no_code_available' };
+    var s = ls_toSession_({
+      sessionId: newId_('live'), code: code, owner: owner, title: String(body.title || 'Live session').trim().slice(0, 120) || 'Live session',
+      mode: mode, teamCount: teamCount, leaderboard: body.leaderboard === true, phase: 'lobby', index: 0, total: qs.length, rev: 1, status: 'open',
+      createdAt: new Date(now).toISOString(), expiresAt: new Date(now + LS_TTL_MS).toISOString(), updatedAt: new Date(now).toISOString(),
+      source: String(body.source || '').slice(0, 120)
+    });
+    var qSheet = getSheet_(LS_QUESTIONS, LS_QUESTION_HEADERS);
+    var rows = jsons.map(function (j, n) { return [s.sessionId + '|' + n, s.sessionId, n, j]; });
+    qSheet.getRange(qSheet.getLastRow() + 1, 1, rows.length, LS_QUESTION_HEADERS.length).setValues(rows);
+    ls_save_(s);
+    ls_cput_('lsc:' + code, s.sessionId);
+    return { result: 'success', session: ls_adminSession_(s) };
+  });
+}
+
+function ls_mayControl_(s, auth) {
+  return !!s && (auth.via === 'key' || auth.role === 'owner' || s.owner === ls_owner_(auth));
+}
+
+function apiAdmin_liveControl(body, auth) {
+  var op = String(body && body.op || '');
+  if (['start', 'lock', 'reopen', 'reveal', 'next', 'end', 'board'].indexOf(op) < 0) return { result: 'error', error: 'invalid_op' };
+  return withLock_(function () {
+    var s = ls_load_(body.sessionId);
+    if (!s) return { result: 'error', error: 'not_found' };
+    if (!ls_mayControl_(s, auth)) return { result: 'error', error: 'forbidden' };
+    if (op === 'board') {
+      s.leaderboard = body.leaderboard === true;
+    } else if (op === 'end') {
+      s.status = 'ended'; s.phase = 'ended';
+    } else {
+      if (s.status !== 'open' || s.phase === 'ended') return { result: 'error', error: 'session_ended' };
+      var p = s.phase;
+      if (op === 'start') {
+        if (p !== 'lobby') return { result: 'error', error: 'invalid_phase' };
+        s.phase = 'question'; s.index = 0;
+      } else if (op === 'lock') {
+        if (p !== 'question') return { result: 'error', error: 'invalid_phase' };
+        s.phase = 'locked';
+      } else if (op === 'reopen') {
+        if (p !== 'locked') return { result: 'error', error: 'invalid_phase' };
+        s.phase = 'question';
+      } else if (op === 'reveal') {
+        if (p !== 'question' && p !== 'locked') return { result: 'error', error: 'invalid_phase' };
+        s.phase = 'revealed';
+      } else if (op === 'next') {
+        if (p === 'lobby') return { result: 'error', error: 'invalid_phase' };
+        if (s.index + 1 >= s.total) { s.status = 'ended'; s.phase = 'ended'; }
+        else { s.index += 1; s.phase = 'question'; }
+      }
+    }
+    s.rev += 1;
+    s.updatedAt = new Date(ls_now_()).toISOString();
+    ls_save_(s);
+    return { result: 'success', session: ls_adminSession_(s) };
+  });
+}
+
+function ls_joinedList_(s) {
+  var map = ls_joins_(s.sessionId);
+  return Object.keys(map).map(function (e) { return { email: e, name: map[e].name, team: map[e].team }; });
+}
+
+// { sessionId, index?, all? } -> the roster plus answers for one question (default: the current one) or for all of them.
+function apiAdmin_liveResults(body, auth) {
+  var s = ls_load_(body && body.sessionId);
+  if (!s) return { result: 'error', error: 'not_found' };
+  if (!ls_mayControl_(s, auth)) return { result: 'error', error: 'forbidden' };
+  var out = { result: 'success', session: ls_adminSession_(s), joined: ls_joinedList_(s) };
+  if (body.all === true) {
+    var all = ls_answersAll_(s);
+    out.answersByIndex = {};
+    Object.keys(all).forEach(function (k) { out.answersByIndex[k] = ls_answerList_(all[k]); });
+    return out;
+  }
+  var idx = body.index === undefined || body.index === null ? s.index : Math.floor(num_(body.index, s.index));
+  out.index = idx;
+  out.answers = s.phase === 'lobby' || idx < 0 || idx >= s.total ? [] : ls_answerList_(ls_answers_(s, idx));
+  return out;
+}
+
+function apiAdmin_liveQuestions(body, auth) {
+  var s = ls_load_(body && body.sessionId);
+  if (!s) return { result: 'error', error: 'not_found' };
+  if (!ls_mayControl_(s, auth)) return { result: 'error', error: 'forbidden' };
+  var qs = [];
+  for (var i = 0; i < s.total; i++) {
+    var q = ls_question_(s.sessionId, i);
+    if (q) qs.push(q);
+  }
+  return { result: 'success', session: ls_adminSession_(s), questions: qs };
+}
+
+function apiAdmin_liveMine(body, auth) {
+  var owner = ls_owner_(auth);
+  var list = ls_sessionRows_().filter(function (r) { return r.status === 'open' && !ls_expired_(r) && (auth.via === 'key' || r.owner === owner); });
+  list.sort(function (a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
+  return { result: 'success', sessions: list.map(ls_adminSession_) };
+}
+
+// ---------------------------------------------------------------- student actions
+
+// What a student needs: the session, their team, the question on screen (not before the session starts) and their own answer.
+function ls_studentState_(s, email, join, joinedCount) {
+  var out = { result: 'success', session: ls_publicSession_(s), team: join ? join.team : -1, name: join ? join.name : '' };
+  if (joinedCount !== undefined) out.joined = joinedCount;
+  if (s.status === 'open' && s.phase !== 'lobby' && s.phase !== 'ended') {
+    out.question = ls_question_(s.sessionId, s.index);
+    var mine = ls_answers_(s, s.index)[email];
+    out.myAnswer = mine ? mine.answer : null;
+    out.answered = !!mine;
+  }
+  return out;
+}
+
+function apiPublic_liveJoin(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  if (!ls_rate_('join:' + who.email, 20)) return { result: 'error', error: 'rate_limited' };
+  var s = ls_byCode_(body && body.code);
+  if (!s) return { result: 'error', error: 'not_found' };
+  if (s.status !== 'open') return { result: 'error', error: 'session_ended' };
+  return withLock_(function () {
+    var map = ls_joins_(s.sessionId);
+    var mine = map[who.email];
+    var wantsTeam = body.team !== undefined && body.team !== null && body.team !== '';
+    var team = -1;
+    if (s.teamCount > 0) {
+      var picked = wantsTeam ? Math.floor(num_(body.team, -1)) : -1;
+      if (wantsTeam && (picked < 0 || picked >= s.teamCount)) return { result: 'error', error: 'invalid_team' };
+      if (mine && mine.team >= 0) team = mine.team;
+      if (picked >= 0 && (!mine || s.phase === 'lobby')) team = picked;
+      if (team < 0) team = ls_smallestTeam_(map, s.teamCount);
+    }
+    var name = ls_cleanName_(body && body.name) || (mine ? mine.name : ls_nameFor_(who, body));
+    if (!mine && Object.keys(map).length >= LS_MAX_PARTICIPANTS) return { result: 'error', error: 'session_full' };
+    if (!mine || mine.team !== team || mine.name !== name) {
+      var joinedAt = mine ? mine.at : new Date(ls_now_()).toISOString();
+      map[who.email] = { name: name, team: team, at: joinedAt };
+      var sheet = getSheet_(LS_JOINS, LS_JOIN_HEADERS);
+      var key = s.sessionId + '|' + who.email;
+      var row = findRow_(sheet, 1, key);
+      var vals = [[key, s.sessionId, who.email, name, team, joinedAt]];
+      if (row) sheet.getRange(row, 1, 1, LS_JOIN_HEADERS.length).setValues(vals); else sheet.appendRow(vals[0]);
+      ls_cput_('lsj:' + s.sessionId, map);
+    }
+    return ls_studentState_(s, who.email, map[who.email], Object.keys(map).length);
+  });
+}
+
+// { code, rev? }. A student who has not joined (or whose cache was lost) gets not_joined and joins again.
+function apiPublic_liveState(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  if (!ls_rate_('state:' + who.email, 120)) return { result: 'error', error: 'rate_limited' };
+  var s = ls_byCode_(body && body.code);
+  if (!s) return { result: 'error', error: 'not_found' };
+  var map = ls_joins_(s.sessionId);
+  var join = map[who.email];
+  if (!join) return { result: 'error', error: s.status === 'open' ? 'not_joined' : 'session_ended' };
+  if (body.rev !== undefined && body.rev !== null && num_(body.rev, -1) === s.rev && s.status === 'open') {
+    return { result: 'success', unchanged: true, session: { code: s.code, phase: s.phase, index: s.index, rev: s.rev, status: s.status }, joined: Object.keys(map).length };
+  }
+  return ls_studentState_(s, who.email, join, Object.keys(map).length);
+}
+
+// { code, index, answer }: only while the question is open. A student may change the answer until the teacher locks it.
+function apiPublic_liveAnswer(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  if (!ls_rate_('answer:' + who.email, 40)) return { result: 'error', error: 'rate_limited' };
+  var s = ls_byCode_(body && body.code);
+  if (!s) return { result: 'error', error: 'not_found' };
+  if (s.status !== 'open') return { result: 'error', error: 'session_ended' };
+  var index = Math.floor(num_(body.index, -1));
+  if (index !== s.index || s.phase === 'lobby') return { result: 'error', error: 'wrong_question' };
+  if (s.phase !== 'question') return { result: 'error', error: 'locked' };
+  var answer = body.answer;
+  if (answer === undefined) return { result: 'error', error: 'invalid_answer' };
+  var json = JSON.stringify(answer);
+  if (json === undefined || json.length > LS_MAX_ANSWER_CHARS) return { result: 'error', error: 'answer_too_large' };
+  return withLock_(function () {
+    var join = ls_joins_(s.sessionId)[who.email];
+    if (!join) return { result: 'error', error: 'not_joined' };
+    var cur = ls_load_(s.sessionId); // the teacher may have locked while this call waited for the lock
+    if (cur.phase !== 'question' || cur.index !== index) return { result: 'error', error: 'locked' };
+    var map = ls_answers_(s, index);
+    var nowIso = new Date(ls_now_()).toISOString();
+    var first = map[who.email] ? map[who.email].at : nowIso;
+    map[who.email] = { name: join.name, team: join.team, answer: answer, at: nowIso };
+    if (!ls_cput_('lsa:' + s.sessionId + ':' + index, map) && s.mode === 'practice') return { result: 'error', error: 'too_many_answers' };
+    if (s.mode !== 'practice') {
+      var sheet = getSheet_(LS_ANSWERS, LS_ANSWER_HEADERS);
+      var key = s.sessionId + '|' + index + '|' + who.email;
+      var row = findRow_(sheet, 1, key);
+      var vals = [[key, s.sessionId, index, who.email, join.name, join.team, json, first, nowIso]];
+      if (row) sheet.getRange(row, 1, 1, LS_ANSWER_HEADERS.length).setValues(vals); else sheet.appendRow(vals[0]);
+    }
+    return { result: 'success', answered: true, count: Object.keys(map).length };
+  });
+}
+
+// ===================================================================================================================
+// Lab notebooks (#74)
+// ===================================================================================================================
+
+// ===========================================================================
+// Virtual lab notebooks (#74): published labs, group notebooks with a contribution log, submissions with rubric grades.
+// Dispatched through Code.gs's extension hook: apiAdmin_<action>(body, auth) and apiPublic_<action>(body).
+//
+// Sheets
+//   Labs            code | title | labJson | status (open|closed|deleted) | updatedBy | updatedAt
+//   LabNotebooks    key | code | scope | sectionId | valueJson | version | author | authorName | updatedAt
+//                   one row per (lab, scope, section). scope is 'g:<groupId>' for a shared section of a group lab and
+//                   's:<email>' for everything else. Photos use the section id '<dataSection>~p1' .. '~p4'.
+//   LabLog          time | code | scope | sectionId | email | name | summary           (the contribution log)
+//   LabGroups       code | groupsJson | updatedAt        groups: [{ id, name, emails, joinCode }]
+//   LabSubmissions  key | code | email | name | status (submitted|returned) | submittedAt | gradesJson | feedback | total | possible
+//                   | released | gradedBy | gradedAt | autoJson
+//
+// Saving a section is last-write-wins. The reply says `conflict: true` (with who wrote the version the student had not seen)
+// when someone else saved the section after the student last loaded it, so the screen can tell them.
+// The browser (js/lib/lab.js) does all the checking of data and calculations; the backend stores and shares.
+// ===========================================================================
+
+var LB_LABS = 'Labs';
+var LB_LABS_HEADERS = ['code', 'title', 'labJson', 'status', 'updatedBy', 'updatedAt'];
+var LB_NB = 'LabNotebooks';
+var LB_NB_HEADERS = ['key', 'code', 'scope', 'sectionId', 'valueJson', 'version', 'author', 'authorName', 'updatedAt'];
+var LB_LOG = 'LabLog';
+var LB_LOG_HEADERS = ['time', 'code', 'scope', 'sectionId', 'email', 'name', 'summary'];
+var LB_GROUPS = 'LabGroups';
+var LB_GROUPS_HEADERS = ['code', 'groupsJson', 'updatedAt'];
+var LB_SUB = 'LabSubmissions';
+var LB_SUB_HEADERS = ['key', 'code', 'email', 'name', 'status', 'submittedAt', 'gradesJson', 'feedback', 'total', 'possible', 'released', 'gradedBy', 'gradedAt', 'autoJson'];
+var LB_SHARED_KINDS = ['procedure', 'data', 'graph'];
+var LB_MAX_VALUE = 45000;
+var LB_MAX_GROUPS = 60;
+var LB_LOG_TAIL = 40;
+var LB_CODE_RE = /^[A-Z0-9_-]{2,32}$/;
+var LB_JOIN_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function lbIsObj_(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function lbCode_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+function lbNow_() { return new Date().toISOString(); }
+function lbClean_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); }
+function lbKey_(a, b, c) { return [a, b, c].filter(function (x) { return x !== undefined; }).join('|'); }
+
+// ---------- labs ----------
+function lbLabRow_(code) {
+  var rows = sheetRows_(LB_LABS, LB_LABS_HEADERS).values;
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === code) {
+      var lab = parseJson_(rows[i][2], null);
+      if (!lab) return null;
+      return { lab: lab, status: String(rows[i][3] || 'open'), title: String(rows[i][1]), updatedAt: iso_(rows[i][5]) };
+    }
+  }
+  return null;
+}
+
+function lbSection_(lab, id) {
+  var list = Array.isArray(lab.sections) ? lab.sections : [];
+  for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+  return null;
+}
+
+// -> { section, photo } for a plain section id or a photo slot of a data section; null when it is not one of the lab's.
+function lbResolve_(lab, sectionId) {
+  var m = /^(.+)~p([1-4])$/.exec(String(sectionId));
+  if (m) {
+    var d = lbSection_(lab, m[1]);
+    return d && d.kind === 'data' && d.photos !== false ? { section: d, photo: Number(m[2]) } : null;
+  }
+  var s = lbSection_(lab, String(sectionId));
+  return s && ['purpose'].indexOf(s.kind) < 0 ? { section: s, photo: 0 } : null;
+}
+
+function lbShared_(lab, section) { return lab.groups === true && LB_SHARED_KINDS.indexOf(section.kind) >= 0; }
+
+// ---------- groups ----------
+function lbGroups_(code) {
+  var rows = sheetRows_(LB_GROUPS, LB_GROUPS_HEADERS).values;
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === code) return parseJson_(rows[i][1], []) || [];
+  return [];
+}
+function lbGroupOf_(groups, email) {
+  for (var i = 0; i < groups.length; i++) if (groups[i].emails.indexOf(email) >= 0) return groups[i];
+  return null;
+}
+function lbJoinCode_() {
+  var s = '';
+  for (var i = 0; i < 5; i++) s += LB_JOIN_CHARS.charAt(Math.floor(Math.random() * LB_JOIN_CHARS.length));
+  return s;
+}
+function lbCleanGroups_(list) {
+  var seenEmail = {};
+  var seenId = {};
+  var out = [];
+  (Array.isArray(list) ? list : []).slice(0, LB_MAX_GROUPS).forEach(function (g, i) {
+    if (!lbIsObj_(g)) return;
+    var id = ID_SAFE_RE.test(String(g.id || '')) && String(g.id).length <= 20 ? String(g.id) : 'g' + (i + 1);
+    if (seenId[id]) id = id + '-' + (i + 1);
+    seenId[id] = true;
+    var emails = cleanEmails_(g.emails).filter(function (e) { if (seenEmail[e]) return false; seenEmail[e] = true; return true; });
+    var code = lbClean_(g.joinCode, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    out.push({ id: id, name: lbClean_(g.name, 60) || 'Group ' + (i + 1), emails: emails, joinCode: code || lbJoinCode_() });
+  });
+  return out;
+}
+function lbSaveGroups_(code, groups) {
+  upsertByKey_(getSheet_(LB_GROUPS, LB_GROUPS_HEADERS), ['code'], { code: code, groupsJson: JSON.stringify(groups), updatedAt: lbNow_() });
+}
+
+// ---------- notebook rows ----------
+function lbNbRows_(code) {
+  return sheetRows_(LB_NB, LB_NB_HEADERS).values.filter(function (v) { return String(v[1]) === code; }).map(function (v) {
+    return { scope: String(v[2]), sectionId: String(v[3]), value: parseJson_(v[4], {}) || {}, version: num_(v[5], 0), by: String(v[6]), byName: String(v[7]), at: String(v[8]) };
+  });
+}
+function lbSectionOut_(r) { return { value: r.value, version: r.version, by: r.by, byName: r.byName, at: r.at }; }
+
+// The sections one student sees: their group's shared rows and their own. `since` (ISO text) limits to rows written at or after it.
+function lbVisible_(lab, rows, email, group, since) {
+  var sections = {};
+  rows.forEach(function (r) {
+    var res = lbResolve_(lab, r.sectionId);
+    if (!res) return;
+    var want = lbShared_(lab, res.section) ? (group ? 'g:' + group.id : '') : 's:' + email;
+    if (!want || r.scope !== want) return;
+    if (since && r.at < since) return;
+    sections[r.sectionId] = lbSectionOut_(r);
+  });
+  return sections;
+}
+
+function lbLogTail_(code, scope) {
+  var sheet = getSheet_(LB_LOG, LB_LOG_HEADERS);
+  var last = sheet.getLastRow();
+  var out = [];
+  if (last < 2) return out;
+  var from = Math.max(2, last - 400);
+  sheet.getRange(from, 1, last - from + 1, LB_LOG_HEADERS.length).getValues().forEach(function (v) {
+    if (String(v[1]) === code && String(v[2]) === scope) out.push({ at: String(v[0]), sectionId: String(v[3]), email: String(v[4]), name: String(v[5]), summary: String(v[6]) });
+  });
+  return out.slice(-LB_LOG_TAIL).reverse();
+}
+
+// ---------- submissions ----------
+function lbSubRow_(code, email) {
+  var rows = sheetRows_(LB_SUB, LB_SUB_HEADERS).values;
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][1]) === code && String(rows[i][2]) === email) return lbSubOut_(rows[i]);
+  return null;
+}
+function lbSubOut_(v) {
+  return { code: String(v[1]), email: String(v[2]), name: String(v[3]), status: String(v[4]), submittedAt: String(v[5]), grades: parseJson_(v[6], {}) || {}, feedback: String(v[7] || ''),
+    total: num_(v[8], 0), possible: num_(v[9], 0), released: v[10] === true || String(v[10]).toLowerCase() === 'true', gradedBy: String(v[11] || ''), gradedAt: String(v[12] || ''),
+    auto: parseJson_(v[13], null) };
+}
+// What a student may see of their own submission: grades only once released.
+function lbSubForStudent_(s) {
+  if (!s) return null;
+  var o = { status: s.status, submittedAt: s.submittedAt, released: s.released };
+  if (s.released) { o.grades = s.grades; o.feedback = s.feedback; o.total = s.total; o.possible = s.possible; }
+  return o;
+}
+function lbSubWrite_(code, email, fields) {
+  return upsertByKey_(getSheet_(LB_SUB, LB_SUB_HEADERS), ['key'], Object.assign({ key: lbKey_(code, email), code: code, email: email }, fields));
+}
+
+// -> { who, lab, status, group, groups } | { error }
+function lbStudentLab_(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { error: who.error };
+  var code = lbCode_(body.code);
+  if (!LB_CODE_RE.test(code)) return { error: 'invalid_request' };
+  var hit = lbLabRow_(code);
+  if (!hit || hit.status === 'deleted') return { error: 'not_found' };
+  var lab = hit.lab;
+  if (Array.isArray(lab.classIds) && lab.classIds.length) {
+    var mine = classesOfEmail_(who.email).map(function (c) { return c.id; });
+    if (!lab.classIds.some(function (id) { return mine.indexOf(id) >= 0; })) return { error: 'not_in_class' };
+  }
+  var groups = lab.groups === true ? lbGroups_(code) : [];
+  return { who: who, lab: lab, status: hit.status, code: code, groups: groups, group: lab.groups === true ? lbGroupOf_(groups, who.email) : null };
+}
+
+function lbGroupOut_(g) { return g ? { id: g.id, name: g.name, emails: g.emails, joinCode: g.joinCode } : null; }
+
+// ---------- student actions ----------
+// { code, idToken } -> { lab, status, group, sections, log, submission }
+function apiPublic_labGet(body) {
+  var c = lbStudentLab_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  var rows = lbNbRows_(c.code);
+  var out = { result: 'success', lab: c.lab, status: c.status, group: lbGroupOut_(c.group), sections: lbVisible_(c.lab, rows, c.who.email, c.group, ''),
+    submission: lbSubForStudent_(lbSubRow_(c.code, c.who.email)), now: lbNow_() };
+  out.log = c.group ? lbLogTail_(c.code, 'g:' + c.group.id) : [];
+  return out;
+}
+
+// { idToken } -> { labs: [{ code, title, status, submission? }] }
+function apiPublic_labMyList(body) {
+  var who = studentFromToken_(body);
+  if (who.error) return { result: 'error', error: who.error };
+  var mine = classesOfEmail_(who.email).map(function (c) { return c.id; });
+  var labs = [];
+  sheetRows_(LB_LABS, LB_LABS_HEADERS).values.forEach(function (v) {
+    if (String(v[3] || 'open') === 'deleted') return;
+    var lab = parseJson_(v[2], null);
+    if (!lab) return;
+    if (Array.isArray(lab.classIds) && lab.classIds.length && !lab.classIds.some(function (id) { return mine.indexOf(id) >= 0; })) return;
+    labs.push({ code: String(v[0]), title: String(v[1]), status: String(v[3] || 'open'), submission: lbSubForStudent_(lbSubRow_(String(v[0]), who.email)) });
+  });
+  return { result: 'success', labs: labs };
+}
+
+// { code, sectionId, value, baseVersion?, summary?, idToken } -> { version, at, conflict?, previous? }
+function apiPublic_labSave(body) {
+  var c = lbStudentLab_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  if (c.status === 'closed') return { result: 'error', error: 'closed' };
+  var sectionId = String(body.sectionId || '');
+  var res = lbResolve_(c.lab, sectionId);
+  if (!res) return { result: 'error', error: 'unknown_section' };
+  if (!lbIsObj_(body.value)) return { result: 'error', error: 'invalid_request' };
+  var json = JSON.stringify(body.value);
+  if (json.length > LB_MAX_VALUE) return { result: 'error', error: 'too_large' };
+  if (res.photo && body.value.url !== undefined && !/^data:image\//.test(String(body.value.url))) return { result: 'error', error: 'invalid_request' };
+  var shared = lbShared_(c.lab, res.section) || (res.photo && c.lab.groups === true);
+  if (shared && !c.group) return { result: 'error', error: 'no_group' };
+  var sub = lbSubRow_(c.code, c.who.email);
+  if (sub && sub.status === 'submitted' && !shared) return { result: 'error', error: 'already_submitted' };
+  // Data entry stays locked until this student passed the safety check.
+  var needsSafety = ['data', 'calculations', 'graph'].indexOf(res.section.kind) >= 0 || res.photo;
+  var hasSafety = (c.lab.sections || []).some(function (s) { return s.kind === 'safety'; });
+  if (needsSafety && hasSafety) {
+    var safeIds = (c.lab.sections || []).filter(function (s) { return s.kind === 'safety'; }).map(function (s) { return s.id; });
+    var mine = lbNbRows_(c.code).filter(function (r) { return r.scope === 's:' + c.who.email && safeIds.indexOf(r.sectionId) >= 0 && r.value.passed === true; });
+    if (mine.length < safeIds.length) return { result: 'error', error: 'safety_required' };
+  }
+  var scope = shared ? 'g:' + c.group.id : 's:' + c.who.email;
+  var baseVersion = body.baseVersion === undefined || body.baseVersion === null ? null : num_(body.baseVersion, 0);
+  var info = { changed: false };
+  var now = lbNow_();
+  var stored = upsertByKey_(getSheet_(LB_NB, LB_NB_HEADERS), ['key'], {
+    key: lbKey_(c.code, scope, sectionId), code: c.code, scope: scope, sectionId: sectionId, valueJson: json, author: c.who.email, authorName: lbClean_(c.who.name, 120), updatedAt: now
+  }, function (existing) {
+    var prev = existing ? num_(existing.version, 0) : 0;
+    info.changed = !existing || String(existing.valueJson) !== json;
+    if (existing && baseVersion !== null && prev > baseVersion && String(existing.author) !== c.who.email) {
+      info.conflict = true;
+      info.previous = { by: String(existing.author), name: String(existing.authorName), at: String(existing.updatedAt), version: prev };
+    }
+    return { version: prev + 1 };
+  });
+  if (info.changed && shared) {
+    getSheet_(LB_LOG, LB_LOG_HEADERS).appendRow([now, c.code, scope, sectionId, c.who.email, text_(lbClean_(c.who.name, 120)), text_(lbClean_(body.summary, 200) || 'edited ' + res.section.kind)]);
+  }
+  var out = { result: 'success', version: num_(stored.values.version, 1), at: now };
+  if (info.conflict) { out.conflict = true; out.previous = info.previous; }
+  return out;
+}
+
+// { code, since, idToken } -> { sections (written at or after `since`), log, group, now }
+function apiPublic_labPoll(body) {
+  var c = lbStudentLab_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  var since = lbClean_(body.since, 40);
+  return { result: 'success', sections: lbVisible_(c.lab, lbNbRows_(c.code), c.who.email, c.group, since), group: lbGroupOut_(c.group),
+    log: c.group ? lbLogTail_(c.code, 'g:' + c.group.id) : [], status: c.status, now: lbNow_() };
+}
+
+// { code, groupCode, idToken } -> { group }. Moves the student out of any other group of this lab.
+function apiPublic_labJoinGroup(body) {
+  var c = lbStudentLab_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  if (c.lab.groups !== true) return { result: 'error', error: 'no_groups' };
+  var sub = lbSubRow_(c.code, c.who.email);
+  if (sub && sub.status === 'submitted') return { result: 'error', error: 'already_submitted' };
+  var want = lbClean_(body.groupCode, 12).toUpperCase();
+  return withLock_(function () {
+    var groups = lbGroups_(c.code);
+    var target = groups.filter(function (g) { return String(g.joinCode).toUpperCase() === want; })[0];
+    if (!want || !target) return { result: 'error', error: 'unknown_group_code' };
+    if (target.emails.indexOf(c.who.email) < 0) {
+      var cap = Math.max(2, num_(c.lab.maxGroupSize, 4));
+      if (target.emails.length >= cap) return { result: 'error', error: 'group_full' };
+      groups.forEach(function (g) { g.emails = g.emails.filter(function (e) { return e !== c.who.email; }); });
+      target.emails.push(c.who.email);
+      lbSaveGroups_(c.code, groups);
+    }
+    return { result: 'success', group: lbGroupOut_(target) };
+  });
+}
+
+// { code, auto?, idToken } -> { submission }. The browser checked the notebook; the backend only requires a passed safety check.
+function apiPublic_labSubmit(body) {
+  var c = lbStudentLab_(body);
+  if (c.error) return { result: 'error', error: c.error };
+  if (c.status === 'closed') return { result: 'error', error: 'closed' };
+  if (c.lab.groups === true && !c.group) return { result: 'error', error: 'no_group' };
+  var sub = lbSubRow_(c.code, c.who.email);
+  if (sub && sub.status === 'submitted') return { result: 'error', error: 'already_submitted' };
+  var safeIds = (c.lab.sections || []).filter(function (s) { return s.kind === 'safety'; }).map(function (s) { return s.id; });
+  if (safeIds.length) {
+    var passed = lbNbRows_(c.code).filter(function (r) { return r.scope === 's:' + c.who.email && safeIds.indexOf(r.sectionId) >= 0 && r.value.passed === true; });
+    if (passed.length < safeIds.length) return { result: 'error', error: 'safety_required' };
+  }
+  var auto = lbIsObj_(body.auto) ? { earned: num_(body.auto.earned, 0), possible: num_(body.auto.possible, 0) } : null;
+  var now = lbNow_();
+  lbSubWrite_(c.code, c.who.email, { name: lbClean_(c.who.name, 120), status: 'submitted', submittedAt: now, autoJson: auto ? JSON.stringify(auto) : '' });
+  return { result: 'success', submission: { status: 'submitted', submittedAt: now, released: false } };
+}
+
+// ---------- admin actions ----------
+// { lab, status? } -> { code, status }. The browser validates the lab; the backend checks only what it relies on.
+function apiAdmin_labPublish(body, auth) {
+  var lab = body.lab;
+  if (!lbIsObj_(lab)) return { result: 'error', error: 'invalid_request' };
+  var code = lbCode_(lab.code);
+  if (!LB_CODE_RE.test(code)) return { result: 'error', error: 'invalid_code' };
+  if (!String(lab.title || '').trim()) return { result: 'error', error: 'missing_title' };
+  if (!Array.isArray(lab.sections) || !lab.sections.length) return { result: 'error', error: 'invalid_lab' };
+  var ids = {};
+  for (var i = 0; i < lab.sections.length; i++) {
+    var s = lab.sections[i];
+    if (!lbIsObj_(s) || !/^[A-Za-z][A-Za-z0-9_-]{0,38}$/.test(String(s.id || '')) || ids[s.id]) return { result: 'error', error: 'invalid_lab' };
+    ids[s.id] = true;
+  }
+  lab.code = code;
+  var json = JSON.stringify(lab);
+  if (json.length > MAX_CELL_CHARS) return { result: 'error', error: 'lab_too_large' };
+  var status = body.status === 'closed' ? 'closed' : 'open';
+  upsertByKey_(getSheet_(LB_LABS, LB_LABS_HEADERS), ['code'], { code: code, title: lbClean_(lab.title, 200), labJson: json, status: status, updatedBy: actorOf_(auth), updatedAt: lbNow_() });
+  appendLog_(auth, 'labPublish', code, lbClean_(lab.title, 100));
+  return { result: 'success', code: code, status: status };
+}
+
+function apiAdmin_labSetStatus(body, auth) {
+  var code = lbCode_(body.code);
+  var hit = lbLabRow_(code);
+  if (!hit) return { result: 'error', error: 'not_found' };
+  var status = body.status === 'closed' ? 'closed' : body.status === 'deleted' ? 'deleted' : 'open';
+  upsertByKey_(getSheet_(LB_LABS, LB_LABS_HEADERS), ['code'], { code: code, status: status, updatedBy: actorOf_(auth), updatedAt: lbNow_() });
+  appendLog_(auth, 'labSetStatus', code, status);
+  return { result: 'success', code: code, status: status };
+}
+
+function apiAdmin_labDelete(body, auth) {
+  body.status = 'deleted';
+  return apiAdmin_labSetStatus(body, auth);
+}
+
+function apiAdmin_labAdminList(body) {
+  var subs = sheetRows_(LB_SUB, LB_SUB_HEADERS).values;
+  var labs = [];
+  sheetRows_(LB_LABS, LB_LABS_HEADERS).values.forEach(function (v) {
+    var status = String(v[3] || 'open');
+    if (status === 'deleted') return;
+    var code = String(v[0]);
+    var mine = subs.filter(function (s) { return String(s[1]) === code; });
+    labs.push({ code: code, title: String(v[1]), status: status, updatedAt: iso_(v[5]), submitted: mine.length, graded: mine.filter(function (s) { return s[6] !== ''; }).length });
+  });
+  return { result: 'success', labs: labs };
+}
+
+function apiAdmin_labAdminGet(body) {
+  var code = lbCode_(body.code);
+  var hit = lbLabRow_(code);
+  if (!hit || hit.status === 'deleted') return { result: 'error', error: 'not_found' };
+  return { result: 'success', lab: hit.lab, status: hit.status, groups: lbGroups_(code), updatedAt: hit.updatedAt };
+}
+
+// { code, groups: [{ id?, name, emails, joinCode? }] } -> { groups } (cleaned; join codes made where missing)
+function apiAdmin_labSaveGroups(body, auth) {
+  var code = lbCode_(body.code);
+  if (!lbLabRow_(code)) return { result: 'error', error: 'not_found' };
+  var groups = lbCleanGroups_(body.groups);
+  var json = JSON.stringify(groups);
+  if (json.length > MAX_CELL_CHARS) return { result: 'error', error: 'too_large' };
+  lbSaveGroups_(code, groups);
+  appendLog_(auth, 'labSaveGroups', code, groups.length + ' groups');
+  return { result: 'success', groups: groups };
+}
+
+// { code } -> { students: [{ email, name, groupId, status, submittedAt, total, possible, released, graded }], groups }
+function apiAdmin_labResults(body) {
+  var code = lbCode_(body.code);
+  var hit = lbLabRow_(code);
+  if (!hit) return { result: 'error', error: 'not_found' };
+  var groups = lbGroups_(code);
+  var by = {};
+  var touch = function (email, name) { if (!by[email]) by[email] = { email: email, name: '', status: 'working' }; if (name && !by[email].name) by[email].name = name; return by[email]; };
+  groups.forEach(function (g) { g.emails.forEach(function (e) { touch(e, '').groupId = g.id; }); });
+  lbNbRows_(code).forEach(function (r) { if (r.scope.indexOf('s:') === 0) touch(r.scope.slice(2), r.byName); else if (r.by) touch(r.by, r.byName); });
+  sheetRows_(LB_SUB, LB_SUB_HEADERS).values.forEach(function (v) {
+    if (String(v[1]) !== code) return;
+    var s = lbSubOut_(v);
+    var o = touch(s.email, s.name);
+    o.status = s.status; o.submittedAt = s.submittedAt; o.total = s.total; o.possible = s.possible; o.released = s.released; o.graded = !!s.gradedAt; o.auto = s.auto;
+  });
+  var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.email < b.email ? -1 : 1; });
+  return { result: 'success', students: list, groups: groups, rubric: hit.lab.rubric || [] };
+}
+
+// { code, email } -> the notebook that student sees (their group's shared sections and their own), the log and the submission
+function apiAdmin_labNotebook(body) {
+  var code = lbCode_(body.code);
+  var email = normEmail_(body.email);
+  var hit = lbLabRow_(code);
+  if (!hit) return { result: 'error', error: 'not_found' };
+  var groups = hit.lab.groups === true ? lbGroups_(code) : [];
+  var group = hit.lab.groups === true ? lbGroupOf_(groups, email) : null;
+  return { result: 'success', lab: hit.lab, group: lbGroupOut_(group), sections: lbVisible_(hit.lab, lbNbRows_(code), email, group, ''), submission: lbSubRow_(code, email),
+    log: group ? lbLogTail_(code, 'g:' + group.id) : [] };
+}
+
+// { code, email, grades: { rubricId: points }, feedback, release } -> { submission }
+function apiAdmin_labGrade(body, auth) {
+  var code = lbCode_(body.code);
+  var email = normEmail_(body.email);
+  var hit = lbLabRow_(code);
+  if (!hit) return { result: 'error', error: 'not_found' };
+  if (!lbSubRow_(code, email)) return { result: 'error', error: 'not_submitted' };
+  var rubric = Array.isArray(hit.lab.rubric) ? hit.lab.rubric : [];
+  var g = lbIsObj_(body.grades) ? body.grades : {};
+  var grades = {};
+  var total = 0;
+  var possible = 0;
+  rubric.forEach(function (r) {
+    possible += num_(r.points, 0);
+    if (g[r.id] === undefined || g[r.id] === null || g[r.id] === '') return;
+    var n = Math.min(num_(r.points, 0), Math.max(0, Math.round(num_(g[r.id], 0) * 100) / 100));
+    grades[r.id] = n;
+    total += n;
+  });
+  var fields = { gradesJson: JSON.stringify(grades), feedback: lbClean_(body.feedback, 4000), total: Math.round(total * 100) / 100, possible: possible, gradedBy: actorOf_(auth), gradedAt: lbNow_() };
+  if (body.release !== undefined) fields.released = body.release === true;
+  lbSubWrite_(code, email, fields);
+  appendLog_(auth, 'labGrade', code + ' ' + email, total + '/' + possible);
+  return { result: 'success', submission: lbSubRow_(code, email) };
+}
+
+// { code, email } -> lets the student edit and hand in again
+function apiAdmin_labReturn(body, auth) {
+  var code = lbCode_(body.code);
+  var email = normEmail_(body.email);
+  if (!lbSubRow_(code, email)) return { result: 'error', error: 'not_submitted' };
+  lbSubWrite_(code, email, { status: 'returned' });
+  appendLog_(auth, 'labReturn', code + ' ' + email, '');
+  return { result: 'success' };
+}
+
+// { code, groupId } -> { log }: the contribution log of one group
+function apiAdmin_labLog(body) {
+  var code = lbCode_(body.code);
+  if (!lbLabRow_(code)) return { result: 'error', error: 'not_found' };
+  var id = lbClean_(body.groupId, 30);
+  return { result: 'success', log: lbLogTail_(code, 'g:' + id) };
+}
+
+// ===================================================================================================================
+// Guardian progress updates (#77)
+// ===================================================================================================================
+
+// ===========================================================================
+// Guardian progress updates (#77): guardian emails per student, a weekly or bi-weekly digest sent with MailApp, and a read-only
+// guardian page behind a signed, expiring link. Lives in its own file; Code.gs dispatches to the apiAdmin_* / apiPublic_* globals.
+//
+// Setup: run setupGuardianTrigger() once from the Apps Script editor (the orchestrator wires it into setup()). It adds a daily
+// time-driven trigger for guardianDigestRun(). Needs the script.send_mail scope (already in appsscript.json). Importing guardians
+// from Google Classroom also needs the classroom.guardianlinks.students.readonly scope, which is NOT in appsscript.json yet:
+// until a deployer adds it and re-authorizes, that import answers classroom_not_teacher and the teacher imports a CSV instead.
+//
+// The digest text is built by gdModel_() / gdText_(), a mirror of digestModel() / digestText() in js/lib/guardian-digest.js
+// (test/unit/backend-guardians.test.mjs checks they agree). Keep the two in step.
+// ===========================================================================
+
+var GD_SHEET = 'Guardians';
+var GD_HEADERS = ['classId', 'studentEmail', 'guardianEmail', 'name', 'language', 'active', 'unsubscribed', 'addedAt', 'lastCycle'];
+var GD_SETTINGS_SHEET = 'GuardianSettings';
+var GD_SETTINGS_HEADERS = ['classId', 'enabled', 'frequency', 'weekday', 'sections', 'previewed', 'lastCycleAt', 'activeCycle', 'appUrl', 'updatedBy', 'updatedAt'];
+var GD_LOG_SHEET = 'GuardianLog';
+var GD_LOG_HEADERS = ['time', 'classId', 'studentEmail', 'guardianEmail', 'status', 'detail'];
+var GD_SECTION_IDS = ['grades', 'missing', 'upcoming', 'tutoring', 'skills'];
+var GD_TOKEN_DAYS = 30;
+var GD_BATCH = 40;          // emails per run
+var GD_MIN_QUOTA = 10;      // stop below this many remaining MailApp sends (keeps release emails working)
+var GD_MAX_IMPORT = 1000;
+var GD_LIST_MAX = 8;        // items per digest section
+var GD_UPCOMING_DAYS = 14;
+var GD_SINCE_DEFAULT_DAYS = 14;
+
+// ---------- strings (mirror of STR in js/lib/guardian-digest.js) ----------
+var GD_MONTHS = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+};
+var GD_STR = {
+  en: {
+    title: function (n) { return 'Progress update for ' + n; },
+    intro: function (n, c) { return 'Here is a short look at how ' + n + ' is doing in ' + c + '.'; },
+    subject: function (n, c) { return 'Progress update for ' + n + ': ' + c; },
+    heads: { grades: 'New grades', missing: 'Work to hand in', upcoming: 'Coming up in the next two weeks', tutoring: 'Tutoring sessions attended', skills: 'Skills' },
+    empty: {
+      grades: 'No new grades this time.', missing: 'Nothing is missing.', upcoming: 'Nothing is due in the next two weeks.',
+      tutoring: 'No tutoring sessions this time.', skills: 'There is not enough graded work yet to show skills.'
+    },
+    grade: function (t, p, d) { return t + ': ' + p + '% (released ' + d + ')'; },
+    missing: function (t, d) { return d ? t + ' (was due ' + d + ')' : t; },
+    upcoming: function (t, d) { return t + ' (due ' + d + ')'; },
+    session: function (d) { return 'Session on ' + d; },
+    improving: 'Getting stronger', needsWork: 'Needs more practice',
+    view: 'See the full summary', unsubscribe: 'Stop these emails'
+  },
+  es: {
+    title: function (n) { return 'Informe de progreso de ' + n; },
+    intro: function (n, c) { return 'Un resumen breve de cómo le va a ' + n + ' en ' + c + '.'; },
+    subject: function (n, c) { return 'Informe de progreso de ' + n + ': ' + c; },
+    heads: { grades: 'Calificaciones nuevas', missing: 'Trabajo pendiente', upcoming: 'Próximas entregas (dos semanas)', tutoring: 'Sesiones de tutoría a las que asistió', skills: 'Habilidades' },
+    empty: {
+      grades: 'No hay calificaciones nuevas esta vez.', missing: 'No falta ninguna entrega.', upcoming: 'No hay entregas en las próximas dos semanas.',
+      tutoring: 'No hubo sesiones de tutoría esta vez.', skills: 'Todavía no hay suficiente trabajo calificado para mostrar habilidades.'
+    },
+    grade: function (t, p, d) { return t + ': ' + p + '% (publicada el ' + d + ')'; },
+    missing: function (t, d) { return d ? t + ' (vencía el ' + d + ')' : t; },
+    upcoming: function (t, d) { return t + ' (vence el ' + d + ')'; },
+    session: function (d) { return 'Sesión del ' + d; },
+    improving: 'Mejorando', needsWork: 'Necesita más práctica',
+    view: 'Ver el resumen completo', unsubscribe: 'Dejar de recibir estos correos'
+  }
+};
+function gdLang_(l) { return l === 'es' ? 'es' : 'en'; }
+function gdClean_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, max || 200); }
+function gdFormatDay_(day, language) {
+  var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(day || ''));
+  if (!m) return gdClean_(day, 20);
+  var l = gdLang_(language);
+  var mon = GD_MONTHS[l][+m[2] - 1];
+  if (!mon) return gdClean_(day, 20);
+  return l === 'es' ? (+m[3]) + ' ' + mon : mon + ' ' + (+m[3]);
+}
+function gdFirstName_(name) {
+  var w = gdClean_(name, 80).split(/\s+/)[0];
+  return w || 'your student';
+}
+function gdSubject_(summary) {
+  var s = GD_STR[gdLang_(summary && summary.language)];
+  return s.subject(gdFirstName_(summary && summary.studentName), gdClean_(summary && summary.className, 80) || 'class');
+}
+function gdModel_(summary) {
+  var sm = summary || {};
+  var language = gdLang_(sm.language);
+  var s = GD_STR[language];
+  var on = sm.sections || {};
+  var name = gdFirstName_(sm.studentName);
+  var sections = [];
+  GD_SECTION_IDS.forEach(function (id) {
+    if (on[id] === false) return;
+    var items = [];
+    if (id === 'grades') items = (sm.grades || []).map(function (g) { return s.grade(gdClean_(g.title), Math.round(Number(g.percent) || 0), gdFormatDay_(g.day, language)); });
+    if (id === 'missing') items = (sm.missing || []).map(function (g) { return s.missing(gdClean_(g.title), g.day ? gdFormatDay_(g.day, language) : ''); });
+    if (id === 'upcoming') items = (sm.upcoming || []).map(function (g) { return s.upcoming(gdClean_(g.title), gdFormatDay_(g.day, language)); });
+    if (id === 'tutoring') items = (sm.sessions || []).map(function (g) { return s.session(gdFormatDay_(g.day, language)); });
+    if (id === 'skills') {
+      var k = sm.skills || {};
+      var up = (k.improving || []).map(function (x) { return gdClean_(x, 80); }).filter(Boolean);
+      var down = (k.needsWork || []).map(function (x) { return gdClean_(x, 80); }).filter(Boolean);
+      if (up.length) items.push(s.improving + ': ' + up.join(', '));
+      if (down.length) items.push(s.needsWork + ': ' + down.join(', '));
+    }
+    sections.push({ id: id, heading: s.heads[id], items: items, empty: s.empty[id] });
+  });
+  return {
+    language: language, title: s.title(name), intro: s.intro(name, gdClean_(sm.className, 80) || 'class'), sections: sections,
+    links: sm.links ? { view: String(sm.links.view || ''), unsubscribe: String(sm.links.unsubscribe || ''), viewLabel: s.view, unsubscribeLabel: s.unsubscribe } : null
+  };
+}
+function gdText_(summary) {
+  var m = gdModel_(summary);
+  var out = [m.title, m.intro, ''];
+  m.sections.forEach(function (sec) {
+    out.push(sec.heading);
+    if (sec.items.length) sec.items.forEach(function (i) { out.push('- ' + i); });
+    else out.push(sec.empty);
+    out.push('');
+  });
+  if (m.links) {
+    if (m.links.view) out.push(m.links.viewLabel + ': ' + m.links.view);
+    if (m.links.unsubscribe) out.push(m.links.unsubscribeLabel + ': ' + m.links.unsubscribe);
+  }
+  return out.join('\n').replace(/\n+$/, '\n');
+}
+function gdEsc_(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function gdHtml_(summary) {
+  var m = gdModel_(summary);
+  var h = ['<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1f2933;line-height:1.5">',
+    '<h1 style="font-size:20px;margin:0 0 8px">' + gdEsc_(m.title) + '</h1>', '<p style="margin:0 0 16px">' + gdEsc_(m.intro) + '</p>'];
+  m.sections.forEach(function (sec) {
+    h.push('<h2 style="font-size:16px;margin:16px 0 4px">' + gdEsc_(sec.heading) + '</h2>');
+    if (sec.items.length) h.push('<ul style="margin:0;padding-left:20px">' + sec.items.map(function (i) { return '<li>' + gdEsc_(i) + '</li>'; }).join('') + '</ul>');
+    else h.push('<p style="margin:0;color:#52606d">' + gdEsc_(sec.empty) + '</p>');
+  });
+  if (m.links) {
+    var safe = function (u) { return /^https?:\/\//i.test(u) ? gdEsc_(u) : ''; };
+    var foot = [];
+    if (safe(m.links.view)) foot.push('<a href="' + safe(m.links.view) + '">' + gdEsc_(m.links.viewLabel) + '</a>');
+    if (safe(m.links.unsubscribe)) foot.push('<a href="' + safe(m.links.unsubscribe) + '">' + gdEsc_(m.links.unsubscribeLabel) + '</a>');
+    if (foot.length) h.push('<p style="margin:24px 0 0;font-size:13px;color:#52606d">' + foot.join(' &middot; ') + '</p>');
+  }
+  h.push('</div>');
+  return h.join('');
+}
+
+// ---------- roster CSV (mirror of parseGuardianCsv) ----------
+function gdIsEmail_(v) { return EMAIL_RE.test(String(v || '').trim()); }
+function gdSplitCsvLine_(line, delim) {
+  var out = [];
+  var cur = '';
+  var q = false;
+  for (var i = 0; i < line.length; i++) {
+    var c = line.charAt(i);
+    if (q) {
+      if (c === '"' && line.charAt(i + 1) === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur);
+  return out.map(function (x) { return x.trim(); });
+}
+function gdParseCsv_(text) {
+  var lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/);
+  var rows = [];
+  var errors = [];
+  var col = { studentEmail: 0, guardianEmail: 1, name: 2, language: 3 };
+  var first = true;
+  lines.forEach(function (raw, i) {
+    if (!raw.trim()) return;
+    var delim = raw.indexOf('\t') >= 0 && raw.indexOf(',') < 0 ? '\t' : (raw.indexOf(';') >= 0 && raw.indexOf(',') < 0 ? ';' : ',');
+    var cells = gdSplitCsvLine_(raw, delim);
+    if (first) {
+      first = false;
+      var head = cells.map(function (c) { return c.toLowerCase().replace(/[^a-z]/g, ''); });
+      if (head.indexOf('studentemail') >= 0 || head.indexOf('guardianemail') >= 0) {
+        col = { studentEmail: head.indexOf('studentemail'), guardianEmail: head.indexOf('guardianemail'), name: head.indexOf('name'), language: head.indexOf('language') };
+        return;
+      }
+    }
+    if (col.studentEmail < 0 || col.guardianEmail < 0 || cells.length < 2) { errors.push({ line: i + 1, error: 'missing_columns' }); return; }
+    var studentEmail = (cells[col.studentEmail] || '').toLowerCase();
+    var guardianEmail = (cells[col.guardianEmail] || '').toLowerCase();
+    if (!gdIsEmail_(studentEmail)) { errors.push({ line: i + 1, error: 'bad_student_email' }); return; }
+    if (!gdIsEmail_(guardianEmail)) { errors.push({ line: i + 1, error: 'bad_guardian_email' }); return; }
+    var langCell = col.language >= 0 ? (cells[col.language] || '').toLowerCase() : '';
+    rows.push({ studentEmail: studentEmail, guardianEmail: guardianEmail, name: gdClean_(col.name >= 0 ? cells[col.name] : '', 120), language: langCell === 'es' ? 'es' : 'en' });
+  });
+  return { rows: rows, errors: errors };
+}
+
+// ---------- sheet access ----------
+function gdGuardians_() { return csRows_(GD_SHEET, GD_HEADERS); }
+function gdGuardianPublic_(g) {
+  return { classId: String(g.classId), studentEmail: String(g.studentEmail), guardianEmail: String(g.guardianEmail), name: String(g.name || ''),
+    language: gdLang_(g.language), active: g.active === '' ? true : boolCell_(g.active), unsubscribed: boolCell_(g.unsubscribed), addedAt: iso_(g.addedAt) };
+}
+function gdDefaultSections_() { return { grades: true, missing: true, upcoming: true, tutoring: true, skills: true }; }
+function gdCleanSections_(v) {
+  var out = gdDefaultSections_();
+  if (v && typeof v === 'object') GD_SECTION_IDS.forEach(function (id) { if (v[id] === false || v[id] === 'false') out[id] = false; });
+  return out;
+}
+function gdSettingsRow_(classId) {
+  var hit = csRows_(GD_SETTINGS_SHEET, GD_SETTINGS_HEADERS).filter(function (r) { return String(r.classId) === classId; })[0];
+  return hit || null;
+}
+function gdSettingsOf_(row, classId) {
+  var r = row || {};
+  var days = r.weekday === '' || r.weekday === undefined ? 1 : Math.floor(num_(r.weekday, 1));
+  return {
+    classId: classId, enabled: boolCell_(r.enabled), frequency: r.frequency === 'biweekly' ? 'biweekly' : 'weekly', weekday: days >= 0 && days <= 6 ? days : 1,
+    sections: gdCleanSections_(parseJson_(r.sections, null)), previewed: boolCell_(r.previewed), lastCycleAt: iso_(r.lastCycleAt),
+    activeCycle: String(r.activeCycle || ''), appUrl: String(r.appUrl || '')
+  };
+}
+function gdWriteSettings_(classId, s, actor) {
+  var existing = gdSettingsRow_(classId);
+  var o = { classId: classId, enabled: !!s.enabled, frequency: s.frequency, weekday: s.weekday, sections: JSON.stringify(s.sections), previewed: !!s.previewed,
+    lastCycleAt: s.lastCycleAt || '', activeCycle: s.activeCycle || '', appUrl: s.appUrl || '', updatedBy: actor || '', updatedAt: new Date().toISOString() };
+  if (existing) o._row = existing._row;
+  csWrite_(GD_SETTINGS_SHEET, GD_SETTINGS_HEADERS, o);
+}
+function gdLog_(classId, student, guardian, status, detail) {
+  try {
+    getSheet_(GD_LOG_SHEET, GD_LOG_HEADERS).appendRow([new Date().toISOString(), classId, student, guardian, status, String(detail || '').slice(0, 300)]);
+  } catch (e) { /* logging never blocks sending */ }
+}
+function gdAppBase_(settings) {
+  var url = String((settings && settings.appUrl) || PropertiesService.getScriptProperties().getProperty('SITE_URL') || '').trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+function gdLink_(base, query) {
+  if (!base) return '';
+  return base.replace(/#.*$/, '') + (base.indexOf('?') >= 0 ? '&' : '?') + query;
+}
+
+// ---------- signed guardian tokens ----------
+function gdSecret_() {
+  var props = PropertiesService.getScriptProperties();
+  var s = props.getProperty('GUARDIAN_SECRET');
+  if (s) return s;
+  return withLock_(function () {
+    var again = props.getProperty('GUARDIAN_SECRET');
+    if (again) return again;
+    var made = '';
+    try { made = Utilities.getUuid() + Utilities.getUuid(); } catch (e) { made = ''; }
+    if (!made) for (var i = 0; i < 8; i++) made += Math.random().toString(36).slice(2) + new Date().getTime().toString(36);
+    props.setProperty('GUARDIAN_SECRET', made);
+    return made;
+  });
+}
+function gdB64_(x) { return Utilities.base64EncodeWebSafe(x, Utilities.Charset.UTF_8).replace(/=+$/, ''); }
+function gdSign_(data) { return gdB64_(Utilities.computeHmacSha256Signature(data, gdSecret_())); }
+function gdSameText_(a, b) {
+  if (a.length !== b.length) return false;
+  var d = 0;
+  for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+// token = base64url(payload JSON) + '.' + signature. Payload: { s: student, g: guardian, c: class, exp: ms }.
+function gdMakeToken_(student, guardian, classId, nowMs) {
+  var payload = gdB64_(JSON.stringify({ s: student, g: guardian, c: classId, exp: (nowMs || new Date().getTime()) + GD_TOKEN_DAYS * 86400000 }));
+  return payload + '.' + gdSign_(payload);
+}
+// -> { ok: true, s, g, c, exp } | { ok: false, error: 'invalid_token' | 'expired_token' }. `ignoreExpiry` is for unsubscribing only.
+function gdVerifyToken_(token, ignoreExpiry) {
+  var t = String(token || '');
+  var parts = t.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1] || t.length > 1000) return { ok: false, error: 'invalid_token' };
+  var sig;
+  try { sig = gdSign_(parts[0]); } catch (e) { return { ok: false, error: 'invalid_token' }; }
+  if (!gdSameText_(sig, parts[1])) return { ok: false, error: 'invalid_token' };
+  var p = null;
+  try {
+    var pad = parts[0];
+    while (pad.length % 4) pad += '=';
+    p = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(pad)).getDataAsString());
+  } catch (e2) { return { ok: false, error: 'invalid_token' }; }
+  if (!p || !gdIsEmail_(p.s) || !gdIsEmail_(p.g)) return { ok: false, error: 'invalid_token' };
+  if (!ignoreExpiry && !(num_(p.exp, 0) > new Date().getTime())) return { ok: false, error: 'expired_token' };
+  return { ok: true, s: String(p.s), g: String(p.g), c: String(p.c || ''), exp: num_(p.exp, 0) };
+}
+
+// ---------- the summary for one student ----------
+// Reads the shared sheets once per run (lazily) and indexes what the digest needs.
+function gdContext_(nowMs) {
+  return { now: nowMs, tz: scriptTz_(), subs: null, tests: {}, tags: null, assignments: null, slots: null, bookings: null };
+}
+function gdDay_(ms, tz) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); }
+function gdSubs_(ctx) {
+  if (ctx.subs) return ctx.subs;
+  var by = {};
+  var rows = readCols_(getSheet_('Submissions', SUBMISSION_HEADERS), ['Timestamp', 'Student Name', 'Student Email', 'Test Code', 'Test Title', 'Status', 'Final Percentage (%)',
+    'Percentage (%)', 'Released At', 'Class', 'Detailed Responses (JSON)', 'Grades (JSON)']);
+  rows.forEach(function (r) {
+    var e = normEmail_(r['Student Email']);
+    if (!e) return;
+    (by[e] = by[e] || []).push(r);
+  });
+  ctx.subs = by;
+  return by;
+}
+function gdTagNames_(ctx) {
+  if (ctx.tags) return ctx.tags;
+  var map = tagMap_(readTagRows_());
+  var names = {};
+  Object.keys(map).forEach(function (id) {
+    var t = map[id];
+    var hops = 0;
+    while (t && t.mergedInto && map[t.mergedInto] && hops++ < 5) t = map[t.mergedInto];
+    if (t && !t.deletedAt && t.name) names[id] = t.name;
+  });
+  ctx.tags = names;
+  return names;
+}
+function gdTestTags_(ctx, code) {
+  code = normalizeCode_(code);
+  if (ctx.tests[code]) return ctx.tests[code];
+  var out = {};
+  var sheet = getSheet_(TESTS_SHEET, TEST_HEADERS);
+  var row = findRow_(sheet, 1, code);
+  if (row) {
+    var t = parseJson_(sheet.getRange(row, 4).getValue(), null);
+    (t && Array.isArray(t.questions) ? t.questions : []).forEach(function (q) {
+      if (q && q.id !== undefined && Array.isArray(q.tags) && q.tags.length) out[String(q.id)] = q.tags.map(String);
+    });
+  }
+  ctx.tests[code] = out;
+  return out;
+}
+function gdIsReleased_(r) { return String(r['Released At'] || '') !== ''; }
+function gdSkills_(ctx, mine) {
+  var names = gdTagNames_(ctx);
+  var per = {};
+  mine.filter(gdIsReleased_).sort(function (a, b) { return (parseWhen_(a.Timestamp, ctx.tz) || 0) - (parseWhen_(b.Timestamp, ctx.tz) || 0); }).forEach(function (r, idx) {
+    var map = gdTestTags_(ctx, r['Test Code']);
+    if (!Object.keys(map).length) return;
+    var responses = parseJson_(r['Detailed Responses (JSON)'], []) || [];
+    var grades = parseJson_(r['Grades (JSON)'], {}) || {};
+    var local = {};
+    responses.forEach(function (resp) {
+      if (!resp || resp.questionId === undefined) return;
+      var ids = map[String(resp.questionId)];
+      if (!ids) return;
+      var graded = Object.prototype.hasOwnProperty.call(grades, resp.questionId);
+      if (resp.needsGrading && !graded) return;
+      var possible = Math.max(0, num_(resp.pointsPossible));
+      if (!possible) return;
+      var earned = Math.min(possible, Math.max(0, graded ? num_(grades[resp.questionId]) : num_(resp.pointsEarned)));
+      ids.forEach(function (id) {
+        if (!names[id]) return;
+        var l = local[id] = local[id] || { e: 0, p: 0 };
+        l.e += earned; l.p += possible;
+      });
+    });
+    Object.keys(local).forEach(function (id) { (per[id] = per[id] || []).push({ e: local[id].e, p: local[id].p }); });
+  });
+  var improving = [];
+  var needs = [];
+  Object.keys(per).forEach(function (id) {
+    var list = per[id];
+    var e = 0, p = 0;
+    list.forEach(function (x) { e += x.e; p += x.p; });
+    if (p < 2) return;
+    var overall = e / p;
+    var up = false;
+    if (list.length >= 2) {
+      var last = list[list.length - 1];
+      var pe = e - last.e, pp = p - last.p;
+      if (pp > 0 && last.p > 0 && last.e / last.p - pe / pp >= 0.1) { up = true; improving.push({ name: names[id], key: last.e / last.p - pe / pp }); }
+    }
+    if (!up && overall < 0.7) needs.push({ name: names[id], key: overall });
+  });
+  improving.sort(function (a, b) { return b.key - a.key; });
+  needs.sort(function (a, b) { return a.key - b.key; });
+  return { improving: improving.slice(0, 3).map(function (x) { return x.name; }), needsWork: needs.slice(0, 3).map(function (x) { return x.name; }) };
+}
+function gdTutoring_(ctx, email, sinceMs) {
+  if (!ctx.bookings) {
+    ctx.slots = {};
+    csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).forEach(function (s) { ctx.slots[String(s.id)] = s; });
+    ctx.bookings = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+  }
+  var out = [];
+  ctx.bookings.forEach(function (b) {
+    if (normEmail_(b.student_email) !== email) return;
+    var s = ctx.slots[String(b.slot_id)];
+    if (!s) return;
+    var end = Date.parse(s.end || s.start);
+    var start = Date.parse(s.start);
+    if (isNaN(start) || end > ctx.now || start < sinceMs) return;
+    // Attendance when the scheduler records it; otherwise a past booking that was not cancelled counts.
+    var att = b.attendance === undefined ? '' : String(b.attendance);
+    var counted = att ? (att === 'attended' || att === 'late') : String(b.status) === 'booked';
+    if (counted) out.push({ day: gdDay_(start, ctx.tz), _t: start });
+  });
+  out.sort(function (a, b) { return a._t - b._t; });
+  return out.slice(-GD_LIST_MAX).map(function (x) { return { day: x.day }; });
+}
+function gdAssignments_(ctx, classId) {
+  if (!ctx.assignments) ctx.assignments = assignmentsCached_();
+  return ctx.assignments.filter(function (a) { return a.classId === classId; });
+}
+function gdStudentName_(email, mine) {
+  var row = null;
+  try { row = studentRow_(email); } catch (e) { row = null; }
+  if (row && row.name) return String(row.name);
+  for (var i = mine.length - 1; i >= 0; i--) if (mine[i]['Student Name']) return String(mine[i]['Student Name']);
+  return '';
+}
+// The digest data for one student in one class. `sinceMs`: grades released after this moment count as new.
+function gdSummary_(ctx, cls, settings, studentEmail, language, sinceMs) {
+  var email = normEmail_(studentEmail);
+  var tz = ctx.tz;
+  var now = ctx.now;
+  var on = settings.sections;
+  var mine = gdSubs_(ctx)[email] || [];
+  var sum = { studentName: gdStudentName_(email, mine), className: cls.name, language: gdLang_(language), sections: on,
+    grades: [], missing: [], upcoming: [], sessions: [], skills: { improving: [], needsWork: [] } };
+  if (on.grades) {
+    mine.filter(function (r) { return gdIsReleased_(r) && (!String(r.Class || '') || String(r.Class) === cls.id); }).forEach(function (r) {
+      var at = parseWhen_(r['Released At'], tz);
+      if (at === null || at <= sinceMs || at > now) return;
+      var pct = String(r['Final Percentage (%)']) !== '' ? r['Final Percentage (%)'] : r['Percentage (%)'];
+      sum.grades.push({ title: String(r['Test Title'] || r['Test Code']), percent: Math.round(num_(pct, 0)), day: gdDay_(at, tz), _t: at });
+    });
+    sum.grades.sort(function (a, b) { return b._t - a._t; });
+    sum.grades = sum.grades.slice(0, GD_LIST_MAX).map(function (g) { return { title: g.title, percent: g.percent, day: g.day }; });
+  }
+  if (on.missing || on.upcoming) {
+    var handedIn = {};
+    mine.forEach(function (r) {
+      var st = String(r.Status);
+      if (st === STATUS_CLOSED || st === STATUS_NOT_ROSTER || st === STATUS_EXTRA) return;
+      handedIn[normalizeCode_(r['Test Code'])] = true;
+    });
+    var miss = [];
+    var up = [];
+    gdAssignments_(ctx, cls.id).forEach(function (a) {
+      var pub = parseWhen_(a.publishAt, tz);
+      var opens = parseWhen_(a.opensAt, tz);
+      if ((pub !== null && pub > now) || (opens !== null && opens > now) || handedIn[a.testCode]) return;
+      var due = effectiveDue_(a, accommodationFor_(email, a.testCode), tz);
+      if (due === null) return;
+      var item = { title: a.title || a.testCode, day: gdDay_(due, tz), _t: due };
+      if (due <= now) miss.push(item);
+      else if (due <= now + GD_UPCOMING_DAYS * 86400000) up.push(item);
+    });
+    miss.sort(function (a, b) { return b._t - a._t; });
+    up.sort(function (a, b) { return a._t - b._t; });
+    if (on.missing) sum.missing = miss.slice(0, GD_LIST_MAX).map(function (x) { return { title: x.title, day: x.day }; });
+    if (on.upcoming) sum.upcoming = up.slice(0, GD_LIST_MAX).map(function (x) { return { title: x.title, day: x.day }; });
+  }
+  if (on.tutoring) sum.sessions = gdTutoring_(ctx, email, sinceMs);
+  if (on.skills) sum.skills = gdSkills_(ctx, mine);
+  return sum;
+}
+function gdSince_(settings, nowMs) {
+  var last = settings.lastCycleAt ? Date.parse(settings.lastCycleAt) : NaN;
+  return isNaN(last) ? nowMs - GD_SINCE_DEFAULT_DAYS * 86400000 : last;
+}
+function gdRosterHas_(cls, email) { return (cls.emails || []).indexOf(email) >= 0; }
+
+// ---------- admin actions ----------
+function gdClass_(body) {
+  var id = String(body.classId || '');
+  if (!ID_SAFE_RE.test(id)) return null;
+  return classOfId_(id);
+}
+
+function apiAdmin_guardianList(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var list = gdGuardians_().filter(function (g) { return String(g.classId) === cls.id; }).map(gdGuardianPublic_);
+  var log = getSheet_(GD_LOG_SHEET, GD_LOG_HEADERS);
+  var last = log.getLastRow();
+  var recent = [];
+  if (last >= 2) {
+    log.getRange(Math.max(2, last - 29), 1, last - Math.max(2, last - 29) + 1, GD_LOG_HEADERS.length).getValues().forEach(function (v) {
+      if (String(v[1]) === cls.id) recent.push({ time: iso_(v[0]), studentEmail: String(v[2]), guardianEmail: String(v[3]), status: String(v[4]), detail: String(v[5]) });
+    });
+  }
+  return { result: 'success', guardians: list, settings: gdSettingsOf_(gdSettingsRow_(cls.id), cls.id), log: recent.reverse().slice(0, 15) };
+}
+
+// Add or update one guardian. Opting out (unsubscribed) is sticky: only the guardian can undo it, never a teacher edit.
+function gdUpsert_(cls, rec, actor) {
+  var student = normEmail_(rec.studentEmail);
+  var guardian = normEmail_(rec.guardianEmail);
+  if (!gdIsEmail_(student)) return { error: 'bad_student_email' };
+  if (!gdIsEmail_(guardian)) return { error: 'bad_guardian_email' };
+  if (!gdRosterHas_(cls, student)) return { error: 'student_not_on_roster' };
+  var existing = gdGuardians_().filter(function (g) { return String(g.classId) === cls.id && normEmail_(g.studentEmail) === student && normEmail_(g.guardianEmail) === guardian; })[0];
+  var o = existing || { classId: cls.id, studentEmail: student, guardianEmail: guardian, unsubscribed: false, addedAt: new Date().toISOString(), lastCycle: '' };
+  if (rec.name !== undefined || !existing) o.name = text_(gdClean_(rec.name, 120));
+  if (rec.language !== undefined || !existing) o.language = gdLang_(rec.language);
+  if (rec.active !== undefined || !existing) o.active = rec.active === undefined ? true : (rec.active === true || rec.active === 'true');
+  csWrite_(GD_SHEET, GD_HEADERS, o);
+  return { added: !existing };
+}
+
+function apiAdmin_guardianSave(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var g = body.guardian && typeof body.guardian === 'object' ? body.guardian : body;
+  return withLock_(function () {
+    var r = gdUpsert_(cls, g, actorOf_(auth));
+    if (r.error) return { result: 'error', error: r.error };
+    return { result: 'success', added: r.added };
+  });
+}
+
+function apiAdmin_guardianRemove(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var student = normEmail_(body.studentEmail);
+  var guardian = normEmail_(body.guardianEmail);
+  return withLock_(function () {
+    var hit = gdGuardians_().filter(function (g) { return String(g.classId) === cls.id && normEmail_(g.studentEmail) === student && normEmail_(g.guardianEmail) === guardian; })[0];
+    if (!hit) return { result: 'error', error: 'not_found' };
+    csDelete_(GD_SHEET, GD_HEADERS, hit._row);
+    return { result: 'success' };
+  });
+}
+
+// CSV text (studentEmail, guardianEmail, name[, language]) or an already parsed `rows` array. Bad lines are reported, good lines saved.
+function apiAdmin_guardianImport(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var parsed;
+  if (typeof body.csv === 'string') parsed = gdParseCsv_(body.csv);
+  else if (Array.isArray(body.rows)) parsed = { rows: body.rows.map(function (r) { return r || {}; }), errors: [] };
+  else return { result: 'error', error: 'empty_csv' };
+  if (!parsed.rows.length && !parsed.errors.length) return { result: 'error', error: 'empty_csv' };
+  if (parsed.rows.length + parsed.errors.length > GD_MAX_IMPORT) return { result: 'error', error: 'too_many_rows' };
+  return withLock_(function () {
+    var added = 0, updated = 0;
+    var errors = parsed.errors.slice();
+    parsed.rows.forEach(function (r, i) {
+      var res = gdUpsert_(cls, r, actorOf_(auth));
+      if (res.error) errors.push({ line: typeof body.csv === 'string' ? undefined : i + 1, student: normEmail_(r.studentEmail), error: res.error });
+      else if (res.added) added++; else updated++;
+    });
+    return { result: 'success', added: added, updated: updated, skipped: errors.length, errors: errors.slice(0, 50) };
+  });
+}
+
+// Classroom guardians API: Classroom.UserProfiles.Guardians.list(studentId). Needs the guardianlinks scope and a teacher who may see
+// guardians; both problems come back as classroom_not_teacher / classroom_error with a detail the teacher can read.
+function apiAdmin_guardianImportClassroom(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  if (!cls.classroomCourseId) return { result: 'error', error: 'classroom_not_linked' };
+  if (!classroomOn_()) return classroomUnavailable_();
+  var students = classroomGuard_(function () { return classroomStudents_(cls.classroomCourseId); });
+  if (!students.ok) return classroomFail_(students.err);
+  var found = [];
+  for (var i = 0; i < students.value.length; i++) {
+    var s = students.value[i] || {};
+    var email = normEmail_(s.profile && s.profile.emailAddress);
+    if (!s.userId || !email || !gdRosterHas_(cls, email)) continue;
+    var g = classroomGuard_(function () {
+      return classroomPages_(function (opt) { return Classroom.UserProfiles.Guardians.list(s.userId, opt); }, 'guardians');
+    });
+    if (!g.ok) return classroomFail_(g.err);
+    g.value.forEach(function (x) {
+      var p = (x && x.guardianProfile) || {};
+      found.push({ studentEmail: email, guardianEmail: normEmail_(p.emailAddress || x.invitedEmailAddress), name: p.name && p.name.fullName || '', language: 'en' });
+    });
+  }
+  return withLock_(function () {
+    var added = 0, updated = 0, skipped = 0;
+    found.forEach(function (r) {
+      var res = gdUpsert_(cls, r, actorOf_(auth));
+      if (res.error) skipped++; else if (res.added) added++; else updated++;
+    });
+    return { result: 'success', added: added, updated: updated, skipped: skipped };
+  });
+}
+
+function apiAdmin_guardianSaveSettings(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var inc = body.settings && typeof body.settings === 'object' ? body.settings : {};
+  return withLock_(function () {
+    var cur = gdSettingsOf_(gdSettingsRow_(cls.id), cls.id);
+    var next = {
+      classId: cls.id, enabled: inc.enabled === undefined ? cur.enabled : (inc.enabled === true || inc.enabled === 'true'),
+      frequency: inc.frequency === undefined ? cur.frequency : (inc.frequency === 'biweekly' ? 'biweekly' : 'weekly'),
+      weekday: inc.weekday === undefined ? cur.weekday : Math.floor(num_(inc.weekday, cur.weekday)),
+      sections: inc.sections === undefined ? cur.sections : gdCleanSections_(inc.sections), previewed: cur.previewed,
+      lastCycleAt: cur.lastCycleAt, activeCycle: cur.activeCycle, appUrl: cur.appUrl
+    };
+    if (next.weekday < 0 || next.weekday > 6) return { result: 'error', error: 'invalid_weekday' };
+    if (inc.appUrl !== undefined) {
+      var u = String(inc.appUrl || '').trim().slice(0, 300);
+      if (u && !/^https?:\/\/[^\s"'<>]+$/i.test(u)) return { result: 'error', error: 'invalid_url' };
+      next.appUrl = u;
+    }
+    if (next.enabled && !cur.previewed) return { result: 'error', error: 'preview_required' };
+    if (!next.enabled) next.activeCycle = ''; // turning it off cancels a send that is half done
+    gdWriteSettings_(cls.id, next, actorOf_(auth));
+    return { result: 'success', settings: gdSettingsOf_(gdSettingsRow_(cls.id), cls.id) };
+  });
+}
+
+// The exact email for one student, with placeholder links (a preview never mints a working link). Opening it sets the
+// "previewed" flag that unlocks the first real send.
+function apiAdmin_guardianPreview(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var student = normEmail_(body.studentEmail);
+  if (!gdRosterHas_(cls, student)) return { result: 'error', error: 'student_not_on_roster' };
+  var settings = gdSettingsOf_(gdSettingsRow_(cls.id), cls.id);
+  var g = gdGuardians_().filter(function (x) { return String(x.classId) === cls.id && normEmail_(x.studentEmail) === student; })[0];
+  var language = body.language ? gdLang_(body.language) : (g ? gdLang_(g.language) : 'en');
+  var now = new Date().getTime();
+  var summary = gdSummary_(gdContext_(now), cls, settings, student, language, gdSince_(settings, now));
+  var base = gdAppBase_(settings);
+  summary.links = { view: gdLink_(base, 'view=guardian&t=example'), unsubscribe: gdLink_(base, 'view=guardian&t=example&unsubscribe=1') };
+  withLock_(function () {
+    var fresh = gdSettingsOf_(gdSettingsRow_(cls.id), cls.id);
+    if (!fresh.previewed) { fresh.previewed = true; gdWriteSettings_(cls.id, fresh, actorOf_(auth)); }
+  });
+  return { result: 'success', summary: summary, subject: gdSubject_(summary), text: gdText_(summary), html: gdHtml_(summary), noAppUrl: !base };
+}
+
+function gdQuotaOk_() {
+  try { return typeof MailApp === 'undefined' || !MailApp.getRemainingDailyQuota || MailApp.getRemainingDailyQuota() >= GD_MIN_QUOTA; } catch (e) { return true; }
+}
+function gdSend_(to, summary) {
+  MailApp.sendEmail({ to: to, subject: gdSubject_(summary), htmlBody: gdHtml_(summary), body: gdText_(summary), name: 'ChemistryWorks' });
+}
+
+function apiAdmin_guardianSendTest(body, auth) {
+  var cls = gdClass_(body);
+  if (!cls) return { result: 'error', error: 'unknown_class' };
+  var to = normEmail_(auth && auth.via === 'google' ? auth.email : '');
+  if (!gdIsEmail_(to)) return { result: 'error', error: 'no_email' };
+  var student = normEmail_(body.studentEmail);
+  if (!gdRosterHas_(cls, student)) return { result: 'error', error: 'student_not_on_roster' };
+  if (!gdQuotaOk_()) return { result: 'error', error: 'quota_low' };
+  var settings = gdSettingsOf_(gdSettingsRow_(cls.id), cls.id);
+  var g = gdGuardians_().filter(function (x) { return String(x.classId) === cls.id && normEmail_(x.studentEmail) === student; })[0];
+  var now = new Date().getTime();
+  var summary = gdSummary_(gdContext_(now), cls, settings, student, g ? g.language : 'en', gdSince_(settings, now));
+  var base = gdAppBase_(settings);
+  summary.links = { view: gdLink_(base, 'view=guardian&t=example'), unsubscribe: gdLink_(base, 'view=guardian&t=example&unsubscribe=1') };
+  try { gdSend_(to, summary); } catch (e) { return { result: 'error', error: 'send_failed' }; }
+  return { result: 'success', to: to };
+}
+
+// ---------- the daily trigger ----------
+function setupGuardianTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'guardianDigestRun') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('guardianDigestRun').timeBased().everyDays(1).atHour(7).create();
+  return ['guardianDigestRun'];
+}
+
+function gdDaysBetween_(a, b) {
+  return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+}
+
+// Checks every class that has updates on. A class whose weekday has come starts a "cycle"; guardians are emailed until the daily
+// quota or the batch limit runs out, and the next run carries on where this one stopped. -> { sent, stopped: '' | 'quota' | 'batch' }.
+function guardianDigestRun() {
+  var now = new Date().getTime();
+  var tz = scriptTz_();
+  var today = gdDay_(now, tz);
+  var weekday = new Date(today + 'T00:00:00Z').getUTCDay();
+  var ctx = gdContext_(now);
+  var sent = 0;
+  var stopped = '';
+  var settingsRows = csRows_(GD_SETTINGS_SHEET, GD_SETTINGS_HEADERS);
+  for (var i = 0; i < settingsRows.length && !stopped; i++) {
+    var classId = String(settingsRows[i].classId);
+    var settings = gdSettingsOf_(settingsRows[i], classId);
+    var cls = classOfId_(classId);
+    if (!cls || !settings.enabled || !settings.previewed) continue;
+    if (!settings.activeCycle) {
+      var lastDay = settings.lastCycleAt ? gdDay_(Date.parse(settings.lastCycleAt), tz) : '';
+      var gap = settings.frequency === 'biweekly' ? 14 : 7;
+      if (weekday !== settings.weekday || (lastDay && gdDaysBetween_(lastDay, today) < gap)) continue;
+      settings.activeCycle = today;
+      gdWriteSettings_(classId, settings, 'trigger');
+    }
+    var since = gdSince_(settings, now);
+    var base = gdAppBase_(settings);
+    var todo = gdGuardians_().filter(function (g) {
+      return String(g.classId) === classId && (g.active === '' || boolCell_(g.active)) && !boolCell_(g.unsubscribed) && String(g.lastCycle) !== settings.activeCycle
+        && gdRosterHas_(cls, normEmail_(g.studentEmail));
+    });
+    for (var j = 0; j < todo.length; j++) {
+      var g = todo[j];
+      if (sent >= GD_BATCH) { stopped = 'batch'; break; }
+      if (!gdQuotaOk_()) { stopped = 'quota'; gdLog_(classId, '', '', 'quota_low', 'Stopped: the daily email quota is nearly used. The rest go out on the next run.'); break; }
+      var student = normEmail_(g.studentEmail);
+      var guardian = normEmail_(g.guardianEmail);
+      try {
+        var summary = gdSummary_(ctx, cls, settings, student, g.language, since);
+        var token = gdMakeToken_(student, guardian, classId, now);
+        summary.links = { view: gdLink_(base, 'view=guardian&t=' + token), unsubscribe: gdLink_(base, 'view=guardian&t=' + token + '&unsubscribe=1') };
+        gdSend_(guardian, summary);
+        g.lastCycle = settings.activeCycle;
+        csWrite_(GD_SHEET, GD_HEADERS, g);
+        gdLog_(classId, student, guardian, 'sent', settings.activeCycle);
+        sent++;
+      } catch (e) {
+        g.lastCycle = settings.activeCycle; // do not retry a failing address all day
+        csWrite_(GD_SHEET, GD_HEADERS, g);
+        gdLog_(classId, student, guardian, 'error', String((e && e.message) || e));
+      }
+    }
+    if (!stopped) {
+      settings.lastCycleAt = new Date(now).toISOString();
+      settings.activeCycle = '';
+      gdWriteSettings_(classId, settings, 'trigger');
+    }
+  }
+  return { sent: sent, stopped: stopped };
+}
+
+// ---------- public actions (no sign-in; the signed token is the credential) ----------
+function gdFindGuardian_(t) {
+  return gdGuardians_().filter(function (g) {
+    return normEmail_(g.studentEmail) === t.s && normEmail_(g.guardianEmail) === t.g && (!t.c || String(g.classId) === t.c);
+  });
+}
+
+// The read-only summary for the guardian page: last two weeks of the student named in the token, nothing about anyone else.
+function apiPublic_guardianSummary(body) {
+  var t = gdVerifyToken_(body && body.t, false);
+  if (!t.ok) return { result: 'error', error: t.error };
+  var rows = gdFindGuardian_(t).filter(function (g) { return g.active === '' || boolCell_(g.active); });
+  if (!rows.length) return { result: 'error', error: 'invalid_token' };
+  var cls = classOfId_(String(rows[0].classId));
+  if (!cls) return { result: 'error', error: 'invalid_token' };
+  var settings = gdSettingsOf_(gdSettingsRow_(cls.id), cls.id);
+  var now = new Date().getTime();
+  var summary = gdSummary_(gdContext_(now), cls, settings, t.s, rows[0].language, now - GD_SINCE_DEFAULT_DAYS * 86400000);
+  return { result: 'success', summary: summary, expiresAt: new Date(t.exp).toISOString() };
+}
+
+// Stops every email to this guardian for this student, in every class. An old link still works: opting out should never expire.
+function apiPublic_guardianUnsubscribe(body) {
+  var t = gdVerifyToken_(body && body.t, true);
+  if (!t.ok) return { result: 'error', error: t.error };
+  return withLock_(function () {
+    var rows = gdGuardians_().filter(function (g) { return normEmail_(g.studentEmail) === t.s && normEmail_(g.guardianEmail) === t.g; });
+    if (!rows.length) return { result: 'error', error: 'invalid_token' };
+    rows.forEach(function (g) { g.unsubscribed = true; csWrite_(GD_SHEET, GD_HEADERS, g); gdLog_(String(g.classId), t.s, t.g, 'unsubscribed', ''); });
+    return { result: 'success' };
+  });
 }
