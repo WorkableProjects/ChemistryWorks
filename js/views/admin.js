@@ -18,6 +18,7 @@ import { renderImport } from './admin/import.js';
 import { renderTags } from './admin/tags.js';
 import { renderStudent, installStudentLinks } from './admin/student.js';
 import { renderMastery } from './admin/mastery.js';
+import { renderGuardians } from './admin/guardians.js';
 
 import { renderSettings } from './admin/settings.js';
 import { mountPalette } from './admin/palette.js';
@@ -41,6 +42,7 @@ registerNavItem({ id: 'import', render: (host, ctx, o) => renderImport(host, ctx
 registerNavItem({ id: 'atrisk', label: 'At-risk students', icon: 'alert', group: 'classes',
   render: (host, ctx) => { import('./scheduler/atrisk.js').then((m) => { if (host.isConnected) m.renderAtRisk(host, ctx); }); } });
 registerNavItem({ id: 'mastery', label: 'Skills heat map', icon: 'chart', group: 'classes', render: (host, ctx, o) => renderMastery(host, ctx, o) });
+registerNavItem({ id: 'guardians', label: 'Guardian updates', icon: 'send', group: 'classes', render: (host, ctx, o) => renderGuardians(host, ctx, o) });
 registerNavItem({ id: 'student', label: 'Student', icon: 'user', hidden: true, render: (host, ctx, o) => renderStudent(host, ctx, o) });
 
 /* ---------------------------------------------------------------------------------------------------------------

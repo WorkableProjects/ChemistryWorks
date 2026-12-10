@@ -49,6 +49,7 @@ const VIEWS = {
   csadmin: () => import('./views/scheduler/admin.js'),
   apps: () => import('./views/apps.js'),
   skills: () => import('./views/skills.js'),
+  guardian: () => import('./views/guardian.js'),
 };
 const root = document.getElementById('app');
 let cleanup = null;
@@ -333,6 +334,7 @@ function start() {
 
   if (params.get('admin') === 'true') return adminGate();
 
+  if (params.get('view') === 'guardian') return navigate('guardian'); // read-only guardian page: the signed link is the credential, no sign-in
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
   if (params.get('view') === 'skills' && getUser()) return navigate('skills');
