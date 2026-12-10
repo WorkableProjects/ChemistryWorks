@@ -8,7 +8,7 @@ import { debounce } from '../common.js';
 import { S } from './state.js';
 
 export function createLivePreview(bc) {
-  const body = h('div', { class: 'bld-live__body', dataset: { testid: 'builder-live-body' } });
+  const body = h('div', { class: 'bld-live__body', tabindex: '0', role: 'region', 'aria-label': 'Student view of the question', dataset: { testid: 'builder-live-body' } });
   const title = h('span', { class: 'bld-live__q' });
   bc.liveEl = h('section', { class: 'bld-live', 'aria-label': 'Student preview of the selected question', dataset: { testid: 'builder-live' } },
     h('div', { class: 'bld-live__head' }, h('strong', {}, 'Student view'), title),

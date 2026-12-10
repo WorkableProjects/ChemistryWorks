@@ -69,7 +69,7 @@ export function drawOutline(bc) {
     items.push(li);
     // Multipart: each part is its own row (3A, 3B, …) so the parts read as separate items.
     if (q.type === 'multipart' && Array.isArray(q.parts)) {
-      q.parts.forEach((part, k) => items.push(h('li', { class: 'bld2-ol__part', role: 'presentation', dataset: { testid: 'outline-part' } },
+      q.parts.forEach((part, k) => items.push(h('li', { class: 'bld2-ol__part', dataset: { testid: 'outline-part' } },
         h('button', { type: 'button', class: 'bld2-ol__partbtn', 'aria-label': `Part ${i + 1}${String(part.id || String.fromCharCode(97 + k)).toUpperCase()}: ${part.text || TYPE_LABELS[part.type] || ''}`,
           on: { click: () => { focusQuestion(bc, qs.indexOf(q)); setTimeout(() => document.querySelector(`[data-testid="multipart-editor-part-${k}"]`)?.scrollIntoView({ block: 'center' }), 150); } } },
         h('span', { class: 'bld2-ol__num' }, `${i + 1}${String(part.id || String.fromCharCode(97 + k)).toUpperCase()}`),
@@ -80,7 +80,7 @@ export function drawOutline(bc) {
   if (secs.length) {
     for (const g of groupQuestions(S.test)) {
       const i = g.section ? secs.findIndex((x) => x.id === g.section.id) : -1;
-      items.push(h('li', { class: 'bld2-ol__sec', role: 'presentation' }, g.section ? sectionTitleOf(g.section, i) : 'No section'));
+      items.push(h('li', { class: 'bld2-ol__sec' }, g.section ? sectionTitleOf(g.section, i) : 'No section'));
       g.questions.forEach(addItem);
     }
   } else qs.forEach(addItem);
