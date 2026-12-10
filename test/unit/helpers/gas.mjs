@@ -1,5 +1,6 @@
 // Shared vm harness for apps-script/Code.gs: in-memory SpreadsheetApp, CacheService, LockService, UrlFetchApp (token lookup),
 // a controllable clock and a time-zone-aware Utilities.formatDate.
+import { createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -64,7 +65,7 @@ function zoneOffsetMs(ms, tz) {
 }
 
 export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 10, 18, 9, 30), tz = 'UTC' } = {}) {
-  const g = { sheets: new Map(), triggers: [], tokens: {}, cacheStore: new Map(), clock: startClock, tz, discord: [], discordFail: 0 };
+  const g = { sheets: new Map(), triggers: [], tokens: {}, cacheStore: new Map(), clock: startClock, tz, discord: [], discordFail: 0, mail: [], mailQuota: 100 };
   g.props = { ADMIN_KEY: 'secret', GOOGLE_CLIENT_ID: 'client-1', ...initialProps };
   const spreadsheet = { getSheets: () => [...g.sheets.values()], getSheetByName: (n) => g.sheets.get(n) || null, insertSheet(n) { const s = makeSheet(n); g.sheets.set(n, s); return s; } };
   class FakeDate extends Date {
@@ -77,13 +78,17 @@ export function makeGas(initialProps = {}, { clock: startClock = Date.UTC(2026, 
     ContentService: { MimeType: { JSON: 'JSON', ICAL: 'ICAL', TEXT: 'TEXT' }, createTextOutput: (t) => ({ t, setMimeType(m) { this.mime = m; return this; }, getContent() { return this.t; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in g.props && g.props[k] !== undefined ? g.props[k] : null), setProperty: (k, v) => { g.props[k] = v; } }) },
     ScriptApp: {
+      getService: () => ({ getUrl: () => 'https://script.test/macros/s/x/exec' }),
       getProjectTriggers: () => g.triggers.slice(),
       deleteTrigger: (t) => { g.triggers = g.triggers.filter((x) => x !== t); },
       newTrigger: (h) => { const t = { getHandlerFunction: () => h, spec: {} }; const b = { timeBased: () => b, everyDays: (n) => { t.spec.everyDays = n; return b; }, everyHours: (n) => { t.spec.everyHours = n; return b; }, atHour: (n) => { t.spec.atHour = n; return b; }, create: () => { g.triggers.push(t); return t; } }; return b; },
     },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
+    MailApp: { sendEmail: (m) => { g.mail.push(m); }, getRemainingDailyQuota: () => g.mailQuota },
+    HtmlService: { createHtmlOutput: (t) => ({ t, setTitle() { return this; }, getContent() { return this.t; } }) },
     Utilities: { sleep() {},
       DigestAlgorithm: { SHA_256: 1 },
+      computeHmacSha256Signature: (msg, key) => Array.from(createHmac('sha256', String(key)).update(String(msg)).digest()).map((b) => (b > 127 ? b - 256 : b)),
       computeDigest: (_a, s) => Array.from(Buffer.from(String(s))).slice(0, 16),
       formatDate(d, zone, fmt) {
         const z = zone || g.tz;

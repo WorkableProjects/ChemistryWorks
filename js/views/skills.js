@@ -28,7 +28,7 @@ const inDays = (ms, now) => {
   return d <= 0 ? 'due now' : d === 1 ? 'due tomorrow' : `due in ${d} days`;
 };
 
-export function render(root, ctx) {
+export function render(root, ctx, params = {}) {
   const user = getUser();
   if (!user) { ctx.navigate('landing'); return undefined; }
   let alive = true;
@@ -41,9 +41,21 @@ export function render(root, ctx) {
     h('header', { class: 'skills-head' },
       h('h1', { class: 'skills-title' }, 'My skills'),
       h('p', { class: 'skills-lead' }, 'Each skill is a topic from your tests. It moves up as you answer questions right, and recent work counts the most.')),
-    body, live);
+    practiceBanner(), body, live);
   mount(root, main);
   purgeAdaptiveRecords(user.email);
+
+  /** A tutor's quick practice link (?view=skills&practice=<topic>): offer practice on that topic (the student taps Start). */
+  function practiceBanner() {
+    const topic = String(params.practice || '').trim().slice(0, 80);
+    if (!topic) return null;
+    const snap = studentSnapshot(user.email);
+    const tag = Object.keys(snap.mastery).find((t) => skillName(t, snap.names).toLowerCase() === topic.toLowerCase() || t === topic) || '';
+    const start = h('button', { type: 'button', class: 'btn btn--primary', dataset: { testid: 'skills-quick-practice' }, on: { click: () => practise(tag, start) } }, icon('sparkle', { size: 16 }), 'Start practice');
+    return h('section', { class: 'home-section', 'aria-label': 'Practice from your tutor', dataset: { testid: 'skills-quick' } },
+      h('h2', { class: 'home-section__title' }, `Practice: ${topic}`),
+      h('p', { class: 'skills-note' }, tag ? 'A short set of questions on this topic.' : 'You have no skill with this name yet, so this practises your weakest skills.'), start);
+  }
 
   async function practise(tag, btn) {
     if (busy) return;

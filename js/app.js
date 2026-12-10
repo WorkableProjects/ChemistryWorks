@@ -110,7 +110,7 @@ function navigate(view, params = {}) {
   else if (view === 'game' && /^ADAPTIVE-/i.test(params.test?.code || '')) setUrl({ view: 'skills' }); // a mixed practice set is not a test a link can reopen
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
-  else if (view === 'skills') setUrl({ view: 'skills' });
+  else if (view === 'skills') setUrl({ view: 'skills', practice: params.practice || null });
   else if (view === 'study') setUrl({ view: 'study', code: params.code || null });
   else if (view === 'portfolio') setUrl({ view: 'portfolio' });
   else if (view === 'explorer') setUrl({ view: 'explorer', tab: params.tab || null, molecule: params.molecule || null, element: params.element || null });
@@ -125,7 +125,9 @@ function navigate(view, params = {}) {
     const keep = !getUser() && (sp.get('view') === 'scheduler' || onSchedulerPath());
     // Likewise a signed-out visit to a live session link (?view=join&code=...).
     const keepJoin = !getUser() && sp.get('view') === 'join';
-    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : keepJoin ? { view: 'join', code: sp.get('code') } : { code: params.code || null });
+    // And a signed-out tutor quick practice link (?view=skills&practice=<topic>).
+    const keepSkills = !getUser() && sp.get('view') === 'skills' && !!sp.get('practice');
+    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : keepJoin ? { view: 'join', code: sp.get('code') } : keepSkills ? { view: 'skills', practice: sp.get('practice') } : { code: params.code || null });
   }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
   window.scrollTo({ top: 0 });
@@ -358,7 +360,7 @@ function start() {
   if (params.get('view') === 'lab' && getUser()) return navigate('lab', { code: code || '' }); // lab notebook: ?view=lab&code=<CODE>
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
-  if (params.get('view') === 'skills' && getUser()) return navigate('skills');
+  if (params.get('view') === 'skills' && getUser()) return navigate('skills', { practice: params.get('practice') || '' }); // ?practice=<topic> from a tutor's quick practice link
   if (params.get('view') === 'csadmin' && getUser()) return navigate('csadmin');
   if ((params.get('view') === 'scheduler' || onSchedulerPath()) && getUser()) return navigate('scheduler', schedulerParams(params));
   if (params.get('view') === 'class' && params.get('id') && getUser() && !killed('classHub')) return navigate('class', { id: params.get('id') });
@@ -373,6 +375,7 @@ onAuthChange((user) => {
   toast(`Signed in as ${user.name}`, { type: 'success' });
   if (sp.get('view') === 'study') navigate('study', { code: code ? normalizeCode(code) : '' });
   else if (sp.get('view') === 'portfolio') navigate('portfolio');
+  else if (sp.get('view') === 'skills') navigate('skills', { practice: sp.get('practice') || '' });
   else if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
   else if (sp.get('view') === 'join') navigate('join', { code: sp.get('code') || '' });
   else if (sp.get('view') === 'lab') navigate('lab', { code: code || '' });
