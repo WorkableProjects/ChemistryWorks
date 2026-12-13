@@ -15,8 +15,8 @@ To continue: "Continue ChemSIS, Phase N" (see the status column).
 
 | # | Phase | Status |
 |---|-------|--------|
-| 0 | Data contract, seed data, grade tokens, logo | todo |
-| 1 | Grade engine (`js/lib/sis/grade.js`) | todo |
+| 0 | Data contract, seed data, grade tokens, logo | done |
+| 1 | Grade engine (`js/lib/sis/grade.js`) | done |
 | 2 | Chem Scheduler attendance (prerequisite) | todo |
 | 3 | Backend: SIS sheets, adapters, merge, actions, cache | todo |
 | 4 | Launcher card, routing, `sis` shell, teacher Home | todo |
