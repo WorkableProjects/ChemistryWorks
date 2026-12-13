@@ -631,7 +631,7 @@ One score row exists for every student and item (dense). `status` is computed by
 |---|---|---|
 | `scored` | Has `points`, and `released` is true | Yes (if the item has a category) |
 | `notReleased` | A score exists but is held back (ChemistryWorks score not released, or manual item `released: false`). Staff only | No |
-| `missing` | No score, item has a category, `pointsPossible > 0`, due date passed (or `code: 'missing'`) | Yes, as 0 |
+| `missing` | No score, `pointsPossible > 0`, item not held back, due date passed (or `code: 'missing'`). The category is not needed for the status (an uncategorized item still shows Missing, as in the fixture) but only a categorized one counts | Yes, as 0 (if the item has a category) |
 | `notTurnedIn` | No score and not yet due, or a blank extra-credit item, or a blank row on a held-back manual item | No |
 | `excused` | `code: 'excused'`, `points` null | No |
 
@@ -657,6 +657,8 @@ Rules the adapter follows: a linked score's `points` equals `cwPoints` unless `i
   "results": { "<email>": { "overall": { "percent", "letter" }, "categories": [], "missing": 0 } }
 }
 ```
+
+`results[email]` is `{ overall: { percent, letter, display }, categories: [{ id, counted, earned, possible, active, percent, display, letter }], missing }` (`percent` is the exact float, `display` the truncated text such as `88.41%`, both null / `—` with no counted items; `missing` counts past-due blank rows that count). Accommodation `extraTime` is `0` for none, otherwise the multiplier (the sheet stores `1` for none).
 
 `quarter` filters `items` and `scores` (and bookings by slot start); `year` returns all four. `results` is added by the backend grade-engine mirror after the merge; the seed fixture omits it (Phase 1 tests compute it). `slots` lists only slots used by this class's bookings. `bookings.topic` is a tag id or blank.
 
@@ -687,13 +689,13 @@ Hard rules (asserted by `test/unit/sis-schema.test.mjs` on the fixture and, in P
 - **No** `notes`, accommodation `notes`, `reason`, `isOverride`, `cwPoints`, `cwStatus`, `cwKey`, `released`, `createdBy`, `updatedBy`, tutor emails, other students' names or emails, `responses`, or audit rows.
 - **No unreleased items.** A score with status `notReleased`, and every item of a manual item with `released: false`, is dropped together with its item. A student therefore sees no trace of a held-back item. (An item the student simply has not turned in stays visible as `missing` / `notTurnedIn`.)
 - Items with a blank `categoryId` are included; the UI labels them "Not counted yet".
-- `tutorName` is `null` unless Chem Scheduler's tutor-reveal rule allows it for that slot.
+- `tutorName` is `null` unless Chem Scheduler's tutor-reveal rule allows it for that slot (`csSessionsFor_`: booked sessions only, and the sole tutor of the week, or within `revealHours` of the start, which includes sessions already held). It is the tutor's display name, never an email.
 - An override shows only as its `points`.
 - `sisMyRecord` is never cached across students.
 
 ### Topic report rows (`sisTopicReport`, `sisMyTopicReport`)
 
-Reply: `{ result, version, class, quarter, topics: [{ tagId, name, color, description }], students: [{ email, name, rows: [row], totals }] }` (student variant: exactly one student, own email, no `students[].email` of others). Row: `{ itemId, title, categoryId, assignedAt, dueAt, submittedAt, status, correct, of, points, max, percent, counts, countsReason, comment, partlyGraded, released }`. Rows come from the test's questions whose tag resolves (through `mergedInto`) to the topic, from `Submissions` (`Grades (JSON)` wins over auto points, `Drawn Questions` limits the question set) and from the item's score row for `counts`. Linked items only; staff copies include `released: false` rows, student copies never. Inputs for fixtures: `responses` in the seed (`{ classId, itemId, email, released, teacherNote, drawn, q: [[questionId, earned, possible]] }`) and the `tests` / `tags` lists.
+Reply: `{ result, version, generatedAt, class, quarter, topics: [{ tagId, name, color, description }], students: [{ email, name, rows: [row], totals }] }` (student variant: exactly one student, own email, no `students[].email` of others; it takes an optional `classId`, else the student's first class). With several topics every row carries `tagId` and `totals` is keyed by tag id (`{ <tagId>: { overall, categories, missing } }`, the engine run over that topic's counted rows only); requested ids resolve through `mergedInto` and duplicates collapse. Row: `{ tagId, itemId, title, categoryId, assignedAt, dueAt, submittedAt, status, correct, of, points, max, percent, counts, countsReason, comment, partlyGraded, released }`. Staff rows also carry `released` and a staff-only `comment` (which spells out an override with its reason); the student copy drops `released`, shows `comment` without any override text, and drops unreleased rows. Rows come from the test's questions whose tag resolves (through `mergedInto`) to the topic, from `Submissions` (`Grades (JSON)` wins over auto points, `Drawn Questions` limits the question set) and from the item's score row for `counts`. Linked items only; staff copies include `released: false` rows, student copies never. Inputs for fixtures: `responses` in the seed (`{ classId, itemId, email, released, teacherNote, drawn, q: [[questionId, earned, possible]] }`) and the `tests` / `tags` lists.
 
 ### Actions
 
@@ -711,13 +713,13 @@ Staff = `verifyAdmin_` (Admins sheet or admin key) **or** an active Chem Schedul
 | `sisTopicReport` | Staff | `{ classId, quarter, tagIds, email? }` | Topic report rows; every student when `email` is omitted |
 | `sisMyTopicReport` | Student | `{ idToken, quarter, tagIds }` | Topic report rows, own, released only |
 | `sisSaveGradebook` | Staff | `{ categories, quarters, missingZero }` | `{ settings, version }`. Errors `weights_not_100`, `quarters_invalid` (overlap, end before start, bad date) |
-| `sisSaveItem` | Staff | `{ item: { id?, title, categoryId, pointsPossible, assignedAt, dueAt, released } }`, or `{ ids: [], categoryId }` for the bulk category | `{ item, version }`. Linked items (`source: cw`) accept only `categoryId`, else `linked_item`. Unknown category `bad_category` |
+| `sisSaveItem` | Staff | `{ item: { id?, title, categoryId, pointsPossible, assignedAt, dueAt, released } }`, or `{ ids: [], categoryId }` for the bulk category | `{ item, version }` (bulk: `{ items, version }`). Linked items (`source: cw`) accept only `categoryId`, else `linked_item`. Unknown category `bad_category` |
 | `sisDeleteItem` | Staff | `{ id }` | `{ deleted, scoresRemoved, version }`. Manual only (`linked_item`) |
 | `sisSaveScores` | Staff | `{ changes: [{ itemId, email, points, code, comment, reason?, expectedUpdatedAt? }] }` (max 200) | `{ saved: n, conflicts: [{ itemId, email, current }], version }`. A change to a linked item's points writes an override and needs `reason` (`reason_required`). `points: null` + `code: ''` clears a manual score. A stale `expectedUpdatedAt` returns the row in `conflicts` and does not save it |
 | `sisRevertScore` | Staff | `{ itemId, email }` | `{ score, version }` (deletes the override row; linked items only) |
 | `sisSaveNote` | Staff | `{ email, note, id? }` or `{ id, delete: true }` | `{ notes, version }` |
 
-New error codes: `weights_not_100`, `quarters_invalid`, `bad_category`, `linked_item`, `reason_required`, `too_many_changes`, `not_in_class`. Existing `forbidden`, `not_found`, `bad_request`, `rate_limited` apply. The write actions (`sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores`, `sisRevertScore`, `sisSaveNote`) join the `batch` allow-list; each takes the script lock, appends to `SisAudit` and `Log`, and bumps the version stamp. `sisSaveScores` audits one row per changed cell.
+New error codes: `weights_not_100`, `quarters_invalid`, `bad_category`, `linked_item`, `reason_required`, `too_many_changes`, `not_in_class`. Existing `forbidden`, `not_found`, `bad_request`, `rate_limited` apply. `sisHome` attention reasons are `missing_work` (3 or more counted missing), `low_grade` (under 70) and `no_shows` (2 or more absences). Routing needs no dispatcher edit: Code.gs calls any global `apiPublic_<action>`, and `apps-script/Sis.gs` defines one per action, each doing its own staff or student check. The generic admin-only `batch` cannot serve tutors, so ChemSIS adds `sisBatch { requests: [sis write actions] }` (max 50, staff incl. tutors). The write actions (`sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores`, `sisRevertScore`, `sisSaveNote`) are the `sisBatch` allow-list (and may also join the admin `batch` list); each takes the script lock, appends to `SisAudit` and `Log`, and bumps the version stamp. `sisSaveScores` audits one row per changed cell.
 
 ### Cache and version stamp
 

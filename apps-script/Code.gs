@@ -591,6 +591,7 @@ function handleSubmission_(body) {
     if (s.submission_id) indexedRowAdd_(sheet, ['Submission ID'], [s.submission_id], sheet.getLastRow());
     emailCodeIndexAdd_(s.student_email, s.test_code, sheet.getLastRow());
     bust_('tests:list');
+    if (typeof sisSetVer_ === 'function') sisSetVer_(); // ChemSIS stamp, lock-free (submissions take no script lock)
     if (gate.status) return { result: 'success', not_counted: gate.status };
     return extra ? { result: 'success', extra_attempt: true } : { result: 'success' };
   })();
@@ -1391,6 +1392,7 @@ function submissionRow_(v) {
 
 // v5 B2: cache keys cleared by each write (reads cache tests:list, settings, classes:list, roster:<id>).
 function bustFor_(body) {
+  if (typeof sisBumpFor_ === 'function') sisBumpFor_(body);
   switch (body.action) {
     case 'publishTest': case 'deleteTest':
       return bust_('tests:list', TAG_USAGE_KEY);
@@ -3790,7 +3792,7 @@ var CS_DISCORD_QUEUE_ = null;
 function csHandle_(body) {
   CS_DISCORD_QUEUE_ = [];
   var res;
-  try { res = csHandleInner_(body); } finally { var q = CS_DISCORD_QUEUE_; CS_DISCORD_QUEUE_ = null; csFlushDiscord_(q); }
+  try { res = csHandleInner_(body); if (res && res.result === 'success' && typeof sisBumpForCs_ === 'function') sisBumpForCs_(body); } finally { var q = CS_DISCORD_QUEUE_; CS_DISCORD_QUEUE_ = null; csFlushDiscord_(q); }
   return res;
 }
 function csHandleInner_(body) {
@@ -4935,6 +4937,7 @@ function csCancelLink_(p) {
     }
     var late = slot && new Date(slot.start).getTime() - new Date().getTime() < csPolicies_().cancelCutoffHours * 3600000;
     var res = csCancelBooking_({ bookingId: b.id, reason: late ? 'Cancelled by student from the reminder link (late)' : 'Cancelled by student from the reminder link' }, normEmail_(b.student_email));
+    if (res.result === 'success' && typeof sisBump_ === 'function') sisBump_();
     return res.result === 'success' ? page('Session cancelled', 'Your tutoring session' + (slot ? ' on ' + csFmtWhen_(slot.start) : '') + ' is cancelled. Book another time in Chem Scheduler any time.')
       : page('Could not cancel', 'Open Chem Scheduler and cancel from My sessions instead.');
   });
