@@ -4,9 +4,19 @@
 
 import { h, mount, icon, toast, openModal, emptyState, appHeader, ICON_NAMES } from '../ui.js';
 import { hasAdminAuth, demoAdminAllowed } from '../lib/admin-session.js';
+import { sisGrade } from './sis/parts/grade.js';
+import { sisScale } from './sis/parts/scale.js';
 import { ACCENTS, getAccent, setAccent, getThemePref, setThemePref } from '../lib/theme.js';
 
-export const styles = ['styleguide'];
+export const styles = ['styleguide', 'sis'];
+
+const SIS_LETTERS = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'];
+const SIS_SCALES = [
+  { position: 0, percentText: '45.00%', ariaLabel: '45 percent. F is under 60. 15 points below a D minus', belowNote: 'Below 50' },
+  { position: 45, percentText: '72.50%', ariaLabel: '72.5 percent. C minus is 70 to under 73. 0.5 points below a C' },
+  { position: 76.82, percentText: '88.41%', ariaLabel: '88.41 percent. B plus is 87 to under 90. 1.59 points below an A minus' },
+  { position: 90, percentText: '95.00%', ariaLabel: '95 percent. A is 93 to under 97. 2 points below an A plus' },
+];
 
 const ACCENT_NAMES = Object.keys(ACCENTS);
 
@@ -131,6 +141,17 @@ export function render(root, ctx) {
         h('button', { type: 'button', class: 'btn btn--ghost', on: { click: () => openModal({ title: 'Example sheet', drawer: true, body: h('p', {}, 'This is the real sheet component.'), actions: [{ label: 'Close', variant: 'primary', onClick: (c) => c() }] }) } }, 'Open a sheet'),
         ...['info', 'success', 'warning', 'error'].map((t) => h('button', { type: 'button', class: 'btn btn--ghost', on: { click: () => toast(`A ${t} toast.`, { type: t }) } }, `Toast: ${t}`))),
       emptyState({ icon: 'inbox', title: 'Nothing here yet' })),
+
+    section('sis', 'ChemSIS', 'Gradebook parts from css/sis.css: sis-grade (letter chip and percent) and sis-scale (50 to 100 ruler).',
+      h('h3', { class: 'sg-h3' }, 'sis-grade'),
+      row(...SIS_LETTERS.map((l) => h('span', { html: sisGrade({ letter: l, percentText: '88.41%', ariaLabel: `${l}, 88.41 percent` }) }))),
+      row(...['sm', '', 'lg'].map((sz) => h('span', { html: sisGrade({ letter: 'B+', percentText: '88.41%', ariaLabel: 'B plus, 88.41 percent', size: sz }) })),
+        ...['sm', '', 'lg'].map((sz) => h('span', { html: sisGrade({ empty: true, size: sz }) }))),
+      h('h3', { class: 'sg-h3' }, 'sis-scale'),
+      h('div', { class: 'stack' }, ...SIS_SCALES.map((s) => h('div', { html: sisScale({ ...s, size: 'lg' }) })),
+        h('div', { html: sisScale({ position: 76.82, percentText: '88.41%', ariaLabel: '88.41 percent. What if 91.20 percent', whatIfPosition: 82.4, whatIfText: '91.20%' }) })),
+      row(...SIS_SCALES.map((s) => h('div', { html: sisScale({ ...s, size: 'sm' }) })),
+        h('div', { html: sisScale({ position: 76.82, percentText: '88.41%', ariaLabel: '88.41 percent', size: 'sm' }) }))),
 
     section('colors', 'Colour tokens', 'Components use these and never a colour literal (checked by test/unit/no-raw-colors.test.mjs).', ...swatches()),
 

@@ -80,7 +80,7 @@ test('every html: and innerHTML call site uses an escaping helper or a constant'
     if (e.isDirectory()) return e.name === 'vendor' ? [] : walk(new URL(`${e.name}/`, u));
     return e.name.endsWith('.js') ? [new URL(e.name, u)] : [];
   });
-  const SAFE = /formulaToHTML|configToHTML|chartSvg|joinHTML|diagram\(|flaskSvg|brandMarkSvg|ICONS\[|cw-icon-sprite|^\s*\*|el\.innerHTML = v;/;
+  const SAFE = /sisGrade\(|sisScale\(|formulaToHTML|configToHTML|chartSvg|joinHTML|diagram\(|flaskSvg|brandMarkSvg|ICONS\[|cw-icon-sprite|^\s*\*|el\.innerHTML = v;/;
   const offenders = [];
   for (const f of walk(root)) {
     readFileSync(f, 'utf8').split('\n').forEach((line, i) => {

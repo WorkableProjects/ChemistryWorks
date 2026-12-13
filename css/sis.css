@@ -1,0 +1,72 @@
+/* ChemSIS (gradebook) components. Plan: docs/v9-sis-ui-plan.md. Tokens live in css/base.css (the ChemSIS block):
+   no colour literals here, no new fonts, weights 400 to 600 only. Percent text never takes a grade colour.
+   Loaded by views that export `styles = ['scheduler', 'sis']` (and the styleguide). Regions below are filled phase by phase;
+   keep each component inside its own marker. */
+
+/* shell */
+
+/* grade */
+/* sis-grade: letter chip (.grade, colour rules in base.css) plus percent. Markup: js/views/sis/parts/grade.js */
+.sis-grade { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; vertical-align: middle; color: var(--text); }
+.sis-grade .sis-grade__chip { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; height: 28px; min-width: 28px; padding: 0 var(--space-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: 1; }
+.sis-grade .sis-grade__chip::before { font-weight: var(--fw-strong); }
+.sis-grade__pct { font-family: var(--font-mono); font-size: var(--fs-md); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--text); white-space: nowrap; }
+.sis-grade--sm { gap: var(--space-1); }
+.sis-grade--sm .sis-grade__chip { height: 24px; min-width: 24px; padding: 0 6px; font-size: var(--fs-xs); }
+.sis-grade--sm .sis-grade__pct { font-size: var(--fs-sm); }
+.sis-grade--lg { gap: var(--space-3); }
+.sis-grade--lg .sis-grade__chip { height: 40px; min-width: 40px; padding: 0 var(--space-3); font-size: var(--fs-3xl); }
+.sis-grade--lg .sis-grade__pct { font-size: var(--fs-2xl); }
+/* Empty: nothing counted yet. Never "0.00%" or "F". */
+.sis-grade--empty { gap: var(--space-2); color: var(--text-muted); }
+.sis-grade--empty .sis-grade__dash { font-family: var(--font-mono); font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--text-muted); }
+.sis-grade--empty .sis-grade__note { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-muted); }
+.sis-grade--sm.sis-grade--empty .sis-grade__dash { font-size: var(--fs-sm); }
+.sis-grade--lg.sis-grade--empty .sis-grade__dash { font-size: var(--fs-2xl); }
+.sis-grade--lg.sis-grade--empty .sis-grade__note { font-size: var(--fs-sm); }
+
+/* scale */
+/* sis-scale: neutral 50 to 100 percent ruler with ticks at 60/70/80/90/100 and a marker. Markup: parts/scale.js.
+   --pos and --pos2 are 0 to 100 positions along the ruler, computed by the engine. */
+.sis-scale { --sis-scale-pad: 2px; position: relative; box-sizing: border-box; width: 100%; max-width: 360px; padding: var(--space-2) var(--sis-scale-pad) 0; color: var(--text); }
+.sis-scale__track { position: relative; height: 12px; border-radius: var(--radius-xs); background: var(--sis-scale-track); margin-block: var(--space-1); }
+.sis-scale__tick { position: absolute; top: 0; left: calc(var(--pos) * 1%); width: 2px; height: 12px; margin-left: -2px; background: var(--sis-scale-tick); }
+.sis-scale__labels { position: relative; height: 18px; margin-top: var(--space-1); }
+.sis-scale__label { position: absolute; top: 0; left: calc(var(--pos) * 1%); transform: translateX(-50%); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 18px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* Marker: the wrapper spans the track and is translated, so the 200 ms move is a transform. */
+.sis-scale__marker { position: absolute; top: -4px; left: 0; width: 100%; height: 20px; pointer-events: none; transform: translateX(calc(var(--pos) * 1%)); transition: transform var(--dur-base) var(--ease-emphasized); }
+.sis-scale__bar { position: absolute; top: 0; left: -1px; width: 2px; height: 20px; background: var(--sis-marker); }
+.sis-scale__cap { position: absolute; top: 0; left: -3px; width: 6px; height: 6px; border-radius: 2px; background: var(--brand-teal); }
+.sis-scale__value { position: absolute; top: 0; left: var(--space-2); font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; line-height: 20px; color: var(--text); white-space: nowrap; }
+.sis-scale__marker--flip .sis-scale__value { left: 0; transform: translateX(calc(-100% - var(--space-2))); }
+.sis-scale--whatif .sis-scale__marker:not(.sis-scale__marker--whatif) .sis-scale__value { display: none; } /* the readout line carries both numbers */
+/* What-if: hollow marker and a bridge between the two positions. */
+.sis-scale__bridge { position: absolute; top: 3px; height: 6px; border-radius: 3px; left: calc(min(var(--pos), var(--pos2)) * 1%); width: calc((max(var(--pos), var(--pos2)) - min(var(--pos), var(--pos2))) * 1%); background: var(--sis-whatif); box-shadow: inset 0 0 0 1px var(--primary-line); }
+.sis-scale__marker--whatif .sis-scale__bar { left: -5px; top: 0; width: 10px; height: 20px; box-sizing: border-box; border-radius: var(--radius-xs); background: var(--sis-whatif); border: 2px solid var(--primary-ink); }
+.sis-scale__marker--whatif .sis-scale__cap { display: none; }
+.sis-scale__marker--whatif .sis-scale__value { display: none; } /* the readout line carries the number */
+.sis-scale--whatif { padding-bottom: 0; }
+.sis-scale__readout { margin: var(--space-1) 0 0; font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-scale__readout .sis-scale__arrow { color: var(--text-muted); }
+.sis-scale__note { margin: var(--space-1) 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
+/* Sizes */
+.sis-scale--lg { max-width: 560px; }
+.sis-scale--lg .sis-scale__track { height: 12px; }
+.sis-scale--lg .sis-scale__value { font-size: var(--fs-md); }
+.sis-scale--sm { width: 96px; max-width: 96px; padding-top: 0; }
+.sis-scale--sm .sis-scale__labels, .sis-scale--sm .sis-scale__value, .sis-scale--sm .sis-scale__readout, .sis-scale--sm .sis-scale__note { display: none; }
+.sis-scale--sm .sis-scale__track { margin-block: var(--space-1); }
+@media (prefers-reduced-motion: reduce) { .sis-scale__marker { transition: none; } }
+:root[data-motion="reduce"] .sis-scale__marker { transition: none; }
+
+/* grid */
+
+/* inspector */
+
+/* setup */
+
+/* assignments */
+
+/* student */
+
+/* report */
