@@ -476,6 +476,7 @@ self.CW_SW = {
     "js/views/scheduler/program.js",
     "js/views/scheduler/whiteboard.js",
     "js/views/scheduler/workspace.js",
+    "js/views/sis/copy.js",
     "js/views/skills.js",
     "js/views/status-page.js",
     "js/views/structure-view.js",

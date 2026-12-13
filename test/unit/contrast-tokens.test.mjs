@@ -192,3 +192,49 @@ for (const file of ['runner', 'qtypes', 'qt-matching', 'qt-formula', 'qt-hotspot
     }
   });
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   ChemSIS (docs/v9-sis-ui-plan.md section 5.2): every row of the contrast table, light and dark, plus the missing-cell,
+   hover-tint and what-if pairs. Letters A-F map to the five grade bands. */
+{
+  const L = ['a', 'b', 'c', 'd', 'f'];
+  const sisEnv = { light, dark: { ...light, ...dark } };
+  const ratio = (env, fg, bg) => contrast(resolve(fg.startsWith('#') || fg.startsWith('color-mix') ? fg : env[fg], env), resolve(bg.startsWith('#') || bg.startsWith('color-mix') ? bg : env[bg], env));
+  const check = (name, r, min) => test(name, () => assert.ok(r >= min, `${r.toFixed(2)} < ${min}`));
+  for (const mode of ['light', 'dark']) {
+    const env = sisEnv[mode];
+    for (const l of L) {
+      check(`${mode}: sis --text on --grade-${l}-soft >= 4.5:1 (cell text)`, ratio(env, '--text', `--grade-${l}-soft`), 4.5);
+      check(`${mode}: sis --text-muted on --grade-${l}-soft >= 4.5:1 (units)`, ratio(env, '--text-muted', `--grade-${l}-soft`), 4.5);
+      check(`${mode}: --grade-${l}-ink on --grade-${l}-soft >= 4.5:1 (chip)`, ratio(env, `--grade-${l}-ink`, `--grade-${l}-soft`), 4.5);
+      check(`${mode}: --grade-${l}-ink on --bg-elev >= 4.5:1`, ratio(env, `--grade-${l}-ink`, '--bg-elev'), 4.5);
+      check(`${mode}: --grade-${l}-ink on --bg-sunken >= 4.5:1`, ratio(env, `--grade-${l}-ink`, '--bg-sunken'), 4.5);
+      // minus chips draw a ring in the ink colour: non-text 3:1 on the page surfaces
+      check(`${mode}: --grade-${l}-ink ring on --bg >= 3:1`, ratio(env, `--grade-${l}-ink`, '--bg'), 3);
+      check(`${mode}: --grade-${l}-ink ring on --bg-sunken >= 3:1`, ratio(env, `--grade-${l}-ink`, '--bg-sunken'), 3);
+      test(`${mode}: --sis-tint-${l} is the grade soft fill`, () => assert.equal(resolve(env[`--sis-tint-${l}`], env), resolve(env[`--grade-${l}-soft`], env)));
+    }
+    for (const l of ['a', 'b', 'c', 'd']) check(`${mode}: --grade-on on --grade-${l} >= 4.5:1 (plus chip)`, ratio(env, '--grade-on', `--grade-${l}`), 4.5);
+    check(`${mode}: --grade-f-on on --grade-f-solid >= 4.5:1`, ratio(env, '--grade-f-on', '--grade-f-solid'), 4.5);
+    check(`${mode}: --danger-ink on --danger-soft >= 4.5:1`, ratio(env, '--danger-ink', '--danger-soft'), 4.5);
+    check(`${mode}: --danger-ink on --grade-f-soft >= 4.5:1 (Missing cell)`, ratio(env, '--danger-ink', '--grade-f-soft'), 4.5);
+    check(`${mode}: --text-faint on --bg-elev >= 4.5:1`, ratio(env, '--text-faint', '--bg-elev'), 4.5);
+    check(`${mode}: --text-faint on --bg-sunken >= 4.5:1`, ratio(env, '--text-faint', '--bg-sunken'), 4.5);
+    for (const a of accentNames) {
+      const aenv = accentEnv(mode, a, env);
+      for (const l of L) {
+        const hover = `color-mix(in srgb, ${aenv['--primary']} 8%, ${aenv[`--grade-${l}-soft`]})`;
+        check(`${mode}: ${a} --text on --grade-${l}-soft + 8% --primary (hover) >= 4.5:1`, ratio(aenv, '--text', hover), 4.5);
+      }
+      // --sis-whatif is --primary-soft; in dark mode --primary-soft/-ink are mixes of the active --primary (see the paper tests above)
+      const soft = mode === 'dark' ? `color-mix(in srgb, ${aenv['--primary']} 20%, ${aenv['--bg-elev']})` : aenv['--primary-soft'];
+      const ink = mode === 'dark' ? `color-mix(in srgb, ${aenv['--primary']} 35%, #FFFFFF)` : aenv['--primary-ink'];
+      test(`${mode}: --sis-whatif is --primary-soft`, () => assert.equal(aenv['--sis-whatif'], 'var(--primary-soft)'));
+      check(`${mode}: ${a} --primary-ink on --sis-whatif >= 4.5:1`, ratio(aenv, ink, soft), 4.5);
+    }
+  }
+  test('ChemSIS layout tokens are defined', () => {
+    for (const k of ['--sis-row-h', '--sis-head-h', '--sis-name-w', '--sis-overall-w', '--sis-col-w', '--sis-insp-w', '--sis-rail-w', '--sis-scale-track', '--sis-scale-tick', '--sis-marker',
+      '--sis-z-corner', '--sis-z-head', '--sis-z-col', '--sis-z-insp', '--sis-z-rail', '--sis-z-scrim']) assert.ok(light[k], `${k} is defined`);
+  });
+}
