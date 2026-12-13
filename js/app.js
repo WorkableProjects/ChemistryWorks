@@ -13,6 +13,8 @@
 //   admin    params: {}                     (ChemWorks teacher panel)
 //   apps     params: {}                     (teacher app launcher: ChemWorks or Chem Scheduler)
 //   csadmin  params: { fromApps?: boolean } (Chem Scheduler calendar for tutors, owners and viewers)
+//   sis      params: { page?, class?, quarter?, ...page extras } (ChemSIS staff app: ?admin=true&app=sis)
+//   sisstudent params: { tab? } (ChemSIS student view: ?view=sis)
 //
 // URL state: ?code=CHEM101 (or /test?code=CHEM101) opens a test; ?admin=true opens the admin panel.
 
@@ -50,6 +52,8 @@ const VIEWS = {
   class: () => import('./views/class.js'),
   scheduler: () => import('./views/scheduler/index.js'),
   csadmin: () => import('./views/scheduler/admin.js'),
+  sis: () => import('./views/sis/index.js'),
+  sisstudent: () => import('./views/sis/student.js'),
   apps: () => import('./views/apps.js'),
   skills: () => import('./views/skills.js'),
   study: () => import('./views/study.js'),
@@ -104,10 +108,12 @@ function navigate(view, params = {}) {
   currentView = view;
   document.body.dataset.view = view;
   // Teacher accent in the admin panel and in admin previews of a test; student accent everywhere else.
-  applyRole(view === 'admin' || view === 'apps' || params.preview ? 'admin' : 'student');
+  applyRole(view === 'admin' || view === 'apps' || view === 'sis' || params.preview ? 'admin' : 'student');
   if (view === 'admin') setUrl({ admin: 'true', app: 'cw' });
   else if (view === 'apps') setUrl({ admin: 'true' });
   else if (view === 'csadmin' && params.fromApps) setUrl({ admin: 'true', app: 'cs' });
+  else if (view === 'sis') setUrl({ admin: 'true', app: 'sis', ...params });
+  else if (view === 'sisstudent') setUrl({ view: 'sis', tab: params.tab && params.tab !== 'dashboard' ? params.tab : null });
   else if (view === 'game' && /^ADAPTIVE-/i.test(params.test?.code || '')) setUrl({ view: 'skills' }); // a mixed practice set is not a test a link can reopen
   else if ((view === 'runner' || view === 'game') && !params.preview) setUrl({ code: params.test.code });
   else if (view === 'profile') setUrl({ view: 'profile' });
@@ -126,9 +132,11 @@ function navigate(view, params = {}) {
     const keep = !getUser() && (sp.get('view') === 'scheduler' || onSchedulerPath());
     // Likewise a signed-out visit to a live session link (?view=join&code=...).
     const keepJoin = !getUser() && sp.get('view') === 'join';
+    // And a signed-out visit to the ChemSIS student view (?view=sis).
+    const keepSis = !getUser() && sp.get('view') === 'sis';
     // And a signed-out tutor quick practice link (?view=skills&practice=<topic>).
     const keepSkills = !getUser() && sp.get('view') === 'skills' && !!sp.get('practice');
-    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : keepJoin ? { view: 'join', code: sp.get('code') } : keepSkills ? { view: 'skills', practice: sp.get('practice') } : { code: params.code || null });
+    setUrl(keep ? { view: 'scheduler', from: sp.get('from'), id: sp.get('id') } : keepJoin ? { view: 'join', code: sp.get('code') } : keepSis ? { view: 'sis', tab: sp.get('tab') } : keepSkills ? { view: 'skills', practice: sp.get('practice') } : { code: params.code || null });
   }
   else if ((view === 'feedback' || view === 'submitted') && params.test?.code) setUrl({ code: params.test.code });
   window.scrollTo({ top: 0 });
@@ -253,12 +261,13 @@ async function openTest(code, opts = {}) {
 }
 
 // Opens the admin panel and, for admins only, checks the backend version (banner when the Apps Script is older).
-// ?admin=true opens the teacher app launcher (ChemWorks or Chem Scheduler); &app=cw / &app=cs, an old ?section= link
+// ?admin=true opens the teacher app launcher (ChemWorks, Chem Scheduler or ChemSIS); &app=cw / &app=cs / &app=sis, an old ?section= link
 // or #section goes straight to that app. #scheduler is the old link to the scheduler tab, now its own page.
 function openAdmin() {
   const sp = new URLSearchParams(location.search);
   const app = sp.get('app') || (location.hash === '#scheduler' ? 'cs' : sp.get('section') ? 'cw' : '');
   if (app === 'cs') return navigate('csadmin', { fromApps: true });
+  if (app === 'sis') { const p = Object.fromEntries(sp); delete p.admin; delete p.app; return navigate('sis', p); }
   navigate(app === 'cw' ? 'admin' : 'apps');
   runVersionCheck();
 }
@@ -359,6 +368,7 @@ function start() {
   if (params.get('view') === 'explorer') return navigate('explorer', { tab: params.get('tab') || '', molecule: params.get('molecule') || '', element: params.get('element') || '' });
   if (params.get('view') === 'guardian') return navigate('guardian'); // read-only guardian page: the signed link is the credential, no sign-in
   if (params.get('view') === 'join' && getUser()) return navigate('join', { code: params.get('code') || '' });
+  if (params.get('view') === 'sis' && getUser()) return navigate('sisstudent', { tab: params.get('tab') || '' }); // ChemSIS student view: ?view=sis[&tab=...]
   if (params.get('view') === 'lab' && getUser()) return navigate('lab', { code: code || '' }); // lab notebook: ?view=lab&code=<CODE>
   if (code && getUser()) return openTest(code);
   if (params.get('view') === 'profile' && getUser()) return navigate('profile');
@@ -380,6 +390,7 @@ onAuthChange((user) => {
   else if (sp.get('view') === 'skills') navigate('skills', { practice: sp.get('practice') || '' });
   else if (sp.get('view') === 'scheduler' || onSchedulerPath()) navigate('scheduler', schedulerParams(sp));
   else if (sp.get('view') === 'join') navigate('join', { code: sp.get('code') || '' });
+  else if (sp.get('view') === 'sis') navigate('sisstudent', { tab: sp.get('tab') || '' });
   else if (sp.get('view') === 'lab') navigate('lab', { code: code || '' });
   else if (code) openTest(code);
   else navigate('landing');
