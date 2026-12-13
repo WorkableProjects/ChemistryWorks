@@ -30,7 +30,8 @@ const ERR = {
   invalid_slots: 'Add between 1 and 60 slots at a time.', too_many_tutors: 'A session can have up to 10 tutors.',
   already_booked: 'That student is already in that session.', invalid_capacity: 'Max students is 1 to 500, or empty for no limit.',
   capacity_below_booked: 'More students are already booked than that. Raise the limit or move some first.', lead_cannot_leave: 'The lead tutor can\'t leave. Edit the session to change the lead.',
-  slot_past: 'That session is over.', no_backend_url: 'The scheduler is not connected yet.', invalid_location: 'Pick a location from the list.',
+  slot_past: 'That session is over.', too_early: 'Attendance opens when the session starts.', booking_cancelled: 'That booking was cancelled.',
+  invalid_attendance: 'Pick Present, Late or Absent.', no_backend_url: 'The scheduler is not connected yet.', invalid_location: 'Pick a location from the list.',
 };
 const OFFLINE = 'Could not reach the server. Check your connection and try again.';
 const errText = (r) => ERR[r.error] || (r.unavailable ? OFFLINE : 'Something went wrong. Try again.');
@@ -809,6 +810,55 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
   }
   const popRow = (ic, ...text) => h('div', { class: 'csa-pop__row' }, icon(ic, { size: 16 }), h('div', {}, ...text));
   const popBtn = (label, onClick, cls = 'cs-btn--ghost') => h('button', { type: 'button', class: ['cs-btn', 'cs-btn--sm', cls], on: { click: onClick } }, label);
+  // Attendance (ChemSIS): Present / Late / Absent per booked student once the session has started. Stored as attended / late / no_show.
+  const ATT_OPTS = [['attended', 'Present', 'check'], ['late', 'Late', 'clock'], ['no_show', 'Absent', 'x']];
+  function attendanceBlock(s, list) {
+    if (!canWrite() || !list.length) return null;
+    if (new Date(s.start) > Date.now()) return h('p', { class: 'cs-meta csa-att__soon', dataset: { testid: 'csa-att-soon' } }, 'Attendance opens when the session starts.');
+    const groups = new Map(); // booking id -> { x, btns }
+    const paintRow = (x, btns) => btns.forEach((btn, i) => {
+      const on = (x.attendance || '') === ATT_OPTS[i][0];
+      btn.setAttribute('aria-checked', String(on));
+      btn.tabIndex = on || (!x.attendance && i === 0) ? 0 : -1;
+    });
+    async function mark(rows, value) {
+      const prev = rows.map((x) => [x, x.attendance || '', x.attendance_by, x.attendance_at]);
+      rows.forEach((x) => { x.attendance = value; });
+      rows.forEach((x) => paintRow(x, groups.get(x.id).btns));
+      const r = await call('csMarkAttendance', rows.length === 1 ? { bookingId: rows[0].id, attendance: value } : { slotId: s.id, marks: rows.map((x) => ({ bookingId: x.id, attendance: value })) });
+      if (r.ok) {
+        const by = new Map((r.bookings || []).map((k) => [k.id, k]));
+        rows.forEach((x) => { const k = by.get(x.id); if (k) { x.attendance_by = k.attendance_by; x.attendance_at = k.attendance_at; } });
+        return;
+      }
+      prev.forEach(([x, a, by, at]) => { x.attendance = a; x.attendance_by = by; x.attendance_at = at; if (groups.has(x.id)) paintRow(x, groups.get(x.id).btns); });
+      say(`${errText(r)} Attendance was not saved.`);
+    }
+    const row = (x) => {
+      const name = x.student_name || x.student_email;
+      const btns = ATT_OPTS.map(([val, label, ic], i) => h('button', { type: 'button', role: 'radio', class: 'seg__btn csa-att__btn', 'aria-checked': 'false', tabindex: '-1', dataset: { testid: `csa-att-${val}` },
+        on: {
+          click: () => { if ((x.attendance || '') !== val) mark([x], val); },
+          keydown: (e) => {
+            const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+            if (!d) return;
+            e.preventDefault(); e.stopPropagation();
+            const n = (i + d + ATT_OPTS.length) % ATT_OPTS.length;
+            btns[n].focus();
+            mark([x], ATT_OPTS[n][0]);
+          },
+        } }, icon(ic, { size: 16 }), h('span', {}, label)));
+      groups.set(x.id, { x, btns });
+      paintRow(x, btns);
+      return h('li', { class: 'csa-att__row', dataset: { testid: 'csa-att-row' } }, h('span', { class: 'csa-att__name' }, name),
+        h('div', { class: 'seg csa-att__seg', role: 'radiogroup', 'aria-label': `Attendance for ${name}` }, ...btns));
+    };
+    const all = h('button', { type: 'button', class: 'cs-btn cs-btn--sm cs-btn--secondary', dataset: { testid: 'csa-att-all' },
+      on: { click: () => { const todo = list.filter((x) => x.attendance !== 'attended'); if (todo.length) mark(todo, 'attended'); } } }, icon('check', { size: 14 }), 'Mark all present');
+    return h('section', { class: 'csa-att', 'aria-label': 'Attendance', dataset: { testid: 'csa-attendance-block' } },
+      h('div', { class: 'csa-att__head' }, h('h3', { class: 'csa-att__title' }, 'Attendance'), all),
+      h('ul', { class: 'csa-att__list' }, ...list.map(row)));
+  }
   function slotCard(s) {
     const list = bookingsOf(s);
     const b = list[0];
@@ -819,7 +869,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     const student = (x) => h('li', { class: 'csa-pop__student', dataset: { testid: 'csa-student' } },
       h('div', {}, h('b', {}, x.student_name || x.student_email),
         h('div', { class: 'cs-meta' }, [x.note || x.topic || 'No topic given', x.class_id ? cls[x.class_id] : '', x.test_id ? `after ${x.test_id}` : ''].filter(Boolean).join(' · ')),
-        x.attendance ? h('span', { class: ['cs-tag', x.attendance === 'no_show' ? 'cs-tag--cancelled' : 'cs-tag--booked'] }, ATTENDANCE_LABEL[x.attendance]) : null),
+        null),
       h('div', { class: 'csa-pop__studentacts' },
         h('a', { class: 'cs-btn cs-btn--ghost cs-btn--sm', href: mailto(x), 'aria-label': `Email ${x.student_name || x.student_email}` }, 'Email'),
         canWrite() && future ? popBtn('Move', () => { closePop(); moveDialog(x); }) : null,
@@ -832,6 +882,7 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
       s.location ? popRow('home', s.location) : null,
       b ? popRow('book', h('div', { class: 'cs-meta', dataset: { testid: 'csa-capacity' } }, capOf(s) ? `${list.length} of ${capOf(s)} booked${list.length >= capOf(s) ? ' · full' : ''}` : `${list.length} student${list.length === 1 ? '' : 's'} booked · more can still join`),
         h('ul', { class: 'csa-pop__students' }, ...list.map(student))) : null,
+      b ? attendanceBlock(s, list) : null,
       off ? popRow('alert', h('span', { class: 'cs-tag cs-tag--holiday' }, `${typeName[off.type] || 'Time off'}: ${off.title}`), h('div', { class: 'cs-meta' }, b ? 'Students were booked before this was added. Move or cancel.' : 'Hidden from students.')) : null,
       !b && capOf(s) ? popRow('book', h('span', { class: 'cs-meta' }, `Up to ${capOf(s)} student${capOf(s) === 1 ? '' : 's'}`)) : null,
       waitingOn(s).length ? popRow('clock', h('span', { class: 'cs-meta', dataset: { testid: 'csa-waiting' } }, `${waitingOn(s).length} on the waitlist: ${waitingOn(s).map((w) => w.student_name || w.student_email).join(', ')}`)) : null,

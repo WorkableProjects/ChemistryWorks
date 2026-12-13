@@ -924,3 +924,13 @@
   .csp-cert { padding: 24px; }
   .csp-cert__sign { flex-direction: column; gap: 24px; }
 }
+
+/* Attendance control in the session inspector */
+.csa-att { display: grid; gap: var(--cs-s-2); margin-top: var(--cs-s-2); }
+.csa-att__head { display: flex; justify-content: space-between; align-items: center; gap: var(--cs-s-2); flex-wrap: wrap; }
+.csa-att__title { margin: 0; font-size: 14px; }
+.csa-att__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cs-s-2); }
+.csa-att__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--cs-s-2); }
+.csa-att__name { font-weight: 600; overflow-wrap: anywhere; }
+.csa-att__btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 10px; }
+.csa-att__btn:focus-visible { outline: 2px solid var(--cs-focus, currentColor); outline-offset: 1px; }

@@ -3738,7 +3738,7 @@ var CS_ASSIGN_HEADERS = ['class_id', 'tutor_email'];
 var CS_SLOT_HEADERS = ['id', 'tutor_email', 'start', 'end', 'location', 'status', 'created_by', 'updated_at', 'co_tutors', 'color', 'title', 'capacity', 'series_id'];
 // topic: the tag the student picked; attendance: attended | late | no_show (set by the tutor); feedback: yes | no; reminded: reminders sent (d1,h1). See SchedulerProgram.gs.
 var CS_BOOKING_HEADERS = ['id', 'slot_id', 'student_email', 'student_name', 'class_id', 'test_id', 'note', 'status', 'created_at', 'cancelled_by', 'cancel_reason',
-  'topic', 'attendance', 'feedback', 'feedback_comment', 'reminded'];
+  'topic', 'attendance', 'feedback', 'feedback_comment', 'reminded', 'attendance_by', 'attendance_at'];
 var CS_EVENT_HEADERS = ['id', 'title', 'type', 'start_date', 'end_date', 'tutor_email', 'note', 'color', 'location', 'url', 'start_time', 'end_time', 'students', 'created_by', 'updated_at'];
 var TIME_RE_ = /^([01]\d|2[0-3]):[0-5]\d$/;
 var CS_EVENT_COLORS = ['', 'slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
@@ -5155,12 +5155,59 @@ function cspLogSession_(body, auth) {
       if (!byId[id]) return { result: 'error', error: 'not_found', bookingId: id };
       if (att[id] !== '' && CSP_ATTENDANCE.indexOf(att[id]) < 0) return { result: 'error', error: 'invalid_attendance', bookingId: id };
     }
-    for (var k in att) { byId[k].attendance = att[k]; csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, byId[k]); }
+    for (var k in att) {
+      if (String(byId[k].attendance || '') !== att[k]) { byId[k].attendance_by = auth.email; byId[k].attendance_at = new Date().toISOString(); }
+      byId[k].attendance = att[k];
+      csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, byId[k]);
+    }
     var cur = cspLogOf_(slotId);
     var o = cur || { slot_id: slotId };
     o.topics = topics.join(', '); o.teacher_note = note; o.logged_by = auth.email; o.logged_at = new Date().toISOString();
     csWrite_(CSP_LOG_SHEET, CSP_LOG_HEADERS, o);
     return { result: 'success', log: csPublic_(o), bookings: bookings.map(function (b) { return { id: b.id, attendance: b.attendance }; }) };
+  });
+}
+
+// Attendance from the Chem Scheduler inspector (9.0 ChemSIS). Any owner or tutor may mark any session (not only the session's tutors),
+// only for booked (not cancelled) students and only once the session has started. '' clears. Body: {bookingId, attendance} or {slotId, marks:[{bookingId, attendance}]}.
+function cspMarkAttendance_(body, auth) {
+  var marks;
+  if (Array.isArray(body.marks)) marks = body.marks;
+  else if (body.bookingId) marks = [{ bookingId: body.bookingId, attendance: body.attendance }];
+  else return { result: 'error', error: 'invalid_request' };
+  if (!marks.length || marks.length > 500) return { result: 'error', error: 'invalid_request' };
+  var vals = [];
+  for (var i = 0; i < marks.length; i++) {
+    var m = marks[i] || {};
+    var v = m.attendance === undefined || m.attendance === null ? '' : String(m.attendance);
+    if (v !== '' && CSP_ATTENDANCE.indexOf(v) < 0) return { result: 'error', error: 'invalid_attendance', bookingId: String(m.bookingId || '') };
+    vals.push(v);
+  }
+  return withLock_(function () {
+    var all = csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS);
+    var byId = {};
+    all.forEach(function (b) { byId[b.id] = b; });
+    var slots = cspSlotsById_();
+    var now = new Date().getTime();
+    var wantSlot = body.slotId ? String(body.slotId) : '';
+    var rows = [];
+    for (var j = 0; j < marks.length; j++) {
+      var id = String((marks[j] || {}).bookingId || '');
+      var b = byId[id];
+      if (!b || (wantSlot && b.slot_id !== wantSlot)) return { result: 'error', error: 'not_found', bookingId: id };
+      if (b.status !== 'booked') return { result: 'error', error: 'booking_cancelled', bookingId: id };
+      var slot = slots[b.slot_id];
+      if (!slot) return { result: 'error', error: 'not_found', bookingId: id };
+      if (new Date(slot.start).getTime() > now) return { result: 'error', error: 'too_early', bookingId: id };
+      rows.push(b);
+    }
+    var at = new Date().toISOString();
+    var out = [];
+    rows.forEach(function (b, n) {
+      if (String(b.attendance || '') !== vals[n]) { b.attendance = vals[n]; b.attendance_by = auth.email; b.attendance_at = at; csWrite_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS, b); }
+      out.push({ id: b.id, attendance: b.attendance, attendance_by: b.attendance_by || '', attendance_at: b.attendance_at || '' });
+    });
+    return { result: 'success', bookings: out };
   });
 }
 
@@ -5442,6 +5489,7 @@ function apiAdmin_studentTutoring(body, auth) { return cspStudentSessions_(body)
 // Called from csHandleInner_ for actions it does not handle itself. `write` = owner or tutor, `owner` = owner.
 function cspStaff_(a, body, auth, write, owner) {
   switch (a) {
+    case 'csMarkAttendance': return write ? cspMarkAttendance_(body, auth) : csDenied_();
     case 'csLogSession': return write ? cspLogSession_(body, auth) : csDenied_();
     case 'csGetWorkspace': return write ? cspWorkspace_(body, auth) : csDenied_();
     case 'csMyStudents': return write ? cspMyStudents_(auth) : csDenied_();
