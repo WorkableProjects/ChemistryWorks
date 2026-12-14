@@ -93,7 +93,11 @@
 @media print {
   #print-root .sis-report { display: block; width: auto; min-width: 0; }
   #print-root .sis-report, #print-root .sis-report * { color: var(--print-ink) !important; background: transparent !important; box-shadow: none !important; border-color: var(--print-ink) !important; text-shadow: none !important; }
-  #print-root .sis-report__guide, #print-root .sis-report__foot--screen { display: none !important; }
+  #print-root .sis-report__guide { display: none !important; }
+  /* Page numbers: Chrome has no @page margin boxes with margin 0, so each report page prints its own "Page n of N" at its end
+     (the fixed footer above carries the not-official line on every sheet). A report page longer than one sheet keeps one number. */
+  #print-root .sis-report__foot--screen { display: flex; justify-content: flex-end; margin: 3mm 0 12mm; border: 0; padding: 0; font-size: 8pt; color: var(--print-ink); }
+  #print-root .sis-report__foot--screen > span:first-child { display: none; }
   #print-root .sis-report__page { box-sizing: border-box; width: auto; padding: 0 16mm; border: 0; font-size: 9.5pt; break-before: page; page-break-before: always; }
   #print-root .sis-report > .sis-report__page:first-child { break-before: auto; page-break-before: auto; }
   /* The sheet is a table so the header and the footer space repeat when a topic runs past one page. */

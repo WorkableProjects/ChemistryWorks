@@ -1,7 +1,7 @@
 // ChemSIS student Gradebook details (docs/v9-sis-ui-plan.md 8.9, 10.1, 10.2): the class summary, the items table, the Totals table,
 // "Only missing", the missing cost line and the practice-mode what-if. Reads only the student's own released work.
 // What-if is memory only: no fetch, no storage. Leaving the page, picking another class or pressing Done drops it.
-import { h, icon, openModal } from '../../../ui.js';
+import { h, icon, openModal, toast } from '../../../ui.js';
 import { formatRelative } from '../../../lib/dates.js';
 import { formatPercent, letterFor } from '../../../lib/sis/grade.js';
 import { bandFamily } from '../../../lib/sis/scale.js';
@@ -13,6 +13,8 @@ import { STUDENT } from './copy.js';
 import { sortRows, scoreText } from './model.js';
 import { createWhatIf, parseScore } from './whatif.js';
 import { gradeEl, scaleView } from './bits.js';
+import { buildReport } from '../report/model.js';
+import { printReport } from '../report/output.js';
 
 const G = STUDENT.gradebook, W = STUDENT.whatIf;
 const STATUS_ICON = { graded: 'check', notGradedYet: 'clock', missing: 'alert', notTurnedIn: 'hourglass', excused: 'minus' };
@@ -38,6 +40,18 @@ export function mountGradebook(root, env) {
   const printBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--secondary cs-btn--sm sis-mygb__print', dataset: { testid: 'sis-gb-print' },
     on: { click: () => { if (!on) window.print(); } } }, icon('printer', { size: 16 }), G.print);
   const printNote = h('span', { class: 'sr-only', id: 'sis-gb-print-note' }, G.printOff);
+  // Print by topic: the student copy of the Assignments by topic report (sisMyTopicReport: released rows only, no override reasons, no one else).
+  let topicBusy = false;
+  const topicBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--secondary cs-btn--sm sis-mygb__print', dataset: { testid: 'sis-gb-print-topics' },
+    on: { click: async () => {
+      if (on || topicBusy) return;
+      topicBusy = true; topicBtn.setAttribute('aria-busy', 'true');
+      const r = await env.call('sisMyTopicReport', { classId });
+      topicBusy = false; topicBtn.removeAttribute('aria-busy');
+      if (!r || !r.ok) { toast(r && (r.error === 'no_topics' || r.data?.error === 'no_topics') ? G.printTopicsNone : G.printTopicsFailed, { type: 'error' }); return; }
+      const cats = (env.models.get(classId)?.cls?.settings?.categories) || [];
+      printReport(buildReport(r.data, { scope: 'student', categories: cats, audience: 'student' }), { title: G.printTopics });
+    } } }, icon('file-text', { size: 16 }), G.printTopics);
 
   const band = h('div', { class: 'sis-wi-band', hidden: true, role: 'region', 'aria-label': W.band, dataset: { testid: 'sis-whatif-band' } },
     icon('flask', { size: 18 }), h('p', { class: 'sis-wi-band__text' }, W.band),
@@ -72,7 +86,7 @@ export function mountGradebook(root, env) {
   const page = h('div', { class: 'sis-mygb', dataset: { testid: 'sis-gradebook', whatif: 'false' } },
     h('div', { class: 'sis-mygb__head' },
       h('div', { class: 'sis-mygb__field' }, h('label', { for: 'sis-gb-class', class: 'sis-mygb__label' }, G.classLabel), select),
-      h('div', { class: 'sis-mygb__controls' }, missingBtn, whatBtn, printBtn, printNote)),
+      h('div', { class: 'sis-mygb__controls' }, missingBtn, whatBtn, printBtn, topicBtn, printNote)),
     band, summary,
     h('div', { class: 'sis-mygb__layout' }, totalsHost, itemsHost));
   root.replaceChildren(page);
@@ -82,6 +96,7 @@ export function mountGradebook(root, env) {
     missingBtn.setAttribute('aria-pressed', String(onlyMissing));
     whatBtn.setAttribute('aria-pressed', String(on));
     printBtn.disabled = on;
+    topicBtn.disabled = on;
     printBtn.title = on ? G.printOff : '';
     if (on) printBtn.setAttribute('aria-describedby', 'sis-gb-print-note'); else printBtn.removeAttribute('aria-describedby');
     band.hidden = !on;

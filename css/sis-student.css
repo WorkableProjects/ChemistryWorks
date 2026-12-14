@@ -194,3 +194,6 @@
   .sis-mygb__layout { display: block; }
   .sis-mygb__totals { position: static; margin-bottom: var(--space-4); }
 }
+
+/* header: bell beside the user badge */
+.sis-my-hdr { display: flex; align-items: center; gap: var(--space-2); }

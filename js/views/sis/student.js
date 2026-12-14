@@ -13,6 +13,7 @@ import { mountProfile } from './student/profile.js';
 import { pageFrame } from './parts/frame.js';
 import { termIndicator, setTerm } from './parts/term.js';
 import { publicCall } from '../../lib/api.js';
+import { bell } from '../notifications.js';
 
 export const styles = ['scheduler', 'sis', 'sis-student'];
 
@@ -41,6 +42,7 @@ export function render(root, ctx, params = {}) {
   };
   const env = () => ({
     record, models, ctx, user, frame,
+    call: (action, body = {}) => (gasUrl ? publicCall(action, { idToken: getIdToken() || undefined, ...body }, { gasUrl }).catch(() => ({ ok: false, error: 'offline' })) : Promise.resolve({ ok: false, error: 'no_backend_url' })),
     params: { class: q.class, missing: q.missing },
     href: (id, extra) => search(id, extra),
     go: (id, extra = {}) => { if (id === 'gradebook') q = { class: extra.class || '', missing: extra.missing ? String(extra.missing) : '' }; show(id, true); },
@@ -93,7 +95,8 @@ export function render(root, ctx, params = {}) {
     paint();
   }
 
-  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: user ? userBadge(user) : null });
+  const bellEl = user ? bell({ ...ctx, user }, () => null) : null; // the same bell as ChemWorks home: ChemSIS items only here
+  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: user ? h('div', { class: 'sis-my-hdr' }, bellEl, userBadge(user)) : null });
   const main = h('main', { class: 'sis-student__main', dataset: { tab } },
     h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title), termEl),
     nav, frame.el,

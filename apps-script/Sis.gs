@@ -1009,7 +1009,8 @@ function sisTopicOptions_(body) {
 }
 
 function sisMyTopicReport_(body, who) {
-  var tagIds = sisCleanTagIds_(body.tagIds);
+  var noTags = body.tagIds === undefined || (Array.isArray(body.tagIds) && !body.tagIds.length);
+  var tagIds = noTags ? [] : sisCleanTagIds_(body.tagIds);
   if (!tagIds) return sisErr_('bad_request');
   sisPrepare_();
   var email = who.email;
@@ -1017,6 +1018,11 @@ function sisMyTopicReport_(body, who) {
   if (!mine.length) return sisErr_('not_found');
   var want = String(body.classId || '');
   var cls = mine.filter(function (c) { return c.id === want; })[0] || mine[0];
+  if (noTags) { // no topics given: every topic the class's tests use (first SIS_MAX_TOPICS by name)
+    var opts = sisTopicOptions_({ classId: cls.id });
+    tagIds = (opts.topics || []).slice(0, SIS_MAX_TOPICS).map(function (t) { return t.tagId; });
+    if (!tagIds.length) return sisErr_('no_topics');
+  }
   var p = sisTopicPayload_(cls.id, tagIds);
   var s = p.students.filter(function (x) { return x.email === email; })[0];
   if (!s) return sisErr_('not_found');
