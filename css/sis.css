@@ -563,3 +563,35 @@
 @media (pointer: coarse) {
   .sis-bulk__opt { min-height: 44px; }
 }
+
+/* a11y sweep (docs/v9-sis-ui-plan.md 13, 19): one safety net for every ChemSIS page, staff and student. Per-component rules above win
+   where they are more specific; these catch anything a later page adds without its own rule. */
+@media (prefers-reduced-motion: reduce) {
+  .sis-shell *, .sis-student *, .sis-shell *::before, .sis-student *::after { transition-duration: 0.01ms !important; animation: none !important; scroll-behavior: auto !important; }
+}
+:root[data-motion="reduce"] .sis-shell *, :root[data-motion="reduce"] .sis-student * { transition-duration: 0.01ms !important; animation: none !important; scroll-behavior: auto !important; }
+
+/* More contrast: muted text reads as body text, hairlines become full borders. Grade tints stay (the word or letter carries meaning). */
+@media (prefers-contrast: more) {
+  .sis-shell, .sis-student, #print-root .sis-report { --text-muted: var(--text); --text-faint: var(--text); --border: var(--border-strong); --grid-line-soft: var(--grid-line); }
+  .sis-scale__track, .sis-weightbar__track, .sis-hist__bar, .sis-spark__line { outline: 1px solid var(--border-strong); }
+}
+
+/* Forced colors (Windows High Contrast): tints vanish, so status words, borders and system colors carry everything. */
+@media (forced-colors: active) {
+  .sis-shell :focus-visible, .sis-student :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  .sis-grid__table :focus-visible { outline-offset: -2px; }
+  .sis-cell--sel { outline: 2px solid Highlight; outline-offset: -2px; }
+  .sis-cell--missing, .sis-cell--conflict, .sis-cell--failed { outline: 1px solid CanvasText; outline-offset: -3px; }
+  .sis-cell--excused, .sis-cell--dashed, .sis-cell--notreleased { outline: 1px dashed CanvasText; outline-offset: -3px; }
+  .sis-scale__track, .sis-weightbar__track { border: 1px solid CanvasText; background: Canvas; }
+  .sis-scale__tick, .sis-weightbar__tick { background: CanvasText; forced-color-adjust: none; }
+  .sis-scale__bar, .sis-scale__cap, .sis-weightbar__seg, .sis-hist__bar, .sis-spark__dot { background: CanvasText; forced-color-adjust: none; }
+  .sis-scale__marker--whatif .sis-scale__bar, .sis-scale__bridge { background: Highlight; forced-color-adjust: none; }
+  .sis-spark__line { stroke: CanvasText; }
+  .grade { border: 1px solid CanvasText; forced-color-adjust: auto; }
+}
+
+/* 200 % zoom on a 1366 px screen is a 683 px viewport: the tablet layout. Long words (very long student names, item titles) wrap. */
+.sis-shell, .sis-student { overflow-wrap: anywhere; }
+.sis-grid__table { overflow-wrap: normal; }
