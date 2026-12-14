@@ -143,7 +143,7 @@
 /* scale */
 /* sis-scale: neutral 50 to 100 percent ruler with ticks at 60/70/80/90/100 and a marker. Markup: parts/scale.js.
    --pos and --pos2 are 0 to 100 positions along the ruler, computed by the engine. */
-.sis-scale { --sis-scale-pad: 2px; position: relative; box-sizing: border-box; width: 100%; max-width: 360px; padding: var(--space-2) var(--sis-scale-pad) 0; color: var(--text); }
+.sis-scale { overflow-x: clip; --sis-scale-pad: 2px; position: relative; box-sizing: border-box; width: 100%; max-width: 360px; padding: var(--space-2) var(--sis-scale-pad) 0; color: var(--text); }
 .sis-scale__track { position: relative; height: 12px; border-radius: var(--radius-xs); background: var(--sis-scale-track); margin-block: var(--space-1); }
 .sis-scale__tick { position: absolute; top: 0; left: calc(var(--pos) * 1%); width: 2px; height: 12px; margin-left: -2px; background: var(--sis-scale-tick); }
 .sis-scale__labels { position: relative; height: 18px; margin-top: var(--space-1); }

@@ -73,16 +73,7 @@ test('rail: seven items, navigates, marks the current page, unbuilt pages show a
     await ready(s);
     const names = await s.page.locator(`${tid('sis-rail')} .sis-nav__label`).allTextContents();
     assert.deepEqual(names, ['Home', 'Gradebook', 'Assignments', 'Tutoring', 'Students', 'Reports', 'Setup']);
-    for (const [id, title] of [['tutoring', 'Tutoring'], ['setup', 'Setup']]) { // pages not built yet; Assignments and Reports have their own tests
-      await s.page.locator(tid(`sis-nav-${id}`)).click();
-      await s.page.waitForSelector(`[data-testid="sis-frame"][data-state="empty"]`);
-      assert.equal(path(s).get('page'), id);
-      assert.equal(await s.page.locator(`${tid(`sis-nav-${id}`)}[aria-current="page"]`).count(), 1);
-      assert.equal((await s.page.locator(tid('sis-title')).textContent()).trim(), title);
-      assert.match(await s.page.locator(tid('sis-empty')).textContent(), /Coming soon/);
-      assert.equal(await s.page.evaluate(() => document.activeElement?.dataset?.testid), 'sis-title', 'focus moves to the page title');
-    }
-    for (const id of ['assignments', 'reports']) {
+    for (const id of ['assignments', 'tutoring', 'reports', 'setup']) { // every page is built; each has its own e2e file
       await s.page.locator(tid(`sis-nav-${id}`)).click();
       assert.equal(path(s).get('page'), id);
       assert.equal(await s.page.locator(`${tid(`sis-nav-${id}`)}[aria-current="page"]`).count(), 1);
@@ -125,7 +116,7 @@ test('command bar: the class persists in the URL and restores on reload; class p
     assert.equal(path(s).get('class'), null);
     assert.equal(await s.page.locator(tid('sis-students-count')).textContent(), '72 of 72 students');
     await s.page.locator(tid('sis-nav-tutoring')).click();
-    await s.page.waitForSelector('[data-testid="sis-frame"][data-state="empty"]');
+    await ready(s);
     assert.equal(path(s).get('class'), P2);
     assert.notEqual(await s.page.locator(`${tid('sis-class')} option`).first().textContent(), 'All classes');
     // Old links to any page with a quarter open normally and the same view.
@@ -355,11 +346,10 @@ test('Students: both classes, search, needs attention, sort, class filter, cards
     // Class filter comes from the command bar.
     await s.page.locator(tid('sis-class')).selectOption(P2);
     await s.page.waitForFunction(() => document.querySelectorAll('[data-testid="sis-student-row"]').length === 36);
-    // Open a student: the profile arrives in a later phase, the page says so.
+    // Open a student: the profile opens; Back returns to the list.
     await s.page.locator(tid('sis-student-link')).first().click();
     assert.ok(path(s).get('student'));
-    await s.page.waitForSelector('[data-testid="sis-frame"][data-state="empty"]');
-    await s.page.locator(tid('sis-empty-action')).click();
+    await s.page.locator(tid('sis-profile-back')).click();
     await s.page.locator(tid('sis-students-list')).waitFor();
     // Phone: cards replace the table.
     await s.page.setViewportSize({ width: 360, height: 800 });
@@ -464,10 +454,6 @@ for (const theme of ['light', 'dark']) {
         await s.page.locator(tid('sis-students-list')).waitFor();
         await s.page.waitForTimeout(300);
         found.push(...await axe(s.page, `${theme} ${width} students`));
-        await open(s, `${APP}&page=setup`);
-        await s.page.locator(tid('sis-empty')).waitFor();
-        await s.page.waitForTimeout(400);
-        found.push(...await axe(s.page, `${theme} ${width} placeholder`));
         await atDay(s, '2026-12-20');
         await open(s, `${APP}&page=home`);
         await ready(s);

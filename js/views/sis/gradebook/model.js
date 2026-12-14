@@ -87,21 +87,26 @@ function normalizeResult(r) {
     missing: (r && r.missing) || 0, exact: empty ? null : toRat(o.percent) };
 }
 
-// Fallback when the reply has no `results` (the seed fixture omits them): run the same engine the backend mirrors.
-function computeResults(record, scoresBy) {
+/** The engine result of one student, in the shape `results[email]` has. `scoreOf(itemId)` returns that student's score row or undefined. */
+export function gradeStudent(record, email, scoreOf) {
   const { categories = [] } = record.settings || {};
+  const scores = {};
+  for (const it of record.items || []) {
+    const s = scoreOf(it.id);
+    if (!s) continue;
+    scores[it.id] = { points: s.points, code: s.status === 'notReleased' ? 'na' : s.code, isOverride: s.isOverride };
+  }
+  const g = computeGrade({ categories, items: record.items || [], scores, today: record.generatedAt });
+  return { g, result: { overall: { percent: g.percent, letter: g.letter, display: g.display }, missing: g.items.filter((r) => r.status === 'missing' && r.counts).length } };
+}
+
+// Fallback for students the reply has no `results` for (the seed fixture omits them; an edited student is recomputed locally): run the
+// same engine the backend mirrors.
+function computeResults(record, scoresBy, only) {
   const out = {};
   for (const st of record.students || []) {
-    const scores = {};
-    for (const it of record.items || []) {
-      const s = scoresBy.get(st.email + '|' + it.id);
-      if (!s) continue;
-      scores[it.id] = { points: s.points, code: s.status === 'notReleased' ? 'na' : s.code, isOverride: s.isOverride };
-    }
-    try {
-      const g = computeGrade({ categories, items: record.items || [], scores, today: record.generatedAt });
-      out[st.email] = { overall: { percent: g.percent, letter: g.letter, display: g.display }, missing: g.items.filter((r) => r.status === 'missing' && r.counts).length };
-    } catch { out[st.email] = { overall: { percent: null, letter: null, display: '—' }, missing: 0 }; }
+    if (only && !only.has(st.email)) continue;
+    try { out[st.email] = gradeStudent(record, st.email, (id) => scoresBy.get(st.email + '|' + id)).result; } catch { out[st.email] = { overall: { percent: null, letter: null, display: '—' }, missing: 0 }; }
   }
   return out;
 }
@@ -117,7 +122,9 @@ export function buildModel(record) {
       possibleText: formatPoints(it.pointsPossible), dueAt: it.dueAt || '', dueText: shortDate(it.dueAt), source: it.source || 'manual',
       released: it.released !== false, needsCategory: !cat };
   });
-  const results = record.results || computeResults(record, scoresBy);
+  const have = record.results || {};
+  const need = new Set((record.students || []).filter((s) => !have[s.email]).map((s) => s.email));
+  const results = need.size ? { ...have, ...computeResults(record, scoresBy, need) } : have;
   const rows = (record.students || []).map((s) => ({
     email: s.email, name: s.name || s.email, picture: s.picture || '', hasAccommodations: (s.accommodations || []).length > 0,
     result: normalizeResult(results[s.email]), absent: ((record.attendanceTotals || {})[s.email] || {}).absent || 0,

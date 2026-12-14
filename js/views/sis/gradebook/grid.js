@@ -27,7 +27,7 @@ const initials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2)
 
 // ---------- cells ----------
 /** Inner HTML and class list of an item cell. */
-export function cellView(st, col, show) {
+export function cellView(st, col, show, flag = '') {
   const max = `<span class="sis-cell__max">/${esc(col.possibleText)}</span>`;
   const pts = (t) => `<span class="sis-cell__v">${esc(t)}</span>`;
   const pct = (t) => (t ? `<span class="sis-cell__pct">${esc(t)}</span>` : '');
@@ -36,8 +36,12 @@ export function cellView(st, col, show) {
     if (show === 'both') return pts(st.pointsText) + pct(st.percentText);
     return pts(st.pointsText) + max;
   };
+  if (flag === 'failed' || flag === 'conflict') {
+    return { cls: flag, markup: `<span class="sis-cell__status">${iconHtml('alert')}${esc(flag === 'failed' ? GB.edit.notSaved : GB.edit.conflictCell)}</span>` };
+  }
+  const ov = flag === 'saving' || flag === 'queued' ? `<span class="sis-cell__ov">${iconHtml('clock')}</span>` : st.override ? `<span class="sis-cell__ov">${iconHtml('pen')}</span>` : '';
   switch (st.kind) {
-    case 'scored': return { cls: 'scored', markup: score() + (st.override ? `<span class="sis-cell__ov">${iconHtml('pen')}</span>` : '') };
+    case 'scored': return { cls: 'scored', markup: score() + ov };
     case 'missing': return { cls: 'missing', markup: `<span class="sis-cell__status">${iconHtml('alert')}${esc(GB.missing)}</span>` };
     case 'excused': return { cls: 'excused', markup: `<span class="sis-cell__status">${iconHtml('minus-circle')}${esc(GB.excused)}</span>` };
     case 'notreleased': return { cls: 'notreleased', markup: `${st.pointsText ? score() : '<span class="sis-cell__v">—</span>'}<span class="sis-cell__ov">${iconHtml('eye-off')}</span>` };
@@ -56,14 +60,17 @@ function cellTip(st, col) {
   return bits.join('. ');
 }
 
-function itemCell(model, row, col, r, c, show, rovingKey) {
+function itemCell(model, row, col, r, c, show, rovingKey, flagOf) {
   const st = model.cell(row.email, col.id);
-  const v = cellView(st, col, show);
   const key = `${row.email}|${col.id}`;
+  const flag = flagOf ? flagOf(key) : '';
+  const v = cellView(st, col, show, flag);
+  const busy = flag === 'saving' || flag === 'queued';
   const cls = ['sis-cell', `sis-cell--${v.cls}`, st.band ? `sis-cell--${st.band}` : '', st.extra ? 'sis-cell--extra' : '', st.override ? 'sis-cell--override' : '',
-    col.categoryId ? '' : 'sis-cell--uncounted'].filter(Boolean).join(' ');
-  const tip = cellTip(st, col);
-  return `<td role="gridcell" class="${cls}" data-r="${r}" data-c="${c}" data-key="${esc(key)}" tabindex="${key === rovingKey ? 0 : -1}" aria-label="${esc(cellName(row.name, col, st))}"${tip ? ` title="${esc(tip)}"` : ''}>${v.markup}</td>`;
+    busy ? 'sis-cell--saving' : '', col.categoryId ? '' : 'sis-cell--uncounted'].filter(Boolean).join(' ');
+  const tip = flag === 'failed' ? GB.edit.notSavedTip : flag === 'conflict' ? GB.edit.conflictTip : cellTip(st, col);
+  const spoken = cellName(row.name, col, st) + (flag === 'failed' ? ` ${GB.edit.notSaved}.` : flag === 'conflict' ? ` ${GB.edit.conflictTip}` : busy ? ` ${GB.edit.saving}` : '');
+  return `<td role="gridcell" class="${cls}" data-r="${r}" data-c="${c}" data-key="${esc(key)}" tabindex="${key === rovingKey ? 0 : -1}" aria-label="${esc(spoken)}"${busy ? ' aria-busy="true"' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${v.markup}</td>`;
 }
 
 function overallCell(row, r, rovingKey) {
@@ -105,7 +112,7 @@ function avgCell(a, c) {
 }
 
 /** Whole table as one HTML string. */
-export function tableHtml({ model, rows, cols, view, label, pos }) {
+export function tableHtml({ model, rows, cols, view, label, pos, cellFlag }) {
   const rovingKey = rows.length ? keyAt(rows, cols, pos) : '';
   const total = rows.length + 2; // header and footer rows count
   const colCount = cols.length + FROZEN_COLS;
@@ -113,7 +120,7 @@ export function tableHtml({ model, rows, cols, view, label, pos }) {
   const overallSort = view.sort === 'overall' ? ' aria-sort="ascending"' : '';
   const head = `<tr role="row" aria-rowindex="1"><th scope="col" role="columnheader" class="sis-grid__corner"${nameSort}>${esc(GB.corner)}</th>`
     + `<th scope="col" role="columnheader" class="sis-grid__ohead"${overallSort}>${esc(GB.overall)}</th>${cols.map((c) => headCell(c, view.sort)).join('')}</tr>`;
-  const body = rows.map((row, r) => `<tr role="row" aria-rowindex="${r + 2}" data-email="${esc(row.email)}">${nameCell(row, r, rovingKey)}${overallCell(row, r, rovingKey)}${cols.map((col, i) => itemCell(model, row, col, r, i + FROZEN_COLS, view.show, rovingKey)).join('')}</tr>`).join('');
+  const body = rows.map((row, r) => `<tr role="row" aria-rowindex="${r + 2}" data-email="${esc(row.email)}">${nameCell(row, r, rovingKey)}${overallCell(row, r, rovingKey)}${cols.map((col, i) => itemCell(model, row, col, r, i + FROZEN_COLS, view.show, rovingKey, cellFlag)).join('')}</tr>`).join('');
   const oa = overallAverage(rows);
   const foot = `<tr role="row" aria-rowindex="${total}"><th scope="row" role="rowheader" class="sis-grid__name sis-grid__avglabel">${esc(GB.classAverage)}</th>${avgCell(oa, 1)}${cols.map((c, i) => avgCell(columnAverage(model, c, rows), i + FROZEN_COLS)).join('')}</tr>`;
   return `<table class="sis-grid__table" role="grid" aria-readonly="true" aria-label="${esc(label)}" aria-rowcount="${total}" aria-colcount="${colCount}" style="--sis-n:${cols.length}">`
@@ -159,12 +166,13 @@ export function createGrid() {
 
   scroll.addEventListener('focusin', (e) => {
     const t = e.target.closest('[data-r][data-c]');
-    if (!t) return;
+    if (!t || t.dataset.editing) return;
     const r = Number(t.dataset.r), c = Number(t.dataset.c);
     if (r !== pos.row || c !== pos.col || t.getAttribute('tabindex') !== '0') setRoving(r, c);
   });
   scroll.addEventListener('keydown', (e) => {
     if (!state || !e.target.closest('[data-r][data-c]')) return;
+    if (state.onKey && state.onKey(e, pos)) return; // editing keys (js/views/sis/gradebook/grid-edit.js) get the first look
     const next = navigate(pos, { key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey }, dims());
     if (!next) return;
     e.preventDefault();
@@ -179,6 +187,25 @@ export function createGrid() {
     scroll.querySelectorAll('td[data-key]').forEach((td) => sigs.set(td.dataset.key, plain(td.outerHTML)));
     const ms = performance.now() - state.t0;
     el.dataset.renderMs = String(Math.floor(ms));
+    if (state.afterRender) state.afterRender();
+  }
+
+  /** Rebuild one cell from the current model (after an edit ends). Keeps its tab stop and focus. */
+  function refreshCell(td) {
+    if (!state || !td) return td;
+    const r = Number(td.dataset.r), c = Number(td.dataset.c);
+    const row = state.rows[r], col = state.cols[c - FROZEN_COLS];
+    if (!row || !col) return td;
+    const tab = td.dataset.tab || td.getAttribute('tabindex'), keep = td === document.activeElement || td.contains(document.activeElement);
+    delete td.dataset.editing; delete td.dataset.tab;
+    const html = itemCell(state.model, row, col, r, c, state.view.show, '', state.cellFlag);
+    td.outerHTML = html;
+    const n = scroll.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+    n.setAttribute('tabindex', tab);
+    sigs.set(n.dataset.key, plain(n.outerHTML));
+    if (keep) n.focus();
+    if (state.afterRender) state.afterRender();
+    return n;
   }
 
   function patch() {
@@ -187,12 +214,12 @@ export function createGrid() {
     const hadFocus = scroll.contains(document.activeElement);
     const rovingKey = ''; // markup is compared without the tab stop; it is put back on the replaced cell below
     rows.forEach((row, r) => {
-      const next = [[`${row.email}|overall`, () => overallCell(row, r, rovingKey)], ...cols.map((col, i) => [`${row.email}|${col.id}`, () => itemCell(model, row, col, r, i + FROZEN_COLS, view.show, rovingKey)])];
+      const next = [[`${row.email}|overall`, () => overallCell(row, r, rovingKey)], ...cols.map((col, i) => [`${row.email}|${col.id}`, () => itemCell(model, row, col, r, i + FROZEN_COLS, view.show, rovingKey, state.cellFlag)])];
       for (const [key, build] of next) {
         const html = build();
         if (sigs.get(key) === html) continue;
         const td = scroll.querySelector(`td[data-key="${CSS.escape(key)}"]`);
-        if (!td) continue;
+        if (!td || !td.isConnected || td.dataset.editing) continue; // a cell being edited is never overwritten
         const keep = td === document.activeElement, tab = td.getAttribute('tabindex');
         td.outerHTML = html;
         sigs.set(key, html);
@@ -208,6 +235,7 @@ export function createGrid() {
       setHtml(foot, `<th scope="row" role="rowheader" class="sis-grid__name sis-grid__avglabel">${esc(GB.classAverage)}</th>${avgCell(oa, 1)}${cols.map((c, i) => avgCell(columnAverage(model, c, rows), i + FROZEN_COLS)).join('')}`);
     }
     if (hadFocus && !scroll.contains(document.activeElement)) setRoving(pos.row, pos.col, { focus: true });
+    if (state.afterRender) state.afterRender();
     return changed;
   }
 
@@ -232,6 +260,9 @@ export function createGrid() {
       return patch();
     },
     focus() { setRoving(pos.row, pos.col, { focus: true }); },
+    cellAt, setRoving, refreshCell, dims,
+    cellFor: (key) => scroll.querySelector(`td[data-key="${CSS.escape(key)}"]`),
+    state: () => state,
     getPos: () => ({ ...pos }),
     destroy() { el.remove(); },
   };

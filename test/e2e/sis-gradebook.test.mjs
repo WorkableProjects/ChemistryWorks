@@ -237,8 +237,12 @@ test('keyboard: one tab stop, arrows, Home/End, Page keys, Ctrl+Home/End, "/" to
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('tabindex')), '0');
     // The cell has the full spoken name.
     assert.match(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), /^.+, .+: .+\.$/);
-    // Letters and digits do nothing yet (editing is Phase 6) and do not move focus.
-    for (const k of ['e', 'm', '5', 'Enter', 'Delete']) { await page.keyboard.press(k); assert.deepEqual(await activePos(page), [0, 2], k); }
+    // Enter starts editing; Escape cancels and leaves focus on the cell (editing itself is covered by sis-gradebook-edit.test.mjs).
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator(tid('sis-cell-input')).count(), 1);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator(tid('sis-cell-input')).count(), 0);
+    assert.deepEqual(await activePos(page), [0, 2]);
     // Slash jumps to the search box.
     await page.keyboard.press('/');
     assert.equal(await page.evaluate(() => document.activeElement?.dataset?.testid), 'sis-search');

@@ -21,11 +21,11 @@ To continue: "Continue ChemSIS, Phase N" (see the status column).
 | 3 | Backend: SIS sheets, adapters, merge, actions, cache | done |
 | 4 | Launcher card, routing, `sis` shell, teacher Home | done |
 | 5 | Gradebook grid (read) | done |
-| 6 | Gradebook editing, Gradebook setup, audit log | todo |
-| 7 | Assignments page and Tutoring attendance page | todo |
-| 8 | Student profile (staff view) | todo |
-| 9 | Student pages: Dashboard, Gradebook details, what-if, tutoring, profile | todo |
-| 10 | Notifications, Reports/print (incl. topic reports), polish, a11y sweep | todo |
+| 6 | Gradebook editing, Gradebook setup, audit log | done |
+| 7 | Assignments page and Tutoring attendance page | done |
+| 8 | Student profile (staff view) | done |
+| 9 | Student pages: Dashboard, Gradebook details, what-if, tutoring, profile | done |
+| 10 | Notifications, Reports/print (incl. topic reports), polish, a11y sweep | done |
 | 11 | Release 9.0.0: version, changelog, docs, PR | todo |
 
 ---
