@@ -114,6 +114,12 @@ export function render(root, ctx, params = {}) {
       on: { click: (e) => { e.preventDefault(); ctx.navigate('scheduler'); } } },
     h('img', { src: 'assets/brand/cs/cs-mark.svg', alt: '', width: 40, height: 56 }),
     h('span', { class: 'cs-app__text' }, h('strong', {}, 'Chem Scheduler'), h('span', { class: 'cs-meta' }, 'Book a peer tutoring session')),
+    icon('right', { size: 18, className: 'cs-app__go' })),
+    h('a', { class: 'cs-app', href: '?view=sis', dataset: { testid: 'app-sis' },
+      on: { click: (e) => { e.preventDefault(); ctx.navigate('sisstudent'); } } },
+    h('img', { class: 'cs-lockup-light', src: 'assets/brand/sis/sis-mark.svg', alt: '', width: 40, height: 56 }),
+    h('img', { class: 'cs-lockup-dark', src: 'assets/brand/sis/sis-mark-dark.svg', alt: '', width: 40, height: 56 }),
+    h('span', { class: 'cs-app__text' }, h('strong', {}, 'ChemSIS'), h('span', { class: 'cs-meta' }, 'Your grades and tutoring')),
     icon('right', { size: 18, className: 'cs-app__go' })));
 
   const main = h('main', { class: 'home', dataset: { testid: 'home' } }, topbar, banner ? banner.el : null, header, apps,

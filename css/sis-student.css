@@ -1,0 +1,202 @@
+/* ChemSIS: student (tokens only; no hex). Dashboard, Gradebook details, Tutoring, Profile. Names are prefixed sis-my* so they never meet the staff pages. */
+
+.sis-student__main[data-tab="gradebook"] { --student-max: 1320px; }
+/* The marker is translated by a percentage of a full-width box, so its box pokes out to the right; clip it so the page never scrolls sideways. */
+.sis-student .sis-scale { overflow-x: clip; }
+
+/* ---------- Dashboard (8.8) ---------- */
+.sis-mydash { display: grid; gap: var(--space-5); }
+.sis-next { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; min-height: 80px; }
+.sis-next__main { display: grid; gap: var(--space-1); min-width: 0; }
+.sis-student .sis-next__label { margin: 0; font-family: var(--font); font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); letter-spacing: 0; }
+.sis-next__when, .sis-next__meta, .sis-next__none { margin: 0; }
+.sis-next__none { font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text); }
+.sis-next__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.sis-next__actions .cs-btn, .sis-mytut .cs-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+
+.sis-mydash__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-4); }
+.sis-gcard { position: relative; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; transition: border-color var(--dur-fast) var(--ease-emphasized); }
+.sis-gcard:hover { border-color: var(--cs-border-strong); }
+.sis-gcard__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.sis-gcard__name { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.sis-gcard__link { color: var(--text); text-decoration: none; }
+.sis-gcard__link::after { content: ""; position: absolute; inset: 0; border-radius: var(--cs-r-card); }
+.sis-gcard__link:focus-visible { outline: none; }
+.sis-gcard__link:focus-visible::after { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sis-gcard__hero { min-height: 40px; display: flex; align-items: center; }
+.sis-gcard__notcounted { font-size: var(--fs-xl); font-weight: var(--fw-strong); color: var(--text-muted); }
+.sis-gcard__explain { margin: 0; }
+.sis-gcard__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); flex-wrap: wrap; margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--cs-border); }
+.sis-gcard__missing { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); }
+.sis-gcard__missing--some { position: relative; z-index: 1; color: var(--danger-ink); text-decoration: none; }
+.sis-gcard__missing--some:hover { text-decoration: underline; }
+.sis-gcard__missing svg { stroke: currentColor; }
+.sis-gcard__updated { margin: 0; }
+
+/* ---------- Gradebook details (8.9) ---------- */
+.sis-mygb { display: grid; gap: var(--space-4); min-width: 0; }
+.sis-mygb__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.sis-mygb__field { display: grid; gap: var(--space-1); min-width: min(240px, 100%); }
+.sis-mygb__label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); }
+.sis-mygb__controls { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.sis-mygb__print:disabled { opacity: 1; color: var(--text-muted); cursor: not-allowed; }
+.sis-mygb__summary { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-mygb__result { margin: 0; font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-mygb__updated { margin: 0; }
+.sis-mygb__updated[hidden], .sis-mygb__note[hidden], .sis-mygb__empty[hidden] { display: none; }
+.sis-mygb__note, .sis-mygb__empty { margin: 0 0 var(--space-3); }
+.sis-mygb__layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.sis-mygb__totals { min-width: 0; }
+.sis-mygb__items { min-width: 0; }
+@media (min-width: 1280px) {
+  .sis-mygb__layout { grid-template-columns: minmax(0, 1fr) 360px; }
+  .sis-mygb__items { grid-column: 1; grid-row: 1; }
+  .sis-mygb__totals { grid-column: 2; grid-row: 1; position: sticky; top: var(--space-4); }
+}
+
+/* what-if band (10.2) */
+.sis-wi-band { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2) var(--space-3); border: 1px solid var(--primary-line); border-radius: var(--radius-control); background: var(--sis-whatif); color: var(--primary-ink); }
+.sis-wi-band[hidden] { display: none; }
+.sis-wi-band__text { margin: 0; flex: 1 1 200px; font-weight: var(--fw-medium); }
+.sis-wi-band__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.sis-mygb[data-whatif="true"] .sis-myitems__row--out { opacity: 1; color: var(--text-muted); }
+.sis-mygb[data-whatif="true"] .sis-myitems__row--out .sis-myitems__name { text-decoration: line-through; }
+.sis-wi-cell { display: inline-flex; align-items: center; gap: var(--space-1); justify-content: flex-end; }
+.sis-wi-input { width: 80px; min-width: 0; height: 48px; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sis-wi-err { display: block; margin-top: var(--space-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--danger-ink); }
+.sis-wi-err[hidden] { display: none; }
+.sis-wi-was { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); font-family: var(--font); font-size: var(--fs-xs); color: var(--text-muted); }
+.sis-wi-was:empty { display: none; }
+.sis-wi-form { display: grid; gap: var(--space-3); min-width: min(320px, 100%); }
+.sis-wi-field { display: grid; gap: var(--space-1); }
+.sis-wi-field label { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.sis-wi-leave { margin-top: var(--space-1); }
+
+/* items table */
+.sis-myitems__wrap { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); overflow: hidden; }
+.sis-myitems { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text); }
+.sis-myitems[hidden] { display: none; }
+.sis-myitems th, .sis-myitems td { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; border-bottom: 1px solid var(--cs-border); }
+.sis-myitems tbody tr:last-child > * { border-bottom: 0; }
+.sis-myitems thead th { height: 40px; vertical-align: middle; font-weight: var(--fw-medium); color: var(--text-muted); border-bottom: 1px solid var(--cs-border-strong); white-space: nowrap; }
+.sis-myitems tbody th { font-weight: var(--fw-regular); }
+.sis-myitems__num { text-align: right !important; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sis-myitems__max { color: var(--text-muted); }
+.sis-myitems__title { min-width: 180px; }
+.sis-myitems__name { display: block; font-weight: var(--fw-medium); }
+.sis-myitems__chips { display: flex; gap: var(--space-1); flex-wrap: wrap; margin-top: var(--space-1); }
+.sis-myitems__cost { margin: var(--space-1) 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
+.sis-myitems__due { white-space: nowrap; }
+.sis-myitems__comment { min-width: 120px; color: var(--text-muted); }
+.sis-mygb__sort { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-medium); color: inherit; cursor: pointer; }
+.sis-mygb__sort:hover { color: var(--text); }
+.sis-mysc--a { background-color: var(--sis-tint-a); }
+.sis-mysc--b { background-color: var(--sis-tint-b); }
+.sis-mysc--c { background-color: var(--sis-tint-c); }
+.sis-mysc--d { background-color: var(--sis-tint-d); }
+.sis-mysc--f { background-color: var(--sis-tint-f); }
+.sis-mystatus { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.sis-mystatus svg { stroke: currentColor; }
+.sis-mystatus--missing, .sis-mystatus--att-absent { color: var(--danger-ink); font-weight: var(--fw-medium); }
+.sis-mystatus--excused, .sis-mystatus--notTurnedIn, .sis-mystatus--notGradedYet, .sis-mystatus--att-none, .sis-mystatus--att-cancelled { color: var(--text-muted); }
+.sis-mychip--uncounted { border-style: dashed; }
+.sis-mychip--whatif { background: var(--sis-whatif); color: var(--primary-ink); border-color: var(--primary-line); }
+.sis-mychip--whatif::before { display: none; }
+.sis-mychip svg { stroke: currentColor; }
+
+/* ---------- Totals (shared table, plan 7.10) ---------- */
+.sis-student .sis-totals-wrap { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); padding: var(--space-3); }
+.sis-student .sis-totals { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text); }
+.sis-student .sis-totals th, .sis-student .sis-totals td { padding: var(--space-1) var(--space-1); text-align: left; vertical-align: top; }
+.sis-student .sis-totals thead th { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-muted); vertical-align: bottom; border-bottom: 1px solid var(--cs-border-strong); }
+.sis-student .sis-totals__colnum, .sis-student .sis-totals__num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sis-student .sis-totals__heading { padding: var(--space-3) var(--space-1) var(--space-1); font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; color: var(--text); }
+.sis-student .sis-totals__cat { font-weight: var(--fw-regular); }
+.sis-student .sis-totals__cat--in { padding-left: var(--space-3); }
+.sis-student .sis-totals__cat--solo { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; padding-top: var(--space-3); }
+.sis-student .sis-totals__name { display: inline; margin-right: var(--space-1); }
+.sis-student .sis-totals__note { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+.sis-student .sis-totals__row--idle { color: var(--text-muted); }
+.sis-student .sis-totals__grade { text-align: right; }
+.sis-student .sis-totals__none { color: var(--text-muted); font-family: var(--font-mono); }
+.sis-student .sis-totals__total > * { border-top: 2px solid var(--cs-border-strong); padding-top: var(--space-2); font-weight: var(--fw-strong); }
+.sis-student .sis-totals__strong { font-weight: 600; }
+.sis-student .sis-totals__foot { margin: var(--space-2) 0 0; }
+.sis-student .sis-totals .sis-grade__pct { display: none; }
+.sis-student .sis-totals .cs-tag { height: 20px; }
+
+/* ---------- Tutoring (8.10) ---------- */
+.sis-mytut { display: grid; gap: var(--space-5); min-width: 0; }
+.sis-mytut__section { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-mytut__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.sis-mytut__h { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.sis-mytut__list { list-style: none; margin: 0; padding: 0; }
+.sis-mytut__session .cs-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.sis-mytut__totals { margin: 0; font-family: var(--font-mono); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-mytut__note { margin: 0; }
+.sis-mytut__empty { padding: var(--space-6) var(--space-4); }
+.sis-mytut__empty .cs-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.sis-mytut .sis-myitems { background: var(--cs-surface); }
+.sis-myitems .cs-meta { display: block; }
+
+/* ---------- Profile (8.11) ---------- */
+.sis-myprof { display: grid; gap: var(--space-4); }
+.sis-myprof__who { display: flex; align-items: center; gap: var(--space-3); }
+.sis-myprof__id { display: grid; gap: var(--space-1); min-width: 0; }
+.sis-myprof__name { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.sis-myprof__id p { margin: 0; overflow-wrap: anywhere; }
+.sis-myprof__list { display: grid; gap: var(--space-3); margin: 0; }
+.sis-myprof__row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--cs-border); }
+.sis-myprof__k { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); }
+.sis-myprof__v { margin: 0; min-width: 0; }
+.sis-myprof__plain { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.sis-myprof__wrong { margin: 0; }
+
+/* ---------- Phones: tables become cards (720 and down) ---------- */
+@media (max-width: 720px) {
+  .sis-wi-band { top: 48px; }
+  .sis-myitems thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sis-myitems, .sis-myitems tbody { display: block; }
+  .sis-myitems tr { display: grid; gap: var(--space-1); padding: var(--space-3); border-bottom: 1px solid var(--cs-border); }
+  .sis-myitems tbody tr:last-child { border-bottom: 0; }
+  .sis-myitems th, .sis-myitems td { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; border: 0; text-align: right; }
+  .sis-myitems tbody tr:last-child > * { border-bottom: 0; }
+  .sis-myitems td::before, .sis-myitems tbody th[data-label]:not(.sis-myitems__title)::before { content: attr(data-label); flex: none; font-family: var(--font); color: var(--text-muted); text-align: left; }
+  .sis-myitems tbody th.sis-myitems__title { display: block; text-align: left; min-width: 0; padding-bottom: var(--space-2); }
+  .sis-myitems tbody th.sis-myitems__title::before { content: none; }
+  .sis-myitems__num { text-align: right !important; }
+  .sis-myitems__comment { min-width: 0; }
+  .sis-mysc--a, .sis-mysc--b, .sis-mysc--c, .sis-mysc--d, .sis-mysc--f { padding-left: var(--space-2); padding-right: var(--space-2); border-radius: var(--radius-xs); }
+  .sis-myprof__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .sis-student .sis-totals thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sis-student .sis-totals, .sis-student .sis-totals tbody, .sis-student .sis-totals tfoot, .sis-student .sis-totals tr { display: block; }
+  .sis-student .sis-totals__row, .sis-student .sis-totals__total { padding: var(--space-2) 0; border-bottom: 1px solid var(--cs-border); }
+  .sis-student .sis-totals__grouprow { display: block; }
+  .sis-student .sis-totals th[colspan] { display: block; }
+  .sis-student .sis-totals td, .sis-student .sis-totals th[data-label] { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; text-align: right; }
+  .sis-student .sis-totals td::before { content: attr(data-label); font-family: var(--font); color: var(--text-muted); text-align: left; }
+  .sis-student .sis-totals th[data-label] { display: block; text-align: left; padding-left: 0; }
+  .sis-student .sis-totals__total > * { border-top: 0; }
+  .sis-student .sis-totals__total { border-top: 2px solid var(--cs-border-strong); }
+}
+@media (pointer: coarse) { .sis-mygb__sort, .sis-gcard__missing { min-height: var(--touch); } }
+@media (prefers-reduced-motion: reduce) { .sis-gcard { transition: none; } }
+:root[data-motion="reduce"] .sis-gcard { transition: none; }
+@media (prefers-contrast: more) {
+  .sis-mysc--a, .sis-mysc--b, .sis-mysc--c, .sis-mysc--d, .sis-mysc--f { background-color: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+}
+@media (forced-colors: active) { .sis-wi-band { border: 2px solid CanvasText; } .sis-mysc--a, .sis-mysc--b, .sis-mysc--c, .sis-mysc--d, .sis-mysc--f { outline: 1px solid CanvasText; } }
+
+/* Print: the visible table with Totals, no tints, no controls. What-if turns printing off in the page itself. */
+@media print {
+  .sis-student__tabs, .sis-mygb__head, .sis-wi-band, .sis-next, .sis-gcard__link::after { display: none !important; }
+  .sis-mysc--a, .sis-mysc--b, .sis-mysc--c, .sis-mysc--d, .sis-mysc--f { background: none; }
+  .sis-mygb__layout { display: block; }
+  .sis-mygb__totals { position: static; margin-bottom: var(--space-4); }
+}
+
+/* header: bell beside the user badge */
+.sis-my-hdr { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.sis-my-hdr .user-badge { min-width: 0; }
+/* Phones: the bell joins the header, so the badge keeps only the avatar (the name is on the Profile tab). */
+@media (max-width: 480px) { .sis-my-hdr .user-badge__text { display: none; } }

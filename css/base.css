@@ -249,6 +249,18 @@
   --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
   color-scheme: dark;
 }
+/* ChemSIS: tokens for the tutoring gradebook (docs/v9-sis-ui-plan.md section 4.2). Light first, then dark overrides. */
+:root {
+  --grade-a-ink: var(--grade-a); --grade-b-ink: #137638; --grade-c-ink: #7F6200; --grade-d-ink: #A94A09; --grade-f-ink: var(--grade-f);
+  --sis-tint-a: var(--grade-a-soft); --sis-tint-b: var(--grade-b-soft); --sis-tint-c: var(--grade-c-soft);
+  --sis-tint-d: var(--grade-d-soft); --sis-tint-f: var(--grade-f-soft);
+  --sis-scale-track: var(--bg-sunken); --sis-scale-tick: var(--border-strong); --sis-marker: var(--text); --sis-whatif: var(--primary-soft);
+  --sis-row-h: 40px; --sis-head-h: 72px; --sis-name-w: 224px; --sis-overall-w: 112px; --sis-col-w: 104px; --sis-insp-w: 360px; --sis-rail-w: 88px;
+  --sis-z-corner: 4; --sis-z-head: 3; --sis-z-col: 2; --sis-z-insp: 30; --sis-z-rail: 40; --sis-z-scrim: 35;
+}
+:root[data-theme="dark"] {
+  --grade-b-ink: var(--grade-b); --grade-c-ink: var(--grade-c); --grade-d-ink: var(--grade-d);
+}
 :root[data-theme="dark"][data-role="admin"] { --header-bg: #050B16; }
 /* Dark accents are lighter; --on-primary is dark ink so text on them keeps AA contrast. Navy becomes teal. */
 :root[data-theme="dark"] { --primary: #2CC5C9; --primary-hover: #5ED6D9; --accent-2: #9DB4F8; }
@@ -394,11 +406,11 @@ img { max-width: 100%; }
 .pill--danger { background: var(--danger-soft); color: var(--danger-ink); }
 .grade { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .grade::before { content: attr(data-grade); font-weight: 800; }
-.grade--a { background: var(--grade-a-soft); color: var(--grade-a); }
-.grade--b { background: var(--grade-b-soft); color: var(--grade-b); }
-.grade--c { background: var(--grade-c-soft); color: var(--grade-c); }
-.grade--d { background: var(--grade-d-soft); color: var(--grade-d); }
-.grade--f { background: var(--grade-f-soft); color: var(--grade-f); }
+.grade--a { background: var(--grade-a-soft); color: var(--grade-a-ink); }
+.grade--b { background: var(--grade-b-soft); color: var(--grade-b-ink); }
+.grade--c { background: var(--grade-c-soft); color: var(--grade-c-ink); }
+.grade--d { background: var(--grade-d-soft); color: var(--grade-d-ink); }
+.grade--f { background: var(--grade-f-soft); color: var(--grade-f-ink); }
 /* Plus/minus within a letter: + solid, plain soft (above), - outlined. F is solid (blood red). */
 .grade--a-plus, .grade--b-plus, .grade--c-plus, .grade--d-plus { color: var(--grade-on); }
 .grade--a-plus { background: var(--grade-a); }
@@ -407,6 +419,10 @@ img { max-width: 100%; }
 .grade--d-plus { background: var(--grade-d); }
 .grade.grade--f { background: var(--grade-f-solid); color: var(--grade-f-on); }
 .grade--a-minus, .grade--b-minus, .grade--c-minus, .grade--d-minus { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.grade--a-minus { color: var(--grade-a-ink); }
+.grade--b-minus { color: var(--grade-b-ink); }
+.grade--c-minus { color: var(--grade-c-ink); }
+.grade--d-minus { color: var(--grade-d-ink); }
 .pill--warning { background: var(--warning-soft); color: var(--warning-ink); }
 
 /* Header (app shell): slim navy bar ---------- */

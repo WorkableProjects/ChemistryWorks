@@ -91,6 +91,7 @@ Redeploy means: paste the new `apps-script/Code.gs`, then **Deploy > Manage depl
 | 7.6.1, 7.6.2 | 7.6.2 | yes | no | Scheduler fixes |
 | 8.0.0 | 8.0.0 | recommended | no | `csListAll` returns your Google photo |
 | 8.1.0 | 8.1.0 | **required** for gradebook, portfolio corrections, planner, live sessions, lab notebooks, guardians and the tutor program | **yes** | all 8.1 modules in Code.gs, triggers `cspSendReminders` and `guardianDigestRun`, scope `classroom.guardianlinks.students.readonly` |
+| 9.0.0 | 9.0.0 | **required** for ChemSIS and Chem Scheduler attendance | **yes** | new files `Sis.gs` and `SisGrade.gs`, `sis*` actions, `csMarkAttendance`, Sis sheets, Bookings `attendance_by` / `attendance_at` |
 
 ### Upgrading to v2
 
@@ -252,6 +253,26 @@ The existing triggers `pruneSheets` (daily), `publishDueClassroomWork` (hourly) 
 **Guardian import from Classroom** works only where the school's Google Workspace allows teachers to see guardians. If it does not, the import answers that guardians are not available and the teacher imports a CSV or types emails instead.
 
 **Rollback:** redeploy the previous Code.gs version and revert the site commit. New sheets stay but are ignored. Remove the two new triggers from **Triggers** if you roll back, so they do not fail every hour.
+
+### Upgrading to 9.0 (ChemSIS)
+
+The 9.0 site needs Apps Script **9.0.0**. Apps Script is now **three files** that share one project: `Code.gs`, `Sis.gs` and `SisGrade.gs`.
+
+1. In the Apps Script editor, paste the new `Code.gs`. Then add two script files with **+ > Script**, named `Sis` and `SisGrade`, and paste `apps-script/Sis.gs` and `apps-script/SisGrade.gs` into them. Save. Or run `npm run gas:push`, which pushes every `.gs` file.
+2. **Run `setup()` once.** It adds nothing destructive. There are no new triggers and no new permissions.
+3. **Deploy > Manage deployments > Edit > Version: New version > Deploy** (same deployment, same URL).
+4. Check that `YOUR_EXEC_URL?action=ping` reports `9.0.0`.
+5. Open `?admin=true` and choose **ChemSIS**.
+   - In **Setup**, check the categories and weights, and set **This sheet is for** (or leave it on **By date**).
+   - In **Assignments**, give every "Needs category" assignment a category.
+
+**New sheets** are created the first time ChemSIS opens: `SisGradebooks`, `SisItems`, `SisScores`, `SisNotes` and `SisAudit`. **Bookings** gains the `attendance_by` and `attendance_at` columns by itself.
+
+**No email, Discord or Slack.** ChemSIS sends nothing. Its notifications appear only in the in-app bell.
+
+**Semester 2.** On Dec 18, copy this deployment to a new spreadsheet, using the same steps as for a second teacher below. From Jan 11 the new sheet shows Semester 2 automatically. To switch it earlier, open **Setup** and set **This sheet is for: Semester 2**.
+
+**Rollback:** redeploy the previous version and revert the site commit. The `Sis*` sheets stay but are ignored.
 
 ### Copy this deployment for a second teacher
 

@@ -1,0 +1,93 @@
+/* ChemSIS: edit (tokens only; no hex). Gradebook editing: cell states, edit toolbar, save status, inspector, phone card buttons. */
+
+/* ---- edit toolbar ---- */
+.sis-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 36px; }
+.sis-edit__btns { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.sis-edit__btn { display: inline-flex; align-items: center; gap: var(--space-1); }
+.sis-edit__btn:disabled { opacity: 0.5; cursor: default; }
+.sis-save { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.sis-save[data-state="failed"], .sis-save[data-state="offline"], .sis-save[data-state="conflict"] { color: var(--danger-ink); font-weight: var(--fw-medium); }
+.sis-save[data-state="saving"], .sis-save[data-state="waiting"] { color: var(--text); }
+.sis-save__act[hidden] { display: none; }
+.sis-edit__say { margin: 0; flex: 1 1 200px; min-width: 0; }
+.sis-edit__err { margin: 0; flex: 1 1 200px; min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--danger-ink); }
+.sis-edit__err:empty, .sis-edit__say:empty { display: none; }
+
+/* ---- layout: grid plus inspector ---- */
+.sis-gb__split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; min-width: 0; }
+.sis-gb__split[data-open="true"] { grid-template-columns: minmax(0, 1fr) var(--sis-insp-w); }
+
+/* ---- cell states (plan 7.4) ---- */
+.sis-grid td.sis-cell--failed, .sis-grid td.sis-cell--conflict { background-color: var(--danger-soft) !important; box-shadow: inset 0 0 0 1.5px var(--danger-line); color: var(--danger-ink); }
+.sis-cell--failed .sis-cell__status, .sis-cell--conflict .sis-cell__status { color: var(--danger-ink); }
+.sis-grid td.sis-cell--sel { background-image: linear-gradient(var(--selected-bg), var(--selected-bg)); box-shadow: inset 0 0 0 1px var(--primary-line); }
+.sis-grid td.sis-cell--saving .sis-cell__ov { color: var(--text-muted); }
+.sis-grid td[data-editing] { padding: 0 !important; background-color: var(--bg-elev) !important; background-image: none !important; box-shadow: var(--shadow-2); outline: 2px solid var(--primary); outline-offset: -2px; z-index: 1; }
+.sis-cell__input { box-sizing: border-box; width: 100%; height: 100%; min-height: calc(var(--sis-row-h) - 2px); margin: 0; padding: 0 var(--space-2); border: 0; background: transparent; color: var(--text); font: inherit; text-align: right; outline: none; }
+.sis-cell__input[aria-invalid="true"] { color: var(--danger-ink); }
+.sis-grid td[data-editing]:has(.sis-cell__input[aria-invalid="true"]) { outline-color: var(--danger-line); background-color: var(--danger-soft) !important; }
+
+/* ---- inspector (plan 7.5) ---- */
+.sis-inspector { position: sticky; top: var(--space-3); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100vh - 2 * var(--space-3)); min-width: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text); overflow: hidden; z-index: var(--sis-z-insp); }
+.sis-inspector[hidden] { display: none; }
+.sis-insp__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-2); border-bottom: 1px solid var(--border); }
+.sis-insp__titles { min-width: 0; }
+.sis-insp__title { margin: 0; font-size: var(--fs-md, var(--fs-lg)); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.sis-insp__sub { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.sis-insp__body { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-3); overflow: auto; }
+.sis-insp__sec { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.sis-insp__sec h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.sis-insp__field { display: grid; gap: var(--space-1); }
+.sis-insp__field[hidden] { display: none; }
+.sis-insp__field label { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.sis-insp__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.sis-insp__input, .sis-insp__select, .sis-insp__text { box-sizing: border-box; min-height: 40px; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--bg-elev); color: var(--text); font: inherit; }
+.sis-insp__input { width: 96px; font-family: var(--font-mono); text-align: right; }
+.sis-insp__select, .sis-insp__text { width: 100%; }
+.sis-insp__text { resize: vertical; }
+.sis-insp__input[aria-invalid="true"], .sis-insp__text[aria-invalid="true"] { border-color: var(--danger-line); background: var(--danger-soft); }
+.sis-insp__input:disabled, .sis-insp__select:disabled, .sis-insp__text:disabled { color: var(--text-muted); background: var(--bg-sunken); }
+.sis-insp__of, .sis-insp__pct { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-muted); }
+.sis-insp__pct { margin-left: auto; color: var(--text); }
+.sis-insp__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--fs-sm); }
+.sis-insp__line:empty { display: none; }
+.sis-insp__muted { color: var(--text-muted); }
+.sis-insp__help { margin: 0; font-size: var(--fs-xs); }
+.sis-insp__err { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--danger-ink); }
+.sis-insp__err:empty { display: none; }
+.sis-insp__count { font-size: var(--fs-xs); color: var(--text-muted); text-align: right; }
+.sis-insp__conflict, .sis-insp__failed { padding: var(--space-2); border: 1.5px solid var(--danger-line); border-radius: var(--radius-control); background: var(--danger-soft); color: var(--danger-ink); }
+.sis-insp__top { display: grid; gap: var(--space-2); }
+.sis-insp__top:empty { display: none; }
+.sis-insp__history { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.sis-insp__history li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.sis-insp__who { color: var(--text-muted); }
+.sis-insp__chg { font-family: var(--font-mono); }
+.sis-insp__why { flex-basis: 100%; color: var(--text-muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.sis-insp__foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); background: var(--bg-elev); }
+
+/* ---- phone card buttons ---- */
+.sis-gcards__tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.sis-gcards__tools[hidden] { display: none; }
+.sis-gcards__pick { flex: 1 1 160px; min-width: 0; width: auto; }
+.sis-gcards__go { display: inline-flex; align-items: center; gap: var(--space-1); }
+.sis-gcards__list { display: grid; gap: var(--space-2); }
+.sis-card__item { padding: 0; }
+.sis-card__open { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--touch); padding: var(--space-1) 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sis-card__open:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sis-card__score { position: relative; }
+.sis-card__busy { position: static; }
+
+@media (max-width: 1100px) { .sis-gb__split[data-open="true"] { grid-template-columns: minmax(0, 1fr); } .sis-inspector { position: static; max-height: none; } }
+@media (max-width: 720px) {
+  .sis-edit__details { display: none; }
+  .sis-inspector { position: fixed; left: 0; right: 0; bottom: 0; max-height: 85vh; border-radius: var(--radius-control) var(--radius-control) 0 0; box-shadow: var(--shadow-2); }
+}
+@media (prefers-contrast: more) {
+  .sis-grid td.sis-cell--sel { box-shadow: inset 0 0 0 2px var(--primary); }
+  .sis-insp__conflict, .sis-insp__failed { border-width: 2px; }
+}
+@media (forced-colors: active) {
+  .sis-grid td.sis-cell--sel, .sis-grid td[data-editing] { outline: 2px solid Highlight; }
+  .sis-grid td.sis-cell--failed, .sis-grid td.sis-cell--conflict { outline: 2px solid CanvasText; }
+}

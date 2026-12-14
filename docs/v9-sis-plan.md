@@ -15,18 +15,18 @@ To continue: "Continue ChemSIS, Phase N" (see the status column).
 
 | # | Phase | Status |
 |---|-------|--------|
-| 0 | Data contract, seed data, grade tokens, logo | todo |
-| 1 | Grade engine (`js/lib/sis/grade.js`) | todo |
-| 2 | Chem Scheduler attendance (prerequisite) | todo |
-| 3 | Backend: SIS sheets, adapters, merge, actions, cache | todo |
-| 4 | Launcher card, routing, `sis` shell, teacher Home | todo |
-| 5 | Gradebook grid (read) | todo |
-| 6 | Gradebook editing, Gradebook setup, audit log | todo |
-| 7 | Assignments page and Tutoring attendance page | todo |
-| 8 | Student profile (staff view) | todo |
-| 9 | Student pages: Dashboard, Gradebook details, what-if, tutoring, profile | todo |
-| 10 | Notifications, Reports/print (incl. topic reports), polish, a11y sweep | todo |
-| 11 | Release 9.0.0: version, changelog, docs, PR | todo |
+| 0 | Data contract, seed data, grade tokens, logo | done |
+| 1 | Grade engine (`js/lib/sis/grade.js`) | done |
+| 2 | Chem Scheduler attendance (prerequisite) | done |
+| 3 | Backend: SIS sheets, adapters, merge, actions, cache | done |
+| 4 | Launcher card, routing, `sis` shell, teacher Home | done |
+| 5 | Gradebook grid (read) | done |
+| 6 | Gradebook editing, Gradebook setup, audit log | done |
+| 7 | Assignments page and Tutoring attendance page | done |
+| 8 | Student profile (staff view) | done |
+| 9 | Student pages: Dashboard, Gradebook details, what-if, tutoring, profile | done |
+| 10 | Notifications, Reports/print (incl. topic reports), polish, a11y sweep | done |
+| 11 | Release 9.0.0: version, changelog, docs, PR | done |
 
 ---
 
@@ -42,8 +42,8 @@ To continue: "Continue ChemSIS, Phase N" (see the status column).
 | Uncategorized work | Every assignment shows up in ChemSIS as soon as it exists, but it **counts toward no grade until staff give it a category**. There is no automatic default. |
 | ChemistryWorks results | **All** ChemistryWorks assignments flow in. Unreleased scores are visible to staff only and never count. When a tutor releases a score in ChemistryWorks, it appears in ChemSIS **right away** and, once the assignment has a category, moves the assignment, its category and the overall grade. |
 | Manual work | Tutors and the teacher can add assignments that aren't in ChemistryWorks (paper worksheets, CERs, notebook checks) and enter scores by hand. |
-| Missing work | Counts as 0 once the due date has passed. Before that it is "Not turned in" and does not count. |
-| Terms | Quarters, from the BUSD 2026–27 calendar (below). |
+| Missing work | Counts as 0 once the due date has passed. Before that it is "Not turned in" and does not count; an explicit staff `missing` code shows "Missing" and counts as 0 immediately, even before the due date. |
+| Terms | Semesters, from the BUSD 2026–27 calendar (below). One sheet = one semester. |
 | Letter scale | A+ through F with the cutoffs below. Letter comes from the **exact** percent; displayed percent is **truncated** to 2 decimals (never rounded). |
 | Colors | The existing grade colors in `css/base.css` (`--grade-a` … `--grade-f`) color the **letter only**, never the percent text. Plus/minus letters get new lighter/darker shades. Assignment score cells are tinted by the letter band their percent falls in. |
 | Tutoring attendance | Marked in Chem Scheduler: Present, Late, Absent / no-show. Any peer tutor can mark it (not only the session's tutors). Booked students only, no walk-ins. Shown beside the grade, **never** part of it. |
@@ -81,17 +81,19 @@ filter to them. There is no automatic default category.
 **How students see categories.** The Totals table follows the syllabus layout (see §7, Gradebook details): group
 headings for Assessments and Labs, the categories under them, and Notebook/Engagement/Practice on its own.
 
-### Quarters (BUSD 2026–27, grades 9–12)
+### Semesters (BUSD 2026–27, grades 9–12)
 
-| Quarter | Dates |
-|---|---|
-| Q1 | Aug 6 – Oct 8, 2026 |
-| Q2 | Oct 13 – Dec 18, 2026 |
-| Q3 | Jan 11 – Mar 19, 2027 |
-| Q4 | Mar 22 – Jun 3, 2027 |
+| Semester | Id | Dates |
+|---|---|---|
+| Semester 1 | `s1` | Aug 6 – Dec 18, 2026 |
+| Semester 2 | `s2` | Jan 11 – Jun 3, 2027 |
 
-An assignment belongs to the quarter that contains its **due date**. Each quarter's grade is calculated on its own
-(not cumulative); the term picker also offers "Year" (all four quarters together). The quarter list lives in a SIS
+**One sheet = one semester.** On Dec 18 Semester 1 ends and the teacher moves to a new sheet (same setup) for Semester 2,
+so there is no term picker and no "Year" view. The sheet's active term is the `term` setting (`s1`, `s2`, or blank = by
+date); by date it is the semester containing today, and in the winter gap (Dec 19 – Jan 10) or after the year it is the
+most recent one that has ended. Work counts when its **due date** falls inside the active term (undated work counts).
+The command bar shows the term read-only ("Semester 1 · Aug 6 – Dec 18", then Current with days left in the last 14
+days, Ended Dec 18, or Starts Jan 11); after the end Home tells staff to start a new sheet. The term list lives in a SIS
 setting so next year's calendar is a settings change, not a code change. District holidays already go into Chem
 Scheduler's `CalendarEvents`; ChemSIS doesn't need them.
 
@@ -221,7 +223,7 @@ flowchart LR
 | ChemistryWorks | The class's assignments (title, dates, linked test) and each student's result and status on each one, using the existing status logic (`getAssignmentStatus_`). Released vs. not released is respected. For topic reports only: the test's question tags (`q.tags`, names from the `Tags` sheet) and each submission's per-question points (`Detailed Responses`, `Grades`). | ChemistryWorks |
 | Roster data we already have | Student name, email, photo, classes and period; accommodations | ChemistryWorks |
 | Chem Scheduler | Sessions (time, tutor, location, title) and each booking's student, class and attendance | Chem Scheduler |
-| ChemSIS itself | One gradebook setup for all classes (categories, weights, quarters), the category of each assignment (shared by every class), manual assignments and their scores, overrides with reason, special codes, tutor-only notes, audit log | ChemSIS |
+| ChemSIS itself | One gradebook setup for all classes (categories, weights, semester dates), the category of each assignment (shared by every class), manual assignments and their scores, overrides with reason, special codes, tutor-only notes, audit log | ChemSIS |
 
 The ChemistryWorks mapping is kept deliberately high level here; the exact fields are pinned in Phase 0's data
 contract (`docs/ARCHITECTURE.md` → "ChemSIS").
@@ -230,7 +232,7 @@ contract (`docs/ARCHITECTURE.md` → "ChemSIS").
 
 | Sheet | Columns |
 |---|---|
-| `SisGradebooks` | One row for all classes: categoriesJson (`[{ id, group, name, weight, order }]`, `group` blank for Notebook/Engagement/Practice), quartersJson, missingZero (true), updatedBy, updatedAt |
+| `SisGradebooks` | One row for all classes: categoriesJson (`[{ id, group, name, weight, order }]`, `group` blank for Notebook/Engagement/Practice), termsJson, term (`s1` / `s2` / blank), missingZero (true), updatedBy, updatedAt |
 | `SisItems` | id, title, categoryId (blank = needs category, not counted), pointsPossible, assignedAt, dueAt, source (`manual` / `cw`), cwKey (the ChemistryWorks test the class assignments share), released, createdBy, createdAt. No classId: an item applies to every class |
 | `SisScores` | itemId, email, points, code (`excused` / `missing` / blank), comment, isOverride, reason, updatedBy, updatedAt |
 | `SisNotes` | email, note, by, at (staff only) |
@@ -250,16 +252,16 @@ an override masks them.
 
 | Action | Who | Reply |
 |---|---|---|
-| `sisGetClass { classId, quarter }` | Staff | Roster, items, scores, category and overall results, attendance per student |
+| `sisGetClass { classId }` | Staff | Roster, items, scores, category and overall results, attendance per student |
 | `sisGetStudent { email, classId? }` | Staff | One student across their classes, plus notes and accommodations |
-| `sisMyRecord {idToken, quarter}` | Student | Their own classes, released items only, grades, next booked session; no notes |
-| `sisTopicReport { classId, quarter, tagIds, email? }` | Staff | Topic report rows (§7) for one student, or every student in the class when `email` is left out |
-| `sisMyTopicReport { idToken, quarter, tagIds }` | Student | Their own topic report rows; released items only, no notes |
+| `sisMyRecord {idToken}` | Student | Their own classes, released items only, grades, next booked session; no notes |
+| `sisTopicReport { classId, tagIds, email? }` | Staff | Topic report rows (§7) for one student, or every student in the class when `email` is left out |
+| `sisMyTopicReport { idToken, tagIds }` | Student | Their own topic report rows; released items only, no notes |
 | `sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores` (batch), `sisRevertScore`, `sisSaveNote` | Staff | Locked writes, each logged to `SisAudit` and `Log` |
 
 Add the write actions to the `batch` allow-list so the grid saves in one round trip.
 
-**Cache.** One merged payload per class and quarter in `CacheService` (120 s like the other lists), keyed with a
+**Cache.** One merged payload per class and term in `CacheService` (120 s like the other lists), keyed with a
 version stamp that every write to a source or SIS sheet bumps, so a release in ChemistryWorks shows up "right away"
 (on the next load or the grid's 30 s poll while open). Respect the existing ~90,000-character cache guard; split per
 student when a class is bigger. Student data is never cached across students. Phase 3 measures real read times on a
@@ -272,13 +274,13 @@ seeded 36-student class before the UI depends on them.
 One pure module, used by the staff grid, the student page and the what-if calculator. `Code.gs` carries a mirrored copy
 checked against the same JSON fixtures, so all three agree.
 
-1. **Counted items** for a student in a quarter: items **with a category** that are released and scored, plus missing
+1. **Counted items** for a student in the active term: items **with a category** that are released and scored, plus missing
    items with a category whose due date has passed (as 0). Not counted: no category yet, unreleased, not yet due and
    not turned in, `excused`.
 2. **Category percent** = earned ÷ possible over counted items in that category. Extra credit: points above possible
    count (an item with 0 possible is pure extra credit).
 3. **Overall** = Σ(weight × category %) ÷ Σ(weights of categories that have counted items). An empty category is left
-   out and the rest re-weighted, so a quarter with no labs yet isn't dragged down. The Totals table shows which
+   out and the rest re-weighted, so a term with no labs yet isn't dragged down. The Totals table shows which
    weights are active.
 4. **Letter** from the exact overall percent (§1 table). **Displayed percent** truncated to 2 decimals.
 5. **Missing cost** (staff and student): the overall the student would have with that item at 100%, e.g. "Turning in
@@ -318,11 +320,11 @@ like `.cs-agenda`.
 
 | Page | Shows (Aeries equivalent) | ChemSIS does it better by |
 |---|---|---|
-| **Home** | Class Summary table: Period, Class, Quarter, Students, Class average (letter colored), Missing, Tutoring this week, Gradebook link (Teacher Home) | An **Assignments need a category** banner with a count and a link to the filtered Assignments page; a **Needs attention** strip above the table: 2+ missing, letter dropped a band in 7 days, Chem Scheduler's existing at-risk rule (`atRiskCount` low scores in the last `atRiskWindow` submissions), 2+ no-shows this quarter. No banner, no "Refresh now" |
-| **Gradebook** | Students × items, Overall %, letter, per-item class average, legend (Gradebook grid) | Sticky header row and name column; header shows title, due date, points, category chip and source glyph (ChemWorks / manual); cells tinted by letter band with icon+text for Missing, Excused, Not released, Override; spreadsheet keys (arrows, Tab, Enter, type to overwrite, Esc, Ctrl+Z, fill down into blanks only); right-side **inspector** for comment, code, history and "Revert to ChemWorks score"; quarter picker; category filter with a visible "Filtered" chip |
-| **Gradebook setup** | Gradebook options, categories, marks | One page, shared by every class: categories in their groups with a live weight meter that blocks save off 100%; missing-counts-as-0 switch; quarter dates; the letter scale (read-only for 9.0) |
+| **Home** | Class Summary table: Period, Class, Students, Class average (letter colored), Missing, Tutoring this week, Gradebook link (Teacher Home) | An **Assignments need a category** banner with a count and a link to the filtered Assignments page; a **Needs attention** strip above the table: 2+ missing, letter dropped a band in 7 days, Chem Scheduler's existing at-risk rule (`atRiskCount` low scores in the last `atRiskWindow` submissions), 2+ no-shows this semester. No banner, no "Refresh now" |
+| **Gradebook** | Students × items, Overall %, letter, per-item class average, legend (Gradebook grid) | Sticky header row and name column; header shows title, due date, points, category chip and source glyph (ChemWorks / manual); cells tinted by letter band with icon+text for Missing, Excused, Not released, Override; spreadsheet keys (arrows, Tab, Enter, type to overwrite, Esc, Ctrl+Z, fill down into blanks only); right-side **inspector** for comment, code, history and "Revert to ChemWorks score"; grading-period indicator; category filter with a visible "Filtered" chip |
+| **Gradebook setup** | Gradebook options, categories, marks | One page, shared by every class: categories in their groups with a live weight meter that blocks save off 100%; missing-counts-as-0 switch; semester dates; the letter scale (read-only for 9.0) |
 | **Assignments** | Add assignment, Scores by assignment | One list for all classes of ChemWorks and manual items with source badge, category, due date, released state; a **Needs category** filter (on by default when any exist) with a category picker on each row and bulk "Set category"; manual item form (title, category, points, due); per-item scoring view with "Only missing" filter and fill-blanks |
-| **Tutoring** | Attendance (by class) | Read-only: sessions × students for a class and quarter, Present / Late / No-show / Cancelled with icon+text, totals; **Mark in Chem Scheduler** deep link |
+| **Tutoring** | Attendance (by class) | Read-only: sessions × students for a class and the semester, Present / Late / No-show / Cancelled with icon+text, totals; **Mark in Chem Scheduler** deep link |
 | **Student profile** | Student Profile + Class Summary row | Header: name, email, photo; classes with period, letter and %; missing list with cost; last 5 tutoring sessions (instead of Aeries' M–F strip); trend line; accommodations; tutor-only notes |
 | **Reports** | Reports tab, Student Assignments print | Printable: **assignments by topic** (below), missing-work list per class, grade distribution by letter, tutoring attendance vs. grade; via `css/print.css` and CSV |
 
@@ -331,8 +333,8 @@ like `.cs-agenda`.
 | Page | Shows (Aeries equivalent) | Better by |
 |---|---|---|
 | **Dashboard** | One card per class: class and period, teacher, letter (colored) + %, missing count, "Updated 2h ago: Quiz 4 scored" (Student Dashboard) | Missing count links straight to the filtered list; **Next tutoring session** card with time (`.cs-time`), tutor reveal rules from Chem Scheduler and a **Book a session** button |
-| **Gradebook details** | Quarter picker, items table, Totals by category, "Only missing", Print (Gradebook Details) | Grouped Totals table in the syllabus layout (below); plain labels instead of Grading Complete TRUE/FALSE; score cells tinted by letter band; missing cost line per missing item; **What-if** mode with a persistent "Practice: nothing is saved" banner and Reset; **Print by topic** (their own topic report, below) |
-| **Tutoring** | Attendance page | Their sessions with date, tutor, status; quarter totals |
+| **Gradebook details** | Grading-period indicator, items table, Totals by category, "Only missing", Print (Gradebook Details) | Grouped Totals table in the syllabus layout (below); plain labels instead of Grading Complete TRUE/FALSE; score cells tinted by letter band; missing cost line per missing item; **What-if** mode with a persistent "Practice: nothing is saved" banner and Reset; **Print by topic** (their own topic report, below) |
+| **Tutoring** | Attendance page | Their sessions with date, tutor, status; semester totals |
 | **Profile** | Student Info | Name, email, classes with period, accommodations (read-only). No tutor notes |
 
 Unreleased ChemistryWorks items never appear in any student reply or page. Items with no category yet appear to
@@ -374,16 +376,16 @@ from ChemistryWorks or the ChemSIS sheets above, and anything Aeries prints that
 
 | From | Report | Scope |
 |---|---|---|
-| Staff Reports page | Student × topic | One student, one class, one quarter (or Year), one or more topics |
+| Staff Reports page | Student × topic | One student, one class (the sheet's semester), one or more topics |
 | Staff Reports page | Class × topic | Every student in a class for the chosen topics: a class summary page, then one page per student per topic |
-| Staff student profile | Student × topic | **Print by topic** button, class and quarter preset |
+| Staff student profile | Student × topic | **Print by topic** button, class preset |
 | Student Gradebook details | Their own | **Print by topic**; released items only |
 
-Pickers: class, quarter, and a topic multi-select listing only tags used by tests assigned to that class in that
-quarter (name and color chip on screen; ink only in print). Each chosen topic starts a new printed page.
+Pickers: class and a topic multi-select listing only tags used by tests assigned to that class in that
+semester (name and color chip on screen; ink only in print). Each chosen topic starts a new printed page.
 
 **Which assignments appear.** A ChemistryWorks assignment for the class whose test has at least one question carrying
-the topic (merged tags resolve through `mergedInto`, as in `tags.js`), and whose due date falls in the quarter. Manual
+the topic (merged tags resolve through `mergedInto`, as in `tags.js`), and whose due date falls in the semester. Manual
 ChemSIS items have no questions and no tags, so they never appear (we don't add a topic field to them). Unreleased
 items appear on staff copies only, with the "Not released" chip; never on a student copy.
 
@@ -391,7 +393,7 @@ items appear on staff copies only, with the "Not released" chip; never on a stud
 
 | Aeries | ChemSIS |
 |---|---|
-| Course – Term – Period | Class name – Quarter – Period (`Classes` sheet) |
+| Course – Term – Period | Class name – Semester – Period (`Classes` sheet) |
 | Teacher name | Left off (not stored) |
 | Report title | "Assignments by topic: Moles" plus the tag description if it has one |
 | Student "Last, First" | Student name as stored, and email |
@@ -453,7 +455,7 @@ view: not an official grade."
 rows, comment lines and topic totals. Reuses `tagIds`, `isReleased` and `submissionTagTotals` from
 `js/lib/tag-stats.js` (export `submissionTagTotals`, which is module-private today) and the §5 grade engine for
 totals. Code.gs mirrors it for `sisTopicReport` / `sisMyTopicReport`, checked against the same fixtures. Cache per
-class, quarter and topic under the class version stamp; per-question responses are large, so the report reads
+class, term and topic under the class version stamp; per-question responses are large, so the report reads
 `Detailed Responses` only for the class's matching tests and splits per student past the ~90,000-character guard.
 
 ---
@@ -514,7 +516,7 @@ unreleased, manual items, bookings with attendance, tests whose questions carry 
 Grade tokens + contrast test. Logo SVGs.
 *Done when:* schema and fixture unit tests pass; contrast test covers the new tokens.
 
-**Phase 1 — Grade engine.** `js/lib/sis/grade.js` (+ `scale.js`, `quarters.js`): categories, codes, renormalization,
+**Phase 1 — Grade engine.** `js/lib/sis/grade.js` (+ `scale.js`, `terms.js`): categories, codes, renormalization,
 truncation, letters, missing cost, what-if, trend. *Done when:* every case in §5 has a unit test.
 
 **Phase 2 — Chem Scheduler attendance.** §6. *Done when:* backend unit tests for `csMarkAttendance` (roles, cancelled,
@@ -526,11 +528,11 @@ stamp, Code.gs mirror of the grade engine against the shared fixtures. Measure r
 *Done when:* backend unit tests including "student sees only their own record" and "unreleased never in a student reply".
 
 **Phase 4 — Shell and Home.** Launcher card (`app-sis`), student home card, routes, `sis` shell (rail: Home, Gradebook,
-Assignments, Tutoring, Students, Reports, Setup; command bar with class and quarter pickers), Home with Class Summary
+Assignments, Tutoring, Students, Reports, Setup; command bar with the class picker and the grading-period indicator), Home with Class Summary
 and Needs attention. *Done when:* launcher contract test updated for three cards; Home e2e.
 
 **Phase 5 — Gradebook (read).** Grid, sticky parts, legend, filters, phone card list. *Done when:* axe scan clean; e2e
-for quarter switch and filter.
+for the grading-period indicator and filters.
 
 **Phase 6 — Editing.** Cell entry, inspector, codes, overrides and revert, fill-down, undo, batch save, `SisAudit`;
 Gradebook setup page. *Done when:* keyboard e2e; audit unit tests; weight meter blocks a 95% save.
@@ -571,4 +573,4 @@ the same rows; e2e prints a Student × topic and a Class × topic report and che
   `sisTopicReport` on the seeded class too.
 - **Untagged tests:** a test with no tagged questions never shows in a topic report. The Reports page says how many
   of the class's assignments have no tags, so staff know what's missing.
-- **Next year:** quarter dates and the category set are settings; update them each August.
+- **Next year:** semester dates and the category set are settings; update them each August.

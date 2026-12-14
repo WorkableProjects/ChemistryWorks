@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 100 140" role="img" aria-labelledby="t d"><title id="t">ChemSIS</title><desc id="d">The ChemWorks flask with its liquid cut into three rising steps, like a gradebook column.</desc>
+  <path fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M29 24 H51 M35 24 V54 M45 24 V50"/>
+  <path fill="#FFFFFF" d="M31 50 H48 L91 113 Q99 128 82 128 H40 C16 128 2 114 2 95 C2 76 14 61 31 52 Z"/>
+  <path fill="#FFFFFF" stroke="#0B1F3A" stroke-width="4" stroke-linejoin="round" d="M20 97 H36 V88 H51 V79 H62.5 L80 105 Q86 116 74 116 H42 C29 116 20 108 20 97 Z"/>
+</svg>

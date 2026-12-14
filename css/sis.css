@@ -1,0 +1,599 @@
+/* ChemSIS (gradebook) components. Plan: docs/v9-sis-ui-plan.md. Tokens live in css/base.css (the ChemSIS block):
+   no colour literals here, no new fonts, weights 400 to 600 only. Percent text never takes a grade colour.
+   Loaded by views that export `styles = ['scheduler', 'sis']` (and the styleguide). Regions below are filled phase by phase;
+   keep each component inside its own marker. */
+
+/* shell */
+/* sis-shell: staff app frame (top bar with the command bar, icon rail, page header, page frame states, footer) and the student shell.
+   Markup: js/views/sis/index.js, student.js, parts/frame.js. Breakpoints as Chem Scheduler: 1280, 900 (rail becomes a drawer), 720, 480. */
+.sis-shell { --sis-top-h: 60px; min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+.sis-skip { position: absolute; left: var(--space-2); top: -64px; z-index: 100; padding: var(--space-2) var(--space-3); border-radius: var(--cs-r-control); background: var(--cs-surface); color: var(--cs-text); font-weight: var(--fw-medium); box-shadow: var(--cs-shadow-3); }
+.sis-skip:focus { top: var(--space-2); }
+.sis-top { position: sticky; top: 0; z-index: 5; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3); min-height: var(--sis-top-h); padding: 0 var(--space-4); background: var(--cs-surface); border-bottom: 1px solid var(--grid-line); }
+.sis-top__left, .sis-top__right { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.sis-top__right { margin-left: auto; }
+.sis-icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--cs-r-control); background: transparent; color: var(--cs-text); cursor: pointer; }
+.sis-icon:hover { background: var(--cs-surface-2); }
+.sis-icon:focus-visible, .sis-nav:focus-visible, .sis-link:focus-visible, .sis-attn__row:focus-visible, .sis-brand:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+.sis-menu, .sis-cmdtoggle { display: none; }
+.sis-brand { display: inline-flex; align-items: center; border-radius: var(--cs-r-control); }
+.sis-brand img { display: none; height: 44px; width: auto; }
+.sis-brand__lockup.sis-light { display: block; }
+[data-theme="dark"] .sis-brand__lockup.sis-light { display: none; }
+[data-theme="dark"] .sis-brand__lockup.sis-dark { display: block; }
+.sis-brand__mark { height: 36px; }
+.sis-cmd { display: flex; align-items: center; gap: var(--space-3); flex: 1 1 auto; min-width: 0; }
+.sis-cmd__field { display: flex; align-items: center; min-width: 0; }
+.sis-cmd__field[hidden] { display: none; }
+.sis-cmd__class { width: 240px; max-width: 100%; }
+.sis-term { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--cs-border); border-radius: var(--cs-r-control); background: var(--cs-surface-2); color: var(--cs-text); font-size: var(--fs-sm); }
+.sis-term[hidden] { display: none; }
+.sis-term__name { font-weight: var(--fw-medium); white-space: nowrap; }
+.sis-term__status { color: var(--cs-text-2); white-space: nowrap; }
+.sis-term--student { align-self: center; max-width: 100%; box-sizing: border-box; }
+/* Narrow screens: the period name may wrap inside the indicator rather than push the page sideways (fonts differ by device). */
+@media (max-width: 480px) { .sis-term__name { white-space: normal; overflow-wrap: anywhere; } .sis-term--student { width: 100%; } }
+.sis-apps { flex: none; }
+
+.sis-layout { display: grid; grid-template-columns: var(--sis-rail-w) minmax(0, 1fr); min-height: 0; }
+.sis-rail { position: sticky; top: var(--sis-top-h); align-self: start; box-sizing: border-box; height: calc(100vh - var(--sis-top-h)); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) 4px; background: var(--cs-surface); border-right: 1px solid var(--grid-line); overflow-y: auto; }
+.sis-rail__spacer { flex: 1; }
+.sis-nav { display: grid; justify-items: center; gap: 4px; box-sizing: border-box; width: 100%; min-height: 56px; padding: var(--space-1) 0; border-radius: var(--cs-r-card); color: var(--cs-text-2); font-size: 11px; font-weight: var(--fw-medium); line-height: 1.2; text-align: center; text-decoration: none; }
+.sis-nav__icon { position: relative; display: grid; place-items: center; width: 44px; height: 30px; border-radius: 999px; transition: background-color var(--cs-fast) var(--cs-ease); }
+.sis-nav:hover .sis-nav__icon { background: var(--cs-surface-2); }
+.sis-nav:hover { color: var(--cs-text); }
+.sis-nav[aria-current="page"] { color: var(--cs-accent-ink); font-weight: var(--fw-strong); }
+.sis-nav[aria-current="page"] .sis-nav__icon { background: var(--cs-teal-soft); }
+.sis-nav__label { display: block; width: 100%; white-space: nowrap; }
+.sis-nav__badge { position: absolute; top: -4px; right: 0; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--cs-primary); color: var(--cs-on-primary); font-size: 10px; font-weight: var(--fw-strong); line-height: 18px; text-align: center; }
+.sis-scrim { display: none; }
+
+.sis-main { --sis-max: 1080px; min-width: 0; box-sizing: border-box; padding: var(--space-5) var(--space-5) var(--space-6); }
+.sis-shell[data-page="home"] .sis-main { --sis-max: 1280px; }
+.sis-shell[data-page="gradebook"] .sis-main { --sis-max: none; }
+.sis-main > * { max-width: var(--sis-max); }
+.sis-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.sis-head[hidden] { display: none; }
+.sis-head__text { display: grid; gap: var(--space-1); min-width: 0; }
+.sis-head__actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.sis-head__actions:empty { display: none; }
+.sis-shell h1.sis-head__title, .sis-student h1.sis-head__title { font-size: var(--fs-2xl); font-weight: var(--fw-strong); }
+.sis-head__meta { margin: 0; }
+.sis-head__meta:empty { display: none; }
+.sis-footer { margin: var(--space-6) 0 0; font-size: var(--fs-xs); color: var(--cs-text-3); }
+
+/* Page frame states (parts/frame.js) */
+.sis-frame__state:empty { display: none; }
+.sis-frame__content[hidden] { display: none; }
+.sis-skel { display: grid; gap: var(--space-2); }
+.sis-skel__row { width: 100%; border-radius: var(--cs-r-control); }
+.sis-notice { align-items: center; margin-bottom: var(--space-4); }
+.sis-notice__text { flex: 1; min-width: 0; }
+.sis-notice .cs-btn { flex: none; }
+.sis-empty { border: 1px dashed var(--cs-border-strong); border-radius: var(--cs-r-card); background: var(--cs-surface); }
+.sis-empty__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--cs-surface-2); color: var(--cs-text-2); }
+.sis-empty__title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--cs-text); }
+.sis-empty__body { margin: 0; max-width: 48ch; }
+.sis-empty .cs-btn { margin-top: var(--space-2); }
+
+/* Student shell */
+.sis-student { min-height: 100vh; }
+.sis-student__main { box-sizing: border-box; max-width: var(--student-max, 1080px); margin: 0 auto; padding: var(--space-5) var(--student-gutter, var(--space-4)) var(--space-6); }
+.sis-student__tabs { max-width: 100%; margin-bottom: var(--space-4); overflow-x: auto; }
+.sis-student__tab { display: inline-flex; align-items: center; flex: none; min-height: 32px; padding: 0 var(--space-3); border-radius: var(--cs-r-sm); color: var(--cs-text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); text-decoration: none; white-space: nowrap; }
+.sis-student__tab:hover { color: var(--cs-text); }
+.sis-student__tab[aria-current="page"] { background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-shadow-1), 0 0 0 1px var(--cs-border); }
+.sis-student__tab:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+
+@media (max-width: 1280px) { .sis-cmd__class { width: 200px; } }
+@media (max-width: 900px) {
+  .sis-menu { display: inline-grid; }
+  .sis-apps__label { display: none; }
+  .sis-apps { width: 40px; padding: 0; }
+  .sis-layout { grid-template-columns: minmax(0, 1fr); }
+  .sis-rail { position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--sis-z-rail); width: 240px; height: auto; padding-top: var(--space-5); transform: translateX(-105%); visibility: hidden; transition: transform var(--cs-base) var(--cs-ease), visibility var(--cs-base); }
+  .sis--side-open .sis-rail { transform: none; visibility: visible; box-shadow: var(--cs-shadow-3); }
+  .sis--side-open .sis-scrim { display: block; position: fixed; inset: 0; z-index: var(--sis-z-scrim); background: var(--overlay); }
+  .sis-nav { display: flex; justify-items: start; align-items: center; gap: var(--space-3); min-height: var(--touch); padding: 0 var(--space-2); font-size: var(--fs-sm); text-align: left; }
+  .sis-nav__label { width: auto; }
+}
+@media (max-width: 720px) {
+  .sis-top { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+  .sis-cmd { order: 3; flex: 1 1 100%; }
+  .sis-cmd__field { flex: 1 1 0; }
+  .sis-cmd__class { width: 100%; }
+  .sis-term { flex: 1 1 0; }
+  .sis-main { padding: var(--space-4) var(--space-4) var(--space-5); }
+  .sis-student__tabs { position: sticky; top: 0; z-index: 3; }
+  .sis-student__main { padding-left: var(--space-4); padding-right: var(--space-4); }
+}
+@media (max-width: 480px) {
+  .sis-brand__lockup { display: none !important; }
+  .sis-brand__mark.sis-light { display: block; }
+  [data-theme="dark"] .sis-brand__mark.sis-light { display: none; }
+  [data-theme="dark"] .sis-brand__mark.sis-dark { display: block; }
+  .sis-cmdtoggle { display: inline-grid; }
+  .sis-cmdtoggle[hidden] { display: none; }
+  .sis-cmd { display: none; flex-direction: column; align-items: stretch; }
+  .sis--cmd-open .sis-cmd { display: flex; }
+  .sis-cmd__field, .sis-term { width: 100%; box-sizing: border-box; }
+}
+@media (prefers-reduced-motion: reduce) { .sis-rail, .sis-nav__icon { transition: none; } }
+:root[data-motion="reduce"] .sis-rail, :root[data-motion="reduce"] .sis-nav__icon { transition: none; }
+@media (forced-colors: active) { .sis-nav[aria-current="page"] { outline: 2px solid CanvasText; } .sis-student__tab[aria-current="page"] { outline: 2px solid CanvasText; } }
+
+/* grade */
+/* sis-grade: letter chip (.grade, colour rules in base.css) plus percent. Markup: js/views/sis/parts/grade.js */
+.sis-grade { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; vertical-align: middle; color: var(--text); }
+.sis-grade .sis-grade__chip { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; height: 28px; min-width: 28px; padding: 0 var(--space-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: 1; }
+.sis-grade .sis-grade__chip::before { font-weight: var(--fw-strong); }
+.sis-grade__pct { font-family: var(--font-mono); font-size: var(--fs-md); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--text); white-space: nowrap; }
+.sis-grade--sm { gap: var(--space-1); }
+.sis-grade--sm .sis-grade__chip { height: 24px; min-width: 24px; padding: 0 6px; font-size: var(--fs-xs); }
+.sis-grade--sm .sis-grade__pct { font-size: var(--fs-sm); }
+.sis-grade--lg { gap: var(--space-3); }
+.sis-grade--lg .sis-grade__chip { height: 40px; min-width: 40px; padding: 0 var(--space-3); font-size: var(--fs-3xl); }
+.sis-grade--lg .sis-grade__pct { font-size: var(--fs-2xl); }
+/* Empty: nothing counted yet. Never "0.00%" or "F". */
+.sis-grade--empty { gap: var(--space-2); color: var(--text-muted); }
+.sis-grade--empty .sis-grade__dash { font-family: var(--font-mono); font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--text-muted); }
+.sis-grade--empty .sis-grade__note { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-muted); }
+.sis-grade--sm.sis-grade--empty .sis-grade__dash { font-size: var(--fs-sm); }
+.sis-grade--lg.sis-grade--empty .sis-grade__dash { font-size: var(--fs-2xl); }
+.sis-grade--lg.sis-grade--empty .sis-grade__note { font-size: var(--fs-sm); }
+
+/* scale */
+/* sis-scale: neutral 50 to 100 percent ruler with ticks at 60/70/80/90/100 and a marker. Markup: parts/scale.js.
+   --pos and --pos2 are 0 to 100 positions along the ruler, computed by the engine. */
+.sis-scale { overflow-x: clip; --sis-scale-pad: 2px; position: relative; box-sizing: border-box; width: 100%; max-width: 360px; padding: var(--space-2) var(--sis-scale-pad) 0; color: var(--text); }
+.sis-scale__track { position: relative; height: 12px; border-radius: var(--radius-xs); background: var(--sis-scale-track); margin-block: var(--space-1); }
+.sis-scale__tick { position: absolute; top: 0; left: calc(var(--pos) * 1%); width: 2px; height: 12px; margin-left: -2px; background: var(--sis-scale-tick); }
+.sis-scale__labels { position: relative; height: 18px; margin-top: var(--space-1); }
+.sis-scale__label { position: absolute; top: 0; left: calc(var(--pos) * 1%); transform: translateX(-50%); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 18px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* Marker: the wrapper spans the track and is translated, so the 200 ms move is a transform. */
+.sis-scale__marker { position: absolute; top: -4px; left: 0; width: 100%; height: 20px; pointer-events: none; transform: translateX(calc(var(--pos) * 1%)); transition: transform var(--dur-base) var(--ease-emphasized); }
+.sis-scale__bar { position: absolute; top: 0; left: -1px; width: 2px; height: 20px; background: var(--sis-marker); }
+.sis-scale__cap { position: absolute; top: 0; left: -3px; width: 6px; height: 6px; border-radius: 2px; background: var(--brand-teal); }
+.sis-scale__value { position: absolute; top: 0; left: var(--space-2); font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; line-height: 20px; color: var(--text); white-space: nowrap; }
+.sis-scale__marker--flip .sis-scale__value { left: 0; transform: translateX(calc(-100% - var(--space-2))); }
+.sis-scale--whatif .sis-scale__marker:not(.sis-scale__marker--whatif) .sis-scale__value { display: none; } /* the readout line carries both numbers */
+/* What-if: hollow marker and a bridge between the two positions. */
+.sis-scale__bridge { position: absolute; top: 3px; height: 6px; border-radius: 3px; left: calc(min(var(--pos), var(--pos2)) * 1%); width: calc((max(var(--pos), var(--pos2)) - min(var(--pos), var(--pos2))) * 1%); background: var(--sis-whatif); box-shadow: inset 0 0 0 1px var(--primary-line); }
+.sis-scale__marker--whatif .sis-scale__bar { left: -5px; top: 0; width: 10px; height: 20px; box-sizing: border-box; border-radius: var(--radius-xs); background: var(--sis-whatif); border: 2px solid var(--primary-ink); }
+.sis-scale__marker--whatif .sis-scale__cap { display: none; }
+.sis-scale__marker--whatif .sis-scale__value { display: none; } /* the readout line carries the number */
+.sis-scale--whatif { padding-bottom: 0; }
+.sis-scale__readout { margin: var(--space-1) 0 0; font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-scale__readout .sis-scale__arrow { color: var(--text-muted); }
+.sis-scale__note { margin: var(--space-1) 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
+/* Sizes */
+.sis-scale--lg { max-width: 560px; }
+.sis-scale--lg .sis-scale__track { height: 12px; }
+.sis-scale--lg .sis-scale__value { font-size: var(--fs-md); }
+.sis-scale--sm { width: 96px; max-width: 96px; padding-top: 0; }
+.sis-scale--sm .sis-scale__labels, .sis-scale--sm .sis-scale__value, .sis-scale--sm .sis-scale__readout, .sis-scale--sm .sis-scale__note { display: none; }
+.sis-scale--sm .sis-scale__track { margin-block: var(--space-1); }
+@media (prefers-reduced-motion: reduce) { .sis-scale__marker { transition: none; } }
+:root[data-motion="reduce"] .sis-scale__marker { transition: none; }
+
+/* grid */
+/* sis-grid: staff gradebook grid, read-only (Phase 5). Markup: js/views/sis/gradebook/. Tint carries the letter band, words and icons
+   carry status, percent text never takes a grade colour. Plan: docs/v9-sis-ui-plan.md 7.3, 7.4, 7.6, 8.2, 13. */
+.sis-gb { display: grid; gap: var(--space-3); min-width: 0; max-width: 100%; }
+.sis-gb__meta { margin: 0; }
+.sis-gb__body { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-gb__noticebody { flex: 1; min-width: 0; }
+.sis-gb__notice:empty { display: none; }
+.sis-gb__skel { display: grid; gap: var(--space-2); }
+.sis-gb__skelrow { height: var(--sis-row-h); }
+.sis-gb__empty { padding: var(--space-6) var(--space-4); }
+.sis-gb__emptyline { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-medium); color: var(--text); }
+.sis-gb__emptyactions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; margin-top: var(--space-2); }
+.sis-gb__nomatch { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-4); text-align: center; color: var(--text-muted); }
+.sis-gb__nomatch[hidden] { display: none; }
+
+/* Filter bar */
+.sis-fb { display: grid; gap: var(--space-2); }
+.sis-fb__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.sis-fb__row--end { justify-content: flex-end; align-items: center; min-height: 0; }
+.sis-fb__row--end:not(:has(.sis-fb__chip:not([hidden]))) { margin-top: calc(var(--space-1) * -1); }
+.sis-fb__search { flex: 1 1 200px; width: auto; min-width: 160px; max-width: 320px; }
+.sis-fb__field { display: grid; gap: 2px; }
+@media (max-width: 720px) {
+  .sis-fb__field { flex: 1 1 120px; } .sis-fb__field .cs-select { width: 100%; max-width: none; }
+  .sis-fb__field:has([data-testid="sis-view-density"]), .sis-fb__short { display: none; } /* phones always use 48 px rows and cards */
+  .sis-fb__search { max-width: none; }
+}
+.sis-fb__label { font-size: var(--fs-xs); color: var(--text-muted); }
+.sis-fb__field .cs-select { width: auto; min-width: 120px; max-width: 220px; }
+.sis-fb__row > .toggle-pill, .sis-fb__sum { min-height: 40px; }
+.sis-fb__short { margin-left: auto; }
+.sis-fb__count { margin-left: auto; }
+.sis-fb__menu { position: relative; }
+.sis-fb__sum { list-style: none; cursor: pointer; }
+.sis-fb__sum::-webkit-details-marker { display: none; }
+.sis-fb__sum:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sis-fb__pop { position: absolute; z-index: var(--sis-z-insp); top: calc(100% + var(--space-1)); left: 0; display: grid; gap: 2px; min-width: 240px; max-width: calc(100vw - 32px); padding: var(--space-2); background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: var(--radius-control); box-shadow: var(--shadow-2); }
+.sis-fb__opt { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-xs); font-size: var(--fs-sm); cursor: pointer; }
+.sis-fb__opt:hover { background: var(--hover-tint); }
+.sis-fb__opt input { width: 16px; height: 16px; accent-color: var(--primary); }
+.sis-fb__chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-1) 0 var(--space-3); border-radius: var(--radius-control); background: var(--sis-whatif); color: var(--primary-ink); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.sis-fb__chip[hidden] { display: none; }
+.sis-fb__clear { min-height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; font-weight: var(--fw-medium); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sis-fb__filtered { margin: 0; }
+.sis-fb__filtered[hidden] { display: none; }
+
+/* Grid frame */
+.sis-grid { --sis-col-w: 116px; min-width: 0; max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-elev); overflow: hidden; }
+.sis-grid[data-show="both"] { --sis-col-w: 136px; }
+.sis-grid[data-density="comfortable"] { --sis-row-h: 48px; }
+.sis-grid[data-density="compact"] { --sis-row-h: 32px; }
+@media (pointer: coarse) { .sis-grid, .sis-grid[data-density] { --sis-row-h: 48px; } }
+.sis-grid[hidden], .sis-gcards[hidden] { display: none; }
+.sis-grid__scroll { overflow: auto; max-width: 100%; overscroll-behavior: contain; scroll-padding-left: calc(var(--sis-name-w) + var(--sis-overall-w)); scroll-padding-top: var(--sis-head-h); scroll-padding-bottom: var(--sis-row-h); }
+.sis-grid__table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: calc(var(--sis-name-w) + var(--sis-overall-w) + var(--sis-n) * var(--sis-col-w)); font-size: var(--fs-sm); color: var(--text); }
+.sis-grid__table th, .sis-grid__table td { box-sizing: border-box; padding: 0 var(--space-2); border-bottom: 1px solid var(--grid-line-soft); border-right: 1px solid var(--grid-line-soft); background: var(--bg-elev); font-weight: var(--fw-regular); text-align: left; overflow: hidden; }
+.sis-grid__table tbody tr { height: var(--sis-row-h); }
+.sis-grid__table tbody tr:hover > * { background-image: linear-gradient(var(--hover-tint), var(--hover-tint)); }
+.sis-grid__table tbody tr:hover > .sis-cell--a, .sis-grid__table tbody tr:hover > .sis-cell--b, .sis-grid__table tbody tr:hover > .sis-cell--c,
+.sis-grid__table tbody tr:hover > .sis-cell--d, .sis-grid__table tbody tr:hover > .sis-cell--f { background-image: linear-gradient(var(--hover-tint), var(--hover-tint)); }
+
+/* Sticky parts: header row, name and Overall columns, class average footer */
+.sis-grid__table thead th { position: sticky; top: 0; z-index: var(--sis-z-head); height: var(--sis-head-h); border-bottom: 1px solid var(--border-strong); background: var(--bg-elev); vertical-align: top; padding-top: var(--space-1); }
+.sis-grid__corner, .sis-grid__ohead { font-size: var(--fs-sm); font-weight: var(--fw-strong); vertical-align: middle !important; }
+.sis-grid__table .sis-grid__corner, .sis-grid__table .sis-grid__name { position: sticky; left: 0; width: var(--sis-name-w); min-width: var(--sis-name-w); max-width: var(--sis-name-w); }
+.sis-grid__table .sis-grid__ohead, .sis-grid__table .sis-grid__overall { position: sticky; left: var(--sis-name-w); width: var(--sis-overall-w); min-width: var(--sis-overall-w); max-width: var(--sis-overall-w); border-right: 1px solid var(--border-strong); }
+.sis-grid__table thead .sis-grid__corner { z-index: var(--sis-z-corner); }
+.sis-grid__table thead .sis-grid__ohead { z-index: var(--sis-z-corner); }
+.sis-grid__table tbody .sis-grid__name, .sis-grid__table tbody .sis-grid__overall, .sis-grid__table tfoot .sis-grid__name, .sis-grid__table tfoot td:nth-child(2) { z-index: var(--sis-z-col); }
+.sis-grid__table tfoot th, .sis-grid__table tfoot td { position: sticky; bottom: 0; background: var(--bg-sunken); border-top: 1px solid var(--border-strong); border-bottom: 0; height: var(--sis-row-h); z-index: var(--sis-z-head); }
+.sis-grid__table tfoot .sis-grid__avglabel { left: 0; z-index: var(--sis-z-corner); font-weight: var(--fw-medium); }
+.sis-grid__table tfoot td:nth-child(2) { left: var(--sis-name-w); z-index: var(--sis-z-corner); border-right: 1px solid var(--border-strong); }
+.sis-grid__table .sis-grid__name { border-right: 0; }
+/* The frozen edge is a hairline; it becomes a soft shadow only once the grid is scrolled sideways (light theme). */
+.sis-grid__table .sis-grid__overall, .sis-grid__table .sis-grid__ohead { transition: box-shadow var(--dur-base) var(--ease-emphasized); }
+:root:not([data-theme="dark"]) .sis-grid__scroll[data-scrolled="true"] .sis-grid__overall, :root:not([data-theme="dark"]) .sis-grid__scroll[data-scrolled="true"] .sis-grid__ohead { box-shadow: 4px 0 6px -2px var(--grid-line); }
+
+/* Header cell */
+.sis-grid__head { padding-inline: 6px; }
+.sis-grid__table thead .sis-grid__head { padding-right: 30px; }
+.sis-grid__bulk { position: absolute; top: 2px; right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-muted); cursor: pointer; }
+.sis-grid__bulk:hover { background: var(--bg-sunken); color: var(--text); }
+.sis-grid__bulk:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+@media (pointer: coarse) { .sis-grid__bulk::after { content: ''; position: absolute; inset: -10px; } }
+.sis-grid__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: 16px; color: var(--text); overflow-wrap: anywhere; }
+.sis-grid__meta { display: flex; align-items: center; gap: var(--space-1); height: 16px; font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 16px; white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sis-grid__src, .sis-grid__rel { display: inline-flex; flex: none; color: var(--text-muted); }
+.sis-grid__chips { display: flex; align-items: center; gap: var(--space-1); height: 18px; margin-top: 2px; min-width: 0; }
+.sis-gchip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 18px; padding: 0 6px; border-radius: var(--radius-xs); background: var(--bg-sunken); color: var(--text-muted); font-family: var(--cs-font-body, inherit); font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sis-gchip--needs { background: var(--warning-soft); color: var(--warning-ink); }
+.sis-gchip__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning-ink); flex: none; }
+
+/* Name and Overall cells */
+.sis-grid__name { white-space: nowrap; }
+.sis-grid__table tbody .sis-grid__name { display: table-cell; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.sis-grid__nametext { display: inline-block; max-width: calc(var(--sis-name-w) - 80px); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.sis-grid__photo { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: var(--space-2); border-radius: 50%; object-fit: cover; vertical-align: middle; background: var(--bg-sunken); color: var(--text-muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1; }
+.sis-grid__acc { display: inline-flex; margin-left: var(--space-1); vertical-align: middle; color: var(--text-muted); }
+.sis-grid__overall { white-space: nowrap; }
+.sis-grid__table .sis-grade__note, .sis-gcards .sis-grade__note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sis-grid__avg { text-align: right !important; }
+.sis-grid__avg .sis-grade { justify-content: flex-end; width: 100%; }
+
+/* Item cells (plan 7.4): tint = band, text = status */
+.sis-cell { position: relative; text-align: right !important; white-space: nowrap; font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-cell--a { background-color: var(--sis-tint-a) !important; }
+.sis-cell--b { background-color: var(--sis-tint-b) !important; }
+.sis-cell--c { background-color: var(--sis-tint-c) !important; }
+.sis-cell--d { background-color: var(--sis-tint-d) !important; }
+.sis-cell--f { background-color: var(--sis-tint-f) !important; }
+.sis-cell__v { color: var(--text); }
+.sis-cell__max { font-weight: var(--fw-regular); color: var(--text-muted); }
+.sis-grid[data-density="compact"] .sis-cell__max { display: none; }
+.sis-cell__pct { margin-left: var(--space-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-muted); }
+.sis-cell__status { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-family: var(--cs-font-body, inherit); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+.sis-cell--missing { color: var(--danger-ink); }
+.sis-cell--missing .sis-cell__status { color: var(--danger-ink); }
+.sis-cell--none, .sis-cell--none .sis-cell__v { color: var(--text-faint); }
+.sis-cell--excused, .sis-cell--notreleased, .sis-cell--dashed { color: var(--text-muted); }
+.sis-cell--excused, .sis-cell--notreleased { box-shadow: inset 0 0 0 1.5px transparent; }
+.sis-cell--excused::after, .sis-cell--notreleased::after { content: ""; position: absolute; inset: 2px; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-xs); pointer-events: none; }
+.sis-cell--notreleased .sis-cell__v, .sis-cell--notreleased .sis-cell__max, .sis-cell--notreleased .sis-cell__pct { color: var(--text-muted); }
+.sis-cell--pending { color: var(--text-muted); }
+.sis-cell__ov { position: absolute; top: 2px; right: 2px; display: inline-flex; color: var(--text-muted); line-height: 0; }
+.sis-cell--override, .sis-cell--notreleased { padding-right: 18px !important; }
+.sis-cell--missing .sis-cell__status svg { stroke: currentColor; }
+/* Focus: never removed, inside the cell so the scroll box does not clip it. */
+.sis-grid [data-r][data-c]:focus-visible, .sis-grid [data-r][data-c]:focus { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sis-grid [data-r][data-c]:focus:not(:focus-visible) { outline: none; }
+.sis-grid__table tbody tr:has(:focus) > .sis-grid__name { background-color: var(--selected-bg); }
+
+/* Legend */
+.sis-legend { display: grid; gap: var(--space-1); }
+.sis-legend__list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.sis-legend__item { display: inline-flex; align-items: center; gap: var(--space-2); }
+.sis-legend__swatch { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 16px; border-radius: var(--radius-xs); color: var(--text-muted); }
+.sis-legend__swatch--missing { background: var(--sis-tint-f); color: var(--danger-ink); }
+.sis-legend__swatch--excused, .sis-legend__swatch--notreleased { border: 1.5px dashed var(--border-strong); }
+.sis-legend__dash { width: 20px; text-align: center; color: var(--text-faint); font-family: var(--font-mono); }
+.sis-legend__note { margin: 0; }
+.sis-keys { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
+.sis-keys dt, .sis-keys dd { margin: 0; }
+.sis-keys kbd { font-family: var(--font-mono); font-size: var(--fs-sm); padding: 2px 6px; border: 1px solid var(--border-control); border-radius: var(--radius-xs); background: var(--bg-sunken); }
+
+/* Phone cards (720 px and under) */
+.sis-gcards { display: grid; gap: var(--space-2); }
+.sis-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-control); overflow: hidden; }
+.sis-card__head { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: var(--text); }
+.sis-card__head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sis-card__who { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.sis-card__name { min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sis-card__missing { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--danger-ink); white-space: nowrap; }
+.sis-card__chev { display: inline-flex; color: var(--text-muted); }
+.sis-card__items { margin: 0; padding: 0 var(--space-3) var(--space-2); list-style: none; border-top: 1px solid var(--grid-line-soft); }
+.sis-card__items[hidden] { display: none; }
+.sis-card__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 36px; padding: var(--space-1) 0; border-bottom: 1px solid var(--grid-line-soft); font-size: var(--fs-sm); }
+.sis-card__item:last-child { border-bottom: 0; }
+.sis-card__title { min-width: 0; overflow-wrap: anywhere; }
+.sis-card__due, .sis-card__of { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted); }
+.sis-card__score { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; min-width: 64px; justify-content: flex-end; padding: 2px var(--space-2); border-radius: var(--radius-xs); font-family: var(--font-mono); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.sis-card__score.sis-cell--dashed { border: 1.5px dashed var(--border-strong); }
+.sis-card__score.sis-cell--a, .sis-card__score.sis-cell--b, .sis-card__score.sis-cell--c, .sis-card__score.sis-cell--d, .sis-card__score.sis-cell--f { background-color: var(--sis-tint-a); }
+.sis-card__score.sis-cell--b { background-color: var(--sis-tint-b) !important; }
+.sis-card__score.sis-cell--c { background-color: var(--sis-tint-c) !important; }
+.sis-card__score.sis-cell--d { background-color: var(--sis-tint-d) !important; }
+.sis-card__score.sis-cell--f { background-color: var(--sis-tint-f) !important; }
+.sis-card__score.sis-cell--missing { color: var(--danger-ink); }
+
+@media (max-width: 900px) { .sis-grid { --sis-name-w: 176px; } .sis-grid__nametext { max-width: calc(var(--sis-name-w) - 80px); } }
+@media (prefers-reduced-motion: reduce) { .sis-grid__table .sis-grid__overall, .sis-grid__table .sis-grid__ohead { transition: none; } }
+:root[data-motion="reduce"] .sis-grid__table .sis-grid__overall { transition: none; }
+/* More contrast: swap tints for borders; status words stay bold. */
+@media (prefers-contrast: more) {
+  .sis-cell--a, .sis-cell--b, .sis-cell--c, .sis-cell--d, .sis-cell--f { background-color: var(--bg-elev) !important; box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .sis-cell__status { font-weight: var(--fw-strong); }
+}
+@media (forced-colors: active) {
+  .sis-grid__table th, .sis-grid__table td { border-color: CanvasText; }
+  .sis-grid [data-r][data-c]:focus { outline: 2px solid Highlight; }
+  .sis-cell--excused::after, .sis-cell--notreleased::after { border-color: CanvasText; }
+}
+
+/* inspector */
+
+/* setup */
+
+/* assignments */
+
+/* student */
+
+/* report */
+/* Reports page and the sis-report preview (docs/v9-sis-ui-plan.md 8.7 and 14). Markup: js/views/sis/pages/reports.js, js/views/sis/report/markup.js.
+   The page itself is paper: ink on paper in light and dark, letter bands as text. Print rules for the same markup are in css/print.css. */
+.sis-reports { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.sis-rpt__builder { display: grid; gap: var(--space-4); }
+.sis-rpt__title { font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.sis-rpt__field { display: grid; gap: var(--space-1); min-width: 0; }
+.sis-rpt__field[hidden] { display: none; }
+.sis-rpt__label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--cs-text); padding: 0; }
+.sis-rpt__fieldset { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.sis-rpt__topics { display: grid; gap: var(--space-1); max-height: 280px; overflow-y: auto; }
+.sis-rpt__topic { gap: var(--space-2); }
+.sis-rpt__dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--tag-gray-ink); }
+.sis-rpt__dot[data-color="blue"] { background: var(--tag-blue-ink); }
+.sis-rpt__dot[data-color="violet"] { background: var(--tag-violet-ink); }
+.sis-rpt__dot[data-color="teal"] { background: var(--tag-teal-ink); }
+.sis-rpt__dot[data-color="green"] { background: var(--tag-green-ink); }
+.sis-rpt__dot[data-color="orange"] { background: var(--tag-orange-ink); }
+.sis-rpt__dot[data-color="rose"] { background: var(--tag-rose-ink); }
+.sis-rpt__hint, .sis-rpt__info, .sis-rpt__reason, .sis-rpt__summary { margin: 0; }
+.sis-rpt__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sis-rpt__preview { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-rpt__paper { min-width: 0; overflow-x: auto; padding: var(--space-4); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); background: var(--cs-surface-2); }
+.sis-rpt__paper:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+.sis-rpt__note { margin: var(--space-4) 0; text-align: center; }
+
+.sis-report { display: grid; justify-items: center; gap: var(--space-4); width: max-content; min-width: 100%; }
+.sis-report__page { box-sizing: border-box; width: 8.5in; padding: var(--space-6) var(--space-6) var(--space-4); border: 1px solid var(--cs-border-strong); background: var(--print-paper); color: var(--print-ink);
+  font-family: var(--font-body); font-size: 9.5pt; line-height: 1.35; }
+.sis-report__guide { width: 8.5in; display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-xs); color: var(--cs-text-2); }
+.sis-report__guide::before, .sis-report__guide::after { content: ""; flex: 1; border-top: 1px dashed var(--cs-border-strong); }
+.sis-report__headin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; padding-bottom: var(--space-3); border-bottom: 1.5pt solid var(--print-ink); }
+.sis-report__headin p { margin: 0; }
+.sis-report__class { display: grid; gap: 2px; font-size: 9pt; font-weight: var(--fw-medium); }
+.sis-report__heading { display: grid; gap: var(--space-2); justify-items: start; }
+.sis-report__logo { display: block; height: 24px; width: auto; }
+.sis-report__title { font-family: var(--font-display); font-size: 12pt; font-weight: var(--fw-strong); letter-spacing: 0; color: var(--print-ink); }
+.sis-report__desc { font-size: 10pt; }
+.sis-report__meta { display: grid; gap: var(--space-1); justify-items: end; text-align: right; overflow-wrap: anywhere; }
+.sis-report__who { font-size: 9.5pt; }
+.sis-report__email, .sis-report__printed { font-family: var(--font-mono); font-size: 8pt; font-variant-numeric: tabular-nums; }
+.sis-report__body { display: grid; gap: var(--space-4); padding-top: var(--space-3); }
+.sis-report__table, .sis-report__totals { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.5pt; }
+.sis-report__table th, .sis-report__table td, .sis-report__totals th, .sis-report__totals td { padding: 3px 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.sis-report__table thead th, .sis-report__totals thead th { font-weight: var(--fw-strong); border-bottom: 1pt solid var(--print-ink); }
+.sis-report__table tbody tr:not(.sis-report__comment) td, .sis-report__table--summary tbody th { border-bottom: 0.5pt solid var(--print-ink); }
+.sis-report__table .num, .sis-report__totals .num { text-align: right; font-family: var(--font-mono); font-size: 8.5pt; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sis-report .sis-report__table thead th, .sis-report .sis-report__totals thead th { font-family: var(--font-body); font-size: 8pt; white-space: nowrap; overflow-wrap: normal; }
+.sis-report__name { font-weight: var(--fw-medium); }
+.sis-report__table--summary tbody th { font-weight: var(--fw-medium); text-align: left; }
+.sis-report__table--summary th, .sis-report__table--summary td { padding-top: 1px; padding-bottom: 1px; line-height: 1.25; }
+.sis-report__chip { display: inline-block; padding: 0 4px; border: 0.5pt solid var(--print-ink); border-radius: var(--radius-xs); font-size: 7.5pt; font-weight: var(--fw-medium); white-space: nowrap; }
+.sis-report__status { font-family: var(--font-body); }
+.sis-report__status--missing { font-weight: var(--fw-bold); }
+.sis-report__marks { margin-left: 1px; font-family: var(--font-body); }
+.sis-report__comment td { padding-top: 0; font-size: 8.5pt; }
+.sis-report__comment-text { display: block; padding-left: var(--space-3); font-style: italic; }
+.sis-report__notes { margin: 0; font-size: 8.5pt; }
+.sis-report__empty { margin: var(--space-4) 0; font-style: italic; }
+.sis-report__sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: var(--fw-strong); text-decoration: underline dotted; cursor: pointer; }
+.sis-report__sort:focus-visible { outline: 2px solid var(--print-ink); outline-offset: 2px; }
+.sis-report__totals thead th:not(:first-child) { text-align: right; }
+.sis-report__totals { margin-top: var(--space-2); }
+.sis-report__totals .sis-report__group th { padding-top: var(--space-2); font-family: var(--font-display); font-size: 11pt; font-weight: var(--fw-strong); }
+.sis-report__totals th[scope="row"] { font-weight: var(--fw-regular); }
+.sis-report__totals th.is-indent { padding-left: var(--space-4); }
+.sis-report__totals .is-inactive td { font-size: 8.5pt; }
+.sis-report__totals .sis-report__total th, .sis-report__totals .sis-report__total td { border-top: 1pt solid var(--print-ink); font-weight: var(--fw-strong); }
+.sis-report__space { display: none; }
+.sis-report__foot { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-4) 0 0; padding-top: var(--space-2); border-top: 0.5pt solid var(--print-ink); font-size: 8pt; }
+.sis-report__foot--print { display: none; }
+.sis-report__pageno { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .sis-reports { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-contrast: more) {
+  .sis-rpt__paper { border-color: var(--cs-text); }
+}
+
+/* home */
+/* Staff Home: needs-category banner, Needs attention strip, Class summary (table above 720 px, cards below). js/views/sis/pages/home.js */
+.sis-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.sis-shell .sis-section-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.sis-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.sis-banner .sis-banner__lead { font-weight: var(--fw-strong); }
+.sis-attn { display: grid; gap: var(--space-2); padding: var(--space-4); }
+.sis-attn__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.sis-attn__list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.sis-attn__row { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: var(--space-1) var(--space-2); border-radius: var(--cs-r-control); color: var(--cs-text); text-decoration: none; }
+.sis-attn__row:hover { background: var(--cs-surface-2); }
+.sis-attn__text { display: grid; min-width: 0; }
+.sis-attn__sentence { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.sis-attn__go { flex: none; margin-left: auto; color: var(--cs-text-3); }
+.sis-attn--none { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); background: var(--cs-surface); color: var(--cs-text-2); font-size: var(--fs-sm); }
+.sis-attn--none svg { color: var(--success-ink); }
+.sis-attn__list--all { min-width: min(480px, 100%); }
+.sis-table { background: var(--cs-surface); border-top: 1px solid var(--cs-border-strong); }
+.sis-table td.num, .sis-table th.num { text-align: right; font-family: var(--cs-font-mono); font-variant-numeric: tabular-nums; }
+.sis-table th.num { font-family: var(--cs-font-body); }
+.sis-actions { text-align: right; white-space: nowrap; }
+.sis-avg { display: flex; align-items: center; gap: var(--space-4); }
+.sis-avg .sis-scale--sm { flex: none; }
+.sis-missing { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-sm); color: var(--cs-text-3); }
+.sis-missing--has { color: var(--danger-ink); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.sis-dash { color: var(--cs-text-3); }
+.sis-attn__sentence, .sis-cards .sis-link, .sis-cards .sis-person__text { overflow-wrap: anywhere; }
+.sis-link { color: var(--cs-text); font-weight: var(--fw-strong); text-decoration: none; border-radius: var(--cs-r-sm); }
+.sis-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sis-cards { display: none; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); margin: 0; padding: 0; list-style: none; gap: var(--space-3); }
+.sis-cards > li { min-width: 0; }
+.sis-classcard { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.sis-classcard__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.sis-classcard__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+@media (max-width: 900px) {
+  .sis-summary__table { display: none; }
+  .sis-summary__cards { display: grid; }
+}
+
+/* The "See all" dialog renders in #modal-root, outside .cs, so it takes the base tokens instead of the --cs-* ones. */
+.modal .sis-attn__row { color: var(--text); }
+.modal .sis-attn__row:hover { background: var(--bg-sunken); }
+.modal .sis-attn__row .cs-meta, .modal .sis-attn__go { color: var(--text-muted); }
+.modal .sis-avatar--initials { background: var(--bg-sunken); color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--border); }
+
+/* students */
+/* Staff Students list: filter bar, table above 720 px, cards below. js/views/sis/pages/students.js */
+.sis-students { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sis-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.sis-filterbar__search { flex: 1 1 220px; max-width: 320px; width: auto; }
+.sis-filterbar__sort { width: auto; min-width: 160px; }
+.sis-filterbar__count { margin: 0 0 0 auto; }
+.sis-person { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.sis-person__text { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sis-person__email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sis-avatar { flex: none; border-radius: 50%; object-fit: cover; }
+.sis-avatar--24 { width: 24px; height: 24px; }
+.sis-avatar--32 { width: 32px; height: 32px; }
+.sis-avatar--initials { display: grid; place-items: center; background: var(--cs-surface-2); color: var(--cs-text-2); font-size: 11px; font-weight: var(--fw-strong); box-shadow: inset 0 0 0 1px var(--cs-border); }
+.sis-chip, .sis-tutoring { white-space: nowrap; }
+.sis-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.sis-row { cursor: pointer; }
+.sis-tutoring { font-size: var(--fs-sm); color: var(--cs-text-2); }
+.sis-studentcard { display: grid; gap: var(--space-3); padding: var(--space-4); cursor: pointer; }
+.sis-studentcard__grid { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+@media (max-width: 900px) {
+  .sis-students__table { display: none; }
+  .sis-students__cards { display: grid; }
+}
+@media (max-width: 720px) {
+  .sis-filterbar__count { margin-left: 0; flex-basis: 100%; }
+  .sis-filterbar__search { max-width: none; }
+}
+
+/* bulk */
+/* Assignments list and the "Grade in bulk" dialog. js/views/sis/pages/assignments.js, js/views/sis/bulk/. The dialog renders in #modal-root, outside .cs, so it uses the base tokens. */
+.sis-assign { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sis-assign__title { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-2); align-items: start; }
+.sis-assign__title > svg { margin-top: 2px; }
+.sis-assign__title > .cs-meta { grid-column: 2; }
+.sis-assign__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.sis-assign__counts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--fs-sm); color: var(--cs-text-2); }
+.sis-assign__count { white-space: nowrap; }
+.sis-assigncard { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.sis-assigncard .cs-btn { justify-self: start; }
+@media (max-width: 900px) {
+  .sis-assign__table { display: none; }
+  .sis-assign__cards { display: grid; }
+}
+.sis-bulk { color: var(--text); display: grid; gap: var(--space-4); }
+.sis-bulk__form { display: grid; gap: var(--space-4); }
+.sis-bulk [hidden] { display: none; }
+.sis-bulk__intro { margin: 0; color: var(--text-muted); }
+.sis-bulk__group { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--space-2); }
+.sis-bulk__legend { padding: 0; margin: 0 0 var(--space-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-muted); }
+.sis-bulk__opt { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; cursor: pointer; }
+.sis-bulk__opt input[type="radio"], .sis-bulk__opt input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); flex: none; }
+.sis-bulk__opt--points { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.sis-bulk__points { width: 96px; font-family: var(--font-mono); text-align: right; }
+.sis-bulk__max, .sis-bulk__hint, .sis-bulk__status { font-size: var(--fs-sm); color: var(--text-muted); }
+.sis-bulk__hint { display: block; margin-left: calc(18px + var(--space-2)); }
+.sis-bulk__status { margin-left: auto; }
+.sis-bulk__count { margin: 0; font-weight: var(--fw-strong); }
+.sis-bulk__pickbar { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sis-bulk__people { list-style: none; margin: 0; padding: var(--space-2); max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-sunken); display: grid; gap: 2px; }
+.sis-bulk__people .sis-bulk__opt { display: flex; width: 100%; }
+.sis-bulk__previewbox { display: grid; gap: var(--space-1); }
+.sis-bulk__preview { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-sunken); display: grid; gap: var(--space-1); font-size: var(--fs-sm); }
+.sis-bulk__more { color: var(--text-muted); }
+.sis-bulk__conflicts { display: grid; gap: var(--space-3); }
+.sis-bulk .field-error { margin: 0; }
+.sis-bulk :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .sis-bulk__people { max-height: 180px; }
+}
+@media (pointer: coarse) {
+  .sis-bulk__opt { min-height: 44px; }
+}
+
+/* a11y sweep (docs/v9-sis-ui-plan.md 13, 19): one safety net for every ChemSIS page, staff and student. Per-component rules above win
+   where they are more specific; these catch anything a later page adds without its own rule. */
+@media (prefers-reduced-motion: reduce) {
+  .sis-shell *, .sis-student *, .sis-shell *::before, .sis-student *::after { transition-duration: 0.01ms !important; animation: none !important; scroll-behavior: auto !important; }
+}
+:root[data-motion="reduce"] .sis-shell *, :root[data-motion="reduce"] .sis-student * { transition-duration: 0.01ms !important; animation: none !important; scroll-behavior: auto !important; }
+
+/* More contrast: muted text reads as body text, hairlines become full borders. Grade tints stay (the word or letter carries meaning). */
+@media (prefers-contrast: more) {
+  .sis-shell, .sis-student, #print-root .sis-report { --text-muted: var(--text); --text-faint: var(--text); --border: var(--border-strong); --grid-line-soft: var(--grid-line); }
+  .sis-scale__track, .sis-weightbar__track, .sis-hist__bar, .sis-spark__line { outline: 1px solid var(--border-strong); }
+}
+
+/* Forced colors (Windows High Contrast): tints vanish, so status words, borders and system colors carry everything. */
+@media (forced-colors: active) {
+  .sis-shell :focus-visible, .sis-student :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  .sis-grid__table :focus-visible { outline-offset: -2px; }
+  .sis-cell--sel { outline: 2px solid Highlight; outline-offset: -2px; }
+  .sis-cell--missing, .sis-cell--conflict, .sis-cell--failed { outline: 1px solid CanvasText; outline-offset: -3px; }
+  .sis-cell--excused, .sis-cell--dashed, .sis-cell--notreleased { outline: 1px dashed CanvasText; outline-offset: -3px; }
+  .sis-scale__track, .sis-weightbar__track { border: 1px solid CanvasText; background: Canvas; }
+  .sis-scale__tick, .sis-weightbar__tick { background: CanvasText; forced-color-adjust: none; }
+  .sis-scale__bar, .sis-scale__cap, .sis-weightbar__seg, .sis-hist__bar, .sis-spark__dot { background: CanvasText; forced-color-adjust: none; }
+  .sis-scale__marker--whatif .sis-scale__bar, .sis-scale__bridge { background: Highlight; forced-color-adjust: none; }
+  .sis-spark__line { stroke: CanvasText; }
+  .grade { border: 1px solid CanvasText; forced-color-adjust: auto; }
+}
+
+/* 200 % zoom on a 1366 px screen is a 683 px viewport: the tablet layout. Long words (very long student names, item titles) wrap. */
+.sis-shell, .sis-student { overflow-wrap: anywhere; }
+.sis-grid__table { overflow-wrap: normal; }

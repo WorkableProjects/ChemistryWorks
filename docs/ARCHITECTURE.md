@@ -598,3 +598,152 @@ Tests depend on these. Keep existing ones when changing a view; rename only toge
 - Layout coverage (#61): `console-layout.test.mjs` (every type at five widths in light and dark, split at 880px, panel widths, sticky bar, map, timer centring and Hide, matching, hotspot pins after rotation, Reference pane, multipart `3A` labels for students, in the Student view panel and in the outline), `builder-layout.test.mjs` (rail, title bar, foldable setup, Student view, phone drawer), `student-layout.test.mjs` (1920px fill, feedback page, 360px), `console-a11y.test.mjs` and `console-theme.test.mjs`. The hotspot coordinate text (`Circle: (31%, 32%)`) is asserted in `qtype-hotspot.test.mjs`.
 - CI (`.github/workflows/ci.yml`): one run per push; a `checks` job (unit tests, `validate:tests`, generated files) and four e2e shards balanced by `test/e2e/durations.json` (`scripts/ci-shard.mjs`, run by `scripts/ci-e2e.mjs`, which re-runs a failed file once and reports flaky tests in the step summary). `withSession` saves `test-results/<file>-L<line>.png` and `.html` when a test body throws; set `CW_SHOTS_DIR` to save screenshots from `student-layout.test.mjs`. Run any file in shards locally with `node --test --test-shard=1/2 <file>`.
 - E2E helpers (`test/e2e/helpers.mjs`): `startEnv`, `newSession` (mock backend at `GAS_URL`, console error capture, service workers blocked by default), `withSession` (fails when the page logged an error), `signIn`, `startTest`, `createMockBackend`, admin helpers.
+
+## ChemSIS (9.0.0 data contract)
+
+Source of truth for Phases 1 to 10. Plan: `docs/v9-sis-plan.md`. Seed data: `test/fixtures/sis/seed.json` (built by `scripts/build-sis-fixture.mjs`, checked by `test/unit/sis-schema.test.mjs`). ChemSIS is tutoring-only: nothing here is an official grade. It **reads** ChemistryWorks and Chem Scheduler sheets and **never writes** to them. All dates are ISO 8601 with offset; ids are opaque strings; emails are trimmed and lower-cased everywhere (the merge key).
+
+### New sheets (created by `getSheet_`)
+
+| Sheet | Columns | Notes |
+|---|---|---|
+| `SisGradebooks` | `id` (always `main`), `categoriesJson`, `termsJson`, `term`, `missingZero`, `updatedBy`, `updatedAt` | One row for every class. `categoriesJson`: `[{ id, group, name, weight, order }]`, `group` blank for Notebook/Engagement/Practice; weights total 100. `termsJson`: `[{ id: 's1'|'s2', label, start, end }]` (dates `YYYY-MM-DD`, inclusive; default Semester 1 Aug 6 – Dec 18 2026, Semester 2 Jan 11 – Jun 3 2027). `term`: `'s1'`, `'s2'` or blank (= by date) |
+| `SisItems` | `id`, `title`, `categoryId`, `pointsPossible`, `assignedAt`, `dueAt`, `source` (`manual`/`cw`), `cwKey`, `released`, `createdBy`, `createdAt` | No class column. Blank `categoryId` = needs category, counts nowhere. `cwKey` = ChemistryWorks test code the class assignments share. `pointsPossible` 0 = pure extra credit. `cw` rows are created by the adapter the first time it sees the test; their `pointsPossible` is read from the test (drawn count x points for a pool) and `released` stays true (per-score release is in `Submissions.Released At`) |
+| `SisScores` | `itemId`, `email`, `points`, `code` (`excused`/`missing`/blank), `comment`, `isOverride`, `reason`, `updatedBy`, `updatedAt` | Manual scores, and overrides on linked items. Linked scores are never copied. Key = `itemId` + `email` |
+| `SisNotes` | `id`, `email`, `note`, `by`, `at` | Staff only. Several notes per student; `id` added to the plan's column list so a note can be edited or deleted |
+| `SisAudit` | `time`, `by`, `action`, `target`, `old`, `new`, `reason` | Append-only. `target` is `itemId\|email` for scores. Every `sis*` write also goes to `Log` |
+
+Existing sheets read (never written): `Classes` (`Emails (JSON)` is the roster, `Period`), `Assignments` (`classId`, `testCode`, `opensAt`/`publishAt`, `dueAt`), `Submissions` (`Final Score`/`Score Achieved`, `Status`, `Released At`, `Late`, `Drawn Questions`, `Grades (JSON)`, `Detailed Responses (JSON)`, `Teacher Note`), `Tests` (`Test JSON`, `q.tags`), `Tags`, `Accommodations`, `Students` (name, picture), `Admins`, and Chem Scheduler `Slots`, `Bookings`, `Schedulers`.
+
+### Adapter mapping
+
+| Adapter | Reads | Produces |
+|---|---|---|
+| `cwAdapter` | `Assignments`, `Submissions`, `Attempts` via `assignmentStatus_` / `assignmentRows_` | One linked item per test code, one score row per rostered student with `cwStatus` (`released`, `graded`, `late`, `turned_in`, `in_progress`, `missing`, `not_started`), `cwPoints` (Final Score when graded, else Score Achieved), `released` (`Released At` set), `submittedAt`, `late` |
+| `rosterAdapter` | `Classes`, `Students`, `Accommodations` | Roster in class order, name, picture, accommodation rows |
+| `csAdapter` | `Slots`, `Bookings` | Bookings per student. **Attendance is normalised**: `Bookings.attendance` today stores `attended` / `late` / `no_show` (`SchedulerProgram.gs`); the merged record uses `present` / `late` / `absent` / blank (`attended` to `present`, `no_show` to `absent`). Phase 2 should keep writing the stored values; only the adapter renames |
+
+### Score row and status
+
+One score row exists for every student and item (dense). `status` is computed by the backend (and mirrored in `grade.js`) and is the only thing views need to classify a cell:
+
+| `status` | Meaning | Counts in grade |
+|---|---|---|
+| `scored` | Has `points`, and `released` is true | Yes (if the item has a category) |
+| `notReleased` | A score exists but is held back (ChemistryWorks score not released, or manual item `released: false`). Staff only | No |
+| `missing` | No score, `pointsPossible > 0`, item not held back, due date passed (or `code: 'missing'`). The category is not needed for the status (an uncategorized item still shows Missing, as in the fixture) but only a categorized one counts | Yes, as 0 (if the item has a category) |
+| `notTurnedIn` | No score and not yet due, or a blank extra-credit item, or a blank row on a held-back manual item | No |
+| `excused` | `code: 'excused'`, `points` null | No |
+
+Rules the adapter follows: a linked score's `points` equals `cwPoints` unless `isOverride` (then `reason` is required and `points` differs); a manual score above `pointsPossible` is extra credit; a linked score never exceeds `pointsPossible` without an override. `code: 'missing'` forces `missing` once past due. An item with a blank `categoryId` still gets a status, but counts nowhere. One sheet is one semester: when Semester 1 ends the teacher starts a new sheet (same setup) for Semester 2, so there is no term picker and no year view. The active term (`term` setting, else the one containing today, else in a gap the most recent one that has ended) decides which items count: those due inside it, plus undated ones.
+
+### Merged record, staff (`sisGetClass`)
+
+```json
+{
+  "result": "success", "version": "v412", "generatedAt": "ISO", "term": { "id", "label", "start", "end", "status": "upcoming|current|ended", "daysLeft" },
+  "class": { "id", "name", "period" },
+  "settings": { "categories": [], "terms": [], "term": "s1", "missingZero": true, "updatedBy", "updatedAt" },
+  "items": [{ "id", "title", "categoryId", "pointsPossible", "assignedAt", "dueAt", "source", "cwKey", "released", "createdBy", "createdAt" }],
+  "assignments": [{ "id", "classId", "itemId", "testCode", "opensAt", "dueAt" }],
+  "students": [{ "email", "name", "picture",
+    "accommodations": [{ "testCode", "extraTime", "extraAttempts", "reducedChoices", "readAloud", "extensionUntil", "notes", "updatedBy", "updatedAt" }],
+    "notes": [{ "id", "note", "by", "at" }] }],
+  "scores": [{ "itemId", "email", "status", "points", "code", "comment", "cwStatus", "cwPoints", "released",
+               "isOverride", "reason", "submittedAt", "late", "updatedBy", "updatedAt" }],
+  "slots": [{ "id", "tutorEmail", "start", "end", "location", "title" }],
+  "bookings": [{ "id", "slotId", "email", "name", "classId", "status": "booked|cancelled", "attendance": "|present|late|absent", "topic" }],
+  "attendanceTotals": { "<email>": { "present", "late", "absent", "cancelled" } },
+  "results": { "<email>": { "overall": { "percent", "letter" }, "categories": [], "missing": 0 } }
+}
+```
+
+`results[email]` is `{ overall: { percent, letter, display }, categories: [{ id, counted, earned, possible, active, percent, display, letter }], missing }` (`percent` is the exact float, `display` the truncated text such as `88.41%`, both null / `—` with no counted items; `missing` counts past-due blank rows that count). Accommodation `extraTime` is `0` for none, otherwise the multiplier (the sheet stores `1` for none).
+
+The active `term` filters `items` and `scores` (and bookings by slot start); `daysLeft` is set only while `current`. No request takes a term. The shell shows it read-only in the command bar (`js/views/sis/parts/term.js`: "Semester 1 · Aug 6 – Dec 18" plus Current / Ended / Starts); the engine side is `js/lib/sis/terms.js` (mirrored in `SisGrade.gs`). `results` is added by the backend grade-engine mirror after the merge; the seed fixture omits it (Phase 1 tests compute it). `slots` lists only slots used by this class's bookings. `bookings.topic` is a tag id or blank.
+
+### Merged record, student (`sisMyRecord`)
+
+```json
+{
+  "result": "success", "version": "v412", "generatedAt": "ISO", "term": { "id", "label", "start", "end", "status", "daysLeft" },
+  "student": { "email", "name", "picture" },
+  "classes": [{
+    "class": { "id", "name", "period" },
+    "settings": { "categories": [], "terms": [], "term": "s1", "missingZero": true },
+    "items": [{ "id", "title", "categoryId", "pointsPossible", "assignedAt", "dueAt", "source" }],
+    "scores": [{ "itemId", "status", "points", "code", "comment", "submittedAt", "late", "updatedAt" }],
+    "accommodations": [{ "testCode", "extraTime", "extraAttempts", "reducedChoices", "readAloud", "extensionUntil" }],
+    "slots": [{ "id", "start", "end", "location", "title", "tutorName": "string|null" }],
+    "bookings": [{ "id", "slotId", "status", "attendance", "topic" }],
+    "attendanceTotals": { "present", "late", "absent", "cancelled" },
+    "nextSession": { "slotId", "start", "end", "location", "title", "tutorName" } 
+  }],
+  "results": { "<classId>": { } }
+}
+```
+
+Hard rules (asserted by `test/unit/sis-schema.test.mjs` on the fixture and, in Phase 3, on backend output):
+
+- Built from the verified token's email only; a client-supplied email is ignored. Only the student's own classes, own rows.
+- **No** `notes`, accommodation `notes`, `reason`, `isOverride`, `cwPoints`, `cwStatus`, `cwKey`, `released`, `createdBy`, `updatedBy`, tutor emails, other students' names or emails, `responses`, or audit rows.
+- **No unreleased items.** A score with status `notReleased`, and every item of a manual item with `released: false`, is dropped together with its item. A student therefore sees no trace of a held-back item. (An item the student simply has not turned in stays visible as `missing` / `notTurnedIn`.)
+- Items with a blank `categoryId` are included; the UI labels them "Not counted yet".
+- `tutorName` is `null` unless Chem Scheduler's tutor-reveal rule allows it for that slot (`csSessionsFor_`: booked sessions only, and the sole tutor of the week, or within `revealHours` of the start, which includes sessions already held). It is the tutor's display name, never an email.
+- An override shows only as its `points`.
+- `sisMyRecord` is never cached across students.
+
+### Topic report rows (`sisTopicReport`, `sisMyTopicReport`)
+
+Reply: `{ result, version, generatedAt, class, term, topics: [{ tagId, name, color, description }], students: [{ email, name, rows: [row], totals }] }` (student variant: exactly one student, own email, no `students[].email` of others; it takes an optional `classId`, else the student's first class). With several topics every row carries `tagId` and `totals` is keyed by tag id (`{ <tagId>: { overall, categories, missing } }`, the engine run over that topic's counted rows only); requested ids resolve through `mergedInto` and duplicates collapse. Row: `{ tagId, itemId, title, categoryId, assignedAt, dueAt, submittedAt, status, correct, of, points, max, percent, counts, countsReason, comment, partlyGraded, released }`. Staff rows also carry `released` and a staff-only `comment` (which spells out an override with its reason); the student copy drops `released`, shows `comment` without any override text, and drops unreleased rows. Rows come from the test's questions whose tag resolves (through `mergedInto`) to the topic, from `Submissions` (`Grades (JSON)` wins over auto points, `Drawn Questions` limits the question set) and from the item's score row for `counts`. Linked items only; staff copies include `released: false` rows, student copies never. Inputs for fixtures: `responses` in the seed (`{ classId, itemId, email, released, teacherNote, drawn, q: [[questionId, earned, possible]] }`) and the `tests` / `tags` lists.
+
+### Actions
+
+Staff = `verifyAdmin_` (Admins sheet or admin key) **or** an active Chem Scheduler `owner` / `tutor` (`csRole_`). Student = `verifyStudent_` token; student actions are on `SIS_STUDENT_ACTIONS_` (same pattern as `CS_STUDENT_ACTIONS_`) and take `idToken`. Errors use the existing `{ result: 'error', error }` form; new codes below.
+
+| Action | Role | Request | Response |
+|---|---|---|---|
+| `sisVersion` | Staff | `{}` | `{ version }` (cheap poll for the 30 s grid refresh) |
+| `sisGetSettings` | Staff | `{}` | `{ settings, needsCategoryCount, version }` |
+| `sisHome` | Staff | none | `{ version, term, classes: [{ id, name, period, students, average: { percent, letter }, missing, tutoringThisWeek }], needsCategoryCount, attention: [{ email, classId, reasons: [] }] }` |
+| `sisGetItems` | Staff | `{}` | `{ version, items: [item + { needsCategory, classCount }] }` (every class at once, for the Assignments page) |
+| `sisGetClass` | Staff | `{ classId, sinceVersion? }` | Merged record (staff), or `{ unchanged: true, version }` when `sinceVersion` matches |
+| `sisGetStudent` | Staff | `{ email, classId? }` | `{ version, student, classes: [merged record (staff) filtered to this student, one entry per class] }` incl. notes and accommodations |
+| `sisMyRecord` | Student | `{ idToken }` | Merged record (student) |
+| `sisTopicReport` | Staff | `{ classId, tagIds, email? }` | Topic report rows; every student when `email` is omitted |
+| `sisTopicOptions` | Staff | `{ classId }` | `{ topics: [{ tagId, name, color, description }], itemsTotal, itemsWithTopic }`: live tags (merged resolve to target) used by the class's linked tests; `itemsWithTopic` counts linked items with at least one tagged question. Cached under `sis:ver` |
+| `sisMyTopicReport` | Student | `{ idToken, tagIds }` | Topic report rows, own, released only |
+| `sisMyNotifications` | Student | `{ idToken, since? }` | Derived bell items (below) |
+| `sisSaveGradebook` | Staff | `{ categories, terms?, term?, missingZero }` | `{ settings, version }`. `term` is `'s1'`, `'s2'` or `''` (by date). Errors `weights_not_100`, `terms_invalid` (overlap, start not before end, bad date, duplicate id) |
+| `sisSaveItem` | Staff | `{ item: { id?, title, categoryId, pointsPossible, assignedAt, dueAt, released } }`, or `{ ids: [], categoryId }` for the bulk category | `{ item, version }` (bulk: `{ items, version }`). Linked items (`source: cw`) accept only `categoryId`, else `linked_item`. Unknown category `bad_category` |
+| `sisDeleteItem` | Staff | `{ id }` | `{ deleted, scoresRemoved, version }`. Manual only (`linked_item`) |
+| `sisSaveScores` | Staff | `{ changes: [{ itemId, email, points, code, comment, reason?, expectedUpdatedAt? }] }` (max 200) | `{ saved: n, conflicts: [{ itemId, email, current }], version }`. A change to a linked item's points writes an override and needs `reason` (`reason_required`). `points: null` + `code: ''` clears a manual score. A stale `expectedUpdatedAt` returns the row in `conflicts` and does not save it |
+| `sisRevertScore` | Staff | `{ itemId, email }` | `{ score, version }` (deletes the override row; linked items only) |
+| `sisSaveNote` | Staff | `{ email, note, id? }` or `{ id, delete: true }` | `{ notes, version }` |
+
+### Derived notifications (`sisMyNotifications`)
+
+Student only (`sisStudent_`). Nothing is stored: each call recomputes the student's items from the same projection `sisMyRecord` uses, so a score the teacher has not released (unreleased item, `notReleased` row) never produces one. `since` is an ISO time (default: the last 14 days); only newer items come back, newest first, at most 50. The reply is `{ result, version, now, notifications: [...] }`. Each item has `id` (`sis:<kind>:<class>:<item>:<ms>`, stable until the thing changes again), `kind`, `at` (ISO) and:
+
+| `kind` | Source and time | Extra fields |
+|---|---|---|
+| `score` | A released `scored` row; time is the later of the score's `updatedAt` and the submission's `Released At` | `classId`, `className`, `itemId`, `itemTitle` |
+| `missing` | A `missing` row (due day passed, blank, released item); time is the item's `dueAt` | same |
+| `attendance` | A non-cancelled booking with attendance marked (`present` / `late` / `absent`); time is `attendance_at`, else the session start | `attendance`, `sessionDate` (`yyyy-MM-dd`), `classId` |
+
+The browser builds the sentences (`js/views/sis/notify/copy.js`: "New score: Quiz 4 in Chemistry", "Quiz 4 is now missing", "Attendance marked: Present, Dec 9") and merges them into the ChemistryWorks bell (`js/views/notifications.js`). Read state of these items is kept in the browser only (`localStorage`, per email); there is no write action and no email, Slack or Discord message.
+
+New error codes: `weights_not_100`, `terms_invalid`, `bad_category`, `linked_item`, `reason_required`, `too_many_changes`, `not_in_class`. Existing `forbidden`, `not_found`, `bad_request`, `rate_limited` apply. `sisHome` attention reasons are `missing_work` (3 or more counted missing), `low_grade` (under 70) and `no_shows` (2 or more absences). Routing needs no dispatcher edit: Code.gs calls any global `apiPublic_<action>`, and `apps-script/Sis.gs` defines one per action, each doing its own staff or student check. The generic admin-only `batch` cannot serve tutors, so ChemSIS adds `sisBatch { requests: [sis write actions] }` (max 50, staff incl. tutors). The write actions (`sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores`, `sisRevertScore`, `sisSaveNote`) are the `sisBatch` allow-list (and may also join the admin `batch` list); each takes the script lock, appends to `SisAudit` and `Log`, and bumps the version stamp. `sisSaveScores` audits one row per changed cell.
+
+### Cache and version stamp
+
+- **Stamp:** one counter in Script Properties, `sis:ver`, exposed as `v<number>`. `sisBump_()` increments it under the script lock. It is called by every `sis*` write **and** by the source writes ChemSIS reads: `saveGrade` (when it sets `release`), `releaseAll`, `submitTest` / the grading paths that set `Released At`, `saveAssignment`, `deleteAssignment`, `saveClass`, `deleteClass`, `publishTest` (tags and points), `saveTag`, `mergeTags`, `deleteTag`, `saveAccommodation`, `deleteAccommodation`, and the Chem Scheduler booking, cancel and attendance writes. A release in ChemistryWorks therefore shows on the next load or the next 30 s poll, not after the 120 s TTL.
+- **Keys** (TTL 120 s, as for the other cached lists): `sis:class:<classId>:<termId>:<version>` for the staff payload; `sis:topic:<classId>:<termId>:<tagIds sorted, joined by ,>:<version>`; `sis:home:<termId>:<version>`; the reply's `term` (status, `daysLeft`) is refreshed on a cache hit because it moves with the date; `sis:items:<version>`. Old versions are not deleted; they expire.
+- **Size guard:** CacheService caps a value near 100 KB and the repo guards at about 90,000 characters. A payload over the guard is stored as `<key>:n` (chunk count) plus `<key>:0..n-1`, split per student (`students`, their `scores`, `bookings`, `attendanceTotals`) with the shared parts (`settings`, `items`, `slots`) in chunk 0. A missing chunk is a cache miss and rebuilds.
+- **Student replies are built per request** from the staff payload's cached source reads; the per-student result is never written to the cache.
+- `sisGetClass` with `sinceVersion` equal to the current stamp answers `{ unchanged: true, version }` without building anything.
+- Phase 3 measures real read time on the seeded 36-student class (`test/fixtures/sis/seed.json`) before the UI depends on it.
+
+### Fixture reference (`test/fixtures/sis/seed.json`)
+
+Top level: `meta` (`seed`, `asOf` = 2026-12-12T12:00-08:00, `special` emails, `counts`), `tags` (`Tags` rows), `tests` (`{ code, title, sections: [{ id, title, pool?: { draw }, questions: [{ id, type, points, tags }] }] }`), `audit` (`SisAudit` rows), `staff` (`{ <classId>: merged record (staff) }`), `student` (`{ <email>: merged record (student) }`, four students), `responses` (per-question rows for topic reports). Two classes (`cl_fx0002` P2, `cl_fx0005` P5), 36 students each, 17 items (8 linked, 9 manual), 8 tests with 3+ tags per question (one draws 12 of 16, one uses a merged tag). "Now" is `meta.asOf`; never read the clock in code that consumes the fixture.
