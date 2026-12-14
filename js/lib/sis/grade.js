@@ -1,11 +1,11 @@
 // ChemSIS grade engine (plan section 5). Pure functions: no DOM, no storage, inputs are never mutated.
 //
 // input = { categories:[{id,name,group,weight}], items:[{id,title,categoryId,pointsPossible,dueAt,released}],
-//           scores:{ [itemId]:{ points, code, isOverride } }, today?, quarter?, dropped?:[itemId] }
+//           scores:{ [itemId]:{ points, code, isOverride } }, today?, term?, dropped?:[itemId] }
 // code: '' | 'excused' | 'na' (not counted, not missing) | 'missing' | 'tx' (not counted, shown missing).
 // A score row with isOverride is simply the effective score (it already masks the ChemistryWorks one).
 import { rat, ratAdd, trunc100, letterFor, scaleMarker, formatPercent, percentDigits } from './scale.js';
-import { ymd, inQuarter } from './quarters.js';
+import { ymd, inTerm } from './terms.js';
 
 export { letterFor, scaleMarker, formatPercent, percentDigits };
 
@@ -39,14 +39,14 @@ function classify(item, score, cat, ctx) {
 }
 
 export function computeGrade(input) {
-  const { categories = [], items = [], scores = {}, quarter = null } = input;
+  const { categories = [], items = [], scores = {}, term = null } = input;
   validateCategories(categories);
   const ctx = { today: ymd(input.today || new Date()), dropped: new Set(input.dropped || []) };
   const byId = new Map(categories.map((c) => [c.id, c]));
   const acc = new Map(categories.map((c) => [c.id, { E: 0n, P: 0n, n: 0 }]));
   const rows = [];
   for (const item of items) {
-    if (quarter && !inQuarter(item.dueAt, quarter)) continue; // an item belongs to the quarter of its due date
+    if (term && ymd(item.dueAt) && !inTerm(item.dueAt, term)) continue; // only the active term's work counts; undated items count
     const score = scores[item.id] || null, cat = byId.get(item.categoryId);
     const status = classify(item, score, cat, ctx);
     const counts = status === 'scored' || status === 'missing';

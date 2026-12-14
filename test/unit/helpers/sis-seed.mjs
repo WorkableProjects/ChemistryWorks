@@ -81,7 +81,7 @@ export function seed(g, { students = true } = {}) {
 
   // ChemSIS sheets
   const s0 = staff0.settings;
-  put('SisGradebooks', H('SIS_GRADEBOOK_HEADERS'), [{ id: 'main', categoriesJson: JSON.stringify(s0.categories), quartersJson: JSON.stringify(s0.quarters), missingZero: true, updatedBy: s0.updatedBy, updatedAt: s0.updatedAt }]);
+  put('SisGradebooks', H('SIS_GRADEBOOK_HEADERS'), [{ id: 'main', categoriesJson: JSON.stringify(s0.categories), termsJson: JSON.stringify(s0.terms), term: s0.term, missingZero: true, updatedBy: s0.updatedBy, updatedAt: s0.updatedAt }]);
   put('SisItems', H('SIS_ITEMS_HEADERS'), staff0.items.map((i) => ({ id: i.id, title: i.title, categoryId: i.categoryId, pointsPossible: i.pointsPossible, assignedAt: i.assignedAt, dueAt: i.dueAt,
     source: i.source, cwKey: i.cwKey, released: i.released, createdBy: i.createdBy, createdAt: i.createdAt })));
   const itemById = Object.fromEntries(staff0.items.map((i) => [i.id, i]));

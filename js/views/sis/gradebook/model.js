@@ -2,7 +2,7 @@
 // Input is the `sisGetClass` record. Display numbers come from js/lib/sis/grade.js (never toFixed or Math.round here).
 import { computeGrade, formatPoints, formatPercent, letterFor } from '../../../lib/sis/grade.js';
 import { toRat, rat, ratAdd, bandFamily, percentDigits, spokenLetter } from '../../../lib/sis/scale.js';
-import { ymd } from '../../../lib/sis/quarters.js';
+import { ymd } from '../../../lib/sis/terms.js';
 
 export const FROZEN_COLS = 2; // name, overall
 export const ATTENTION = Object.freeze({ missing: 3, lowPercent: 70, noShows: 2 }); // same thresholds as sisHome
@@ -126,7 +126,7 @@ export function buildModel(record) {
   for (const r of rows) for (const c of cols) cells.set(r.email + '|' + c.id, cellState(c, scoresBy.get(r.email + '|' + c.id)));
   return {
     classInfo: record.class || {}, categories: cats, cols, rows, cells, version: record.version || '', generatedAt: record.generatedAt || '',
-    quarter: record.quarter || '', cell: (email, itemId) => cells.get(email + '|' + itemId),
+    term: record.term || null, cell: (email, itemId) => cells.get(email + '|' + itemId),
   };
 }
 

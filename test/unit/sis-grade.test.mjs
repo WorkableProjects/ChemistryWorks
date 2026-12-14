@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeGrade, whatIf, missingCost, trend, letterFor, scaleMarker, formatPercent, formatPoints, validateCategories } from '../../js/lib/sis/grade.js';
 import { bandFamily, bandClass, spokenLetter } from '../../js/lib/sis/scale.js';
-import { QUARTERS, quarterFor, quarterList } from '../../js/lib/sis/quarters.js';
+import { TERMS } from '../../js/lib/sis/terms.js';
 
 const CATS = [
   { id: 'tests', group: 'Assessments', name: 'Unit Tests', weight: 35 },
@@ -161,28 +161,16 @@ test('scaleMarker position, clamp and aria label', () => {
   assert.equal(scaleMarker(50).below50, false);
 });
 
-test('quarters follow the BUSD calendar', () => {
-  assert.equal(quarterList().length, 4);
-  assert.equal(quarterFor('2026-08-06').id, 'Q1');
-  assert.equal(quarterFor('2026-10-08').id, 'Q1');
-  assert.equal(quarterFor('2026-10-10'), null); // break
-  assert.equal(quarterFor('2026-10-13').id, 'Q2');
-  assert.equal(quarterFor(new Date(2026, 11, 18)).id, 'Q2');
-  assert.equal(quarterFor('2026-12-19'), null);
-  assert.equal(quarterFor('2027-01-11T08:00:00').id, 'Q3');
-  assert.equal(quarterFor('2027-06-03').id, 'Q4');
-  assert.equal(quarterFor('2027-06-04'), null);
-  assert.equal(quarterFor(null), null);
-  assert.equal(quarterFor('2026-08-06', [{ id: 'X', start: '2026-08-01', end: '2026-08-09' }]).id, 'X');
-  assert.ok(Object.isFrozen(QUARTERS));
-});
-
-test('quarter filter: an item counts in the quarter of its due date', () => {
-  const items = [item('q1', 'tests', 10, '2026-09-15'), item('q2', 'tests', 10, '2026-11-01')];
-  const scores = { q1: { points: 10 }, q2: { points: 5 } };
-  assert.equal(g(items, scores, { quarter: QUARTERS[0] }).display, '100.00%');
-  assert.equal(g(items, scores, { quarter: QUARTERS[1] }).display, '50.00%');
-  assert.equal(g(items, scores).display, '75.00%'); // Year
+test('term filter: only work due inside the active term counts; undated work counts', () => {
+  const items = [item('a', 'tests', 10, '2026-09-15'), item('b', 'tests', 10, '2027-02-01'), item('u', 'tests', 10, '')];
+  const scores = { a: { points: 10 }, b: { points: 5 }, u: { points: 10 } };
+  const s1 = g(items, scores, { term: TERMS[0] }), s2 = g(items, scores, { term: TERMS[1] });
+  assert.deepEqual(s1.items.map((r) => r.id), ['a', 'u']);
+  assert.equal(s1.display, '100.00%');
+  assert.deepEqual(s2.items.map((r) => r.id), ['b', 'u']);
+  assert.equal(s2.display, '75.00%');
+  assert.equal(g(items, scores).items.length, 3); // no term: everything
+  assert.equal(g([item('e', 'tests', 10, '2026-12-18'), item('f', 'tests', 10, '2026-12-19')], { e: { points: 10 }, f: { points: 0 } }, { term: TERMS[0] }).items.length, 1);
 });
 
 test('overrides: the override row is the effective score and is flagged', () => {

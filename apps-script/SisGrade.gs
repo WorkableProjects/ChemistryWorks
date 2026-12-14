@@ -1,10 +1,10 @@
-// ChemSIS grade engine, Apps Script mirror of js/lib/sis/grade.js + scale.js + quarters.js (plan section 5).
+// ChemSIS grade engine, Apps Script mirror of js/lib/sis/grade.js + scale.js + terms.js (plan section 5).
 // Pure functions, no sheet access. Results must stay IDENTICAL to the JS engine: test/unit/backend-sis-grade-parity.test.mjs runs both
 // over every student in test/fixtures/sis/seed.json. Exact arithmetic uses BigInt rationals (V8 runtime), so 92.995 vs 93 never hits
 // a float edge. Every name here starts with sis so it cannot collide with Code.gs (one shared global scope).
 //
 // input = { categories:[{id,name,group,weight}], items:[{id,title,categoryId,pointsPossible,dueAt,released}],
-//           scores:{ [itemId]:{ points, code, isOverride } }, today?:'YYYY-MM-DD', quarter?:{start,end}, dropped?:[itemId] }
+//           scores:{ [itemId]:{ points, code, isOverride } }, today?:'YYYY-MM-DD', term?:{start,end}, dropped?:[itemId] }
 // Output is plain JSON (no BigInt): exact = { n: '123', d: '4' } as strings.
 
 var SIS_SCALE_ = [
@@ -83,7 +83,39 @@ function sisYmd_(v) {
   var d = new Date(String(v));
   return isNaN(d.getTime()) ? null : sisYmd_(d);
 }
-function sisInQuarter_(date, q) { var d = sisYmd_(date); return !!d && d >= q.start && d <= q.end; }
+function sisInTerm_(date, t) { var d = sisYmd_(date); return !!d && d >= t.start && d <= t.end; }
+
+// Mirror of js/lib/sis/terms.js. One sheet = one semester.
+var SIS_TERMS_ = [
+  { id: 's1', label: 'Semester 1', start: '2026-08-06', end: '2026-12-18' },
+  { id: 's2', label: 'Semester 2', start: '2027-01-11', end: '2027-06-03' }
+];
+function sisTermById_(id, terms) {
+  terms = terms || SIS_TERMS_;
+  for (var i = 0; i < terms.length; i++) if (terms[i].id === id) return terms[i];
+  return null;
+}
+function sisTermFor_(date, terms) {
+  terms = terms || SIS_TERMS_;
+  var d = sisYmd_(date);
+  if (!d) return null;
+  for (var i = 0; i < terms.length; i++) if (d >= terms[i].start && d <= terms[i].end) return terms[i];
+  return null;
+}
+function sisDayNumber_(s) { return Math.round(Date.parse(s + 'T00:00:00Z') / 86400000); }
+// -> { term, status: 'upcoming'|'current'|'ended', daysLeft } (daysLeft only while current, else null)
+function sisActiveTerm_(opts) {
+  opts = opts || {};
+  var terms = opts.terms || SIS_TERMS_, d = sisYmd_(opts.today || new Date());
+  var term = sisTermById_(opts.settingTerm || '', terms) || sisTermFor_(d, terms);
+  if (!term) {
+    for (var i = 0; i < terms.length; i++) if (d > terms[i].end) term = terms[i];
+    if (!term) term = terms[0] || null;
+  }
+  if (!term) return { term: null, status: 'current', daysLeft: null };
+  var status = d < term.start ? 'upcoming' : d > term.end ? 'ended' : 'current';
+  return { term: term, status: status, daysLeft: status === 'current' ? sisDayNumber_(term.end) - sisDayNumber_(d) : null };
+}
 
 function sisH100_(x) { return BigInt(Math.round(Number(x) * 100)); } // points as integer hundredths
 function sisHasPoints_(s) { return !!s && s.points !== '' && s.points !== null && s.points !== undefined && isFinite(Number(s.points)); }
@@ -107,7 +139,7 @@ function sisClassify_(item, score, cat, ctx) {
 }
 
 function sisComputeGrade_(input) {
-  var categories = input.categories || [], items = input.items || [], scores = input.scores || {}, quarter = input.quarter || null;
+  var categories = input.categories || [], items = input.items || [], scores = input.scores || {}, term = input.term || null;
   sisValidateCategories_(categories);
   var dropped = {};
   (input.dropped || []).forEach(function (id) { dropped[id] = true; });
@@ -116,7 +148,7 @@ function sisComputeGrade_(input) {
   categories.forEach(function (c) { byId[c.id] = c; acc[c.id] = { E: BigInt(0), P: BigInt(0), n: 0 }; });
   var rows = [];
   items.forEach(function (item) {
-    if (quarter && !sisInQuarter_(item.dueAt, quarter)) return; // an item belongs to the quarter of its due date
+    if (term && sisYmd_(item.dueAt) && !sisInTerm_(item.dueAt, term)) return; // only the active term's work counts; undated items count
     var score = scores[item.id] || null, cat = Object.prototype.hasOwnProperty.call(byId, item.categoryId) ? byId[item.categoryId] : undefined;
     var status = sisClassify_(item, score, cat, ctx);
     var counts = status === 'scored' || status === 'missing';

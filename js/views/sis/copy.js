@@ -33,14 +33,14 @@ export const COPY = Object.freeze({
     body: "They show up here but don't count toward any grade yet.",
     action: 'Choose categories',
   }),
-  quarterNotStarted: (quarter, date, otherQuarter) => ({
-    lead: `${quarter} starts ${date}.`,
-    body: 'Nothing is due yet.',
-    action: `Look at ${otherQuarter}`,
+  termNotStarted: (term, date) => ({ lead: `${term} starts ${date}.`, body: 'Nothing is due yet.' }),
+  termEnded: (term, next) => ({
+    lead: `${term} has ended.`,
+    body: next ? `Start a new sheet for ${next} (same setup).` : 'Start a new sheet for the next semester (same setup).',
   }),
   homeEmpty: { body: "No classes yet. Add classes in ChemWorks, then they'll show up here.", action: 'Open ChemWorks' },
   attentionNone: 'Nothing needs attention right now.',
-  gridEmpty: (quarter) => ({ body: `No assignments in ${quarter} yet.`, action: 'Add assignment', alt: 'Look at another quarter' }),
+  gridEmpty: (term) => ({ body: `No assignments in ${term} yet.`, action: 'Add assignment' }),
   studentNoGrades: 'Your first grade will show up here after a score is released.',
   studentNotCounted: "Not counted yet. Your teacher hasn't picked a category for this one.",
   missingCost: (percent, letter) => `Turning this in would raise you to ${percent} (${letter}).`,
@@ -61,8 +61,8 @@ export const COPY = Object.freeze({
   weightsShort: (total, diff) => `Weights add up to ${total}. Add ${diff} more to save.`,
   weightsOver: (total, diff) => `Weights add up to ${total}. Take off ${diff} to save.`,
   weightsSaved: 'Gradebook saved. Every class now uses these weights.',
-  quarterGap: (range) => `${range} isn't in any quarter. Work due then won't count anywhere.`,
-  quarterOverlap: (a, b, date) => `${a} and ${b} overlap on ${date}. Fix the dates to save.`,
+  termGap: (range) => `${range} isn't in any semester. Work due then won't count anywhere.`,
+  termOverlap: (a, b, date) => `${a} and ${b} overlap on ${date}. Fix the dates to save.`,
   setCategoryToast: (item, category) => ({ body: `${item} now counts as ${category} in every class. Grades updated.`, action: 'Undo' }),
   revertConfirm: (hand, chemworks) => ({
     title: 'Use the ChemWorks score?',
@@ -104,11 +104,10 @@ export const SHELL = Object.freeze({
   student: Object.freeze({ dashboard: 'Dashboard', gradebook: 'Gradebook', tutoring: 'Tutoring', profile: 'Profile' }),
   railLabel: 'ChemSIS pages',
   openMenu: 'Show pages',
-  classAndQuarter: 'Class and quarter',
+  classAndTerm: 'Class and grading period',
   classLabel: 'Class',
-  quarterLabel: 'Quarter',
+  termLabel: 'Grading period',
   allClasses: 'All classes',
-  year: 'Year',
   skipToContent: 'Skip to page content',
   needsCategoryBadge: (n) => `${n} ${n === 1 ? 'assignment needs' : 'assignments need'} a category`,
   loading: 'Loading',
@@ -121,9 +120,9 @@ export const SHELL = Object.freeze({
   comingSoon: Object.freeze({
     title: 'Coming soon',
     assignments: 'Every ChemWorks and hand-made assignment will be listed here, with the category each one counts toward.',
-    tutoring: 'Tutoring attendance for each class and quarter will show here, read-only.',
+    tutoring: 'Tutoring attendance for each class and semester will show here, read-only.',
     reports: 'Printable reports will live here: assignments by topic, missing work and grade distribution.',
-    setup: 'Categories, weights and quarter dates for every class will be set here.',
+    setup: 'Categories, weights and semester dates for every class will be set here.',
     gradebook: 'The gradebook grid is on its way.',
     studentDashboard: 'One card per class with your grade and what is missing.',
     studentGradebook: 'Your scores, totals by category and a what-if tool.',
@@ -132,7 +131,13 @@ export const SHELL = Object.freeze({
     action: 'Back to Home',
     studentAction: 'Back to Dashboard',
   }),
-  quarterOption: (label, notStarted) => (notStarted ? `${label}, not started` : label),
+  /** The read-only grading-period indicator: visible text and its accessible name. */
+  term: Object.freeze({
+    text: (t, range) => `${t.label} · ${range}`,
+    status: (t, day) => (t.status === 'ended' ? `Ended ${day(t.end)}` : t.status === 'upcoming' ? `Starts ${day(t.start)}`
+      : t.daysLeft != null && t.daysLeft <= 14 ? (t.daysLeft === 0 ? 'Current · last day' : `Current · ${t.daysLeft} ${t.daysLeft === 1 ? 'day' : 'days'} left`) : 'Current'),
+    aria: (t, from, to, status) => `Grading period: ${t.label}, ${from} to ${to}, ${status}`,
+  }),
 });
 
 export const HOME = Object.freeze({
@@ -150,12 +155,10 @@ export const HOME = Object.freeze({
   periodLabel: (p) => `Period ${p}`,
   attentionMissing: (who, n, cls) => `${who} has ${n} missing assignments in ${cls}.`,
   attentionLow: (who, cls) => `${who} is under 70% in ${cls}.`,
-  attentionNoShows: (who, n) => `${who} had ${n} no-shows this quarter.`,
+  attentionNoShows: (who, n) => `${who} had ${n} no-shows this semester.`,
   attentionAlso: (list) => `Also: ${list}`,
   reasonLabel: Object.freeze({ missing_work: 'missing work', low_grade: 'under 70%', no_shows: 'no-shows' }),
-  meta: (quarter, range) => `${quarter} · ${range}`,
-  metaYear: 'Whole year',
-  notStartedUse: (other) => `Use ${other} instead`,
+  meta: (term, range) => `${term} · ${range}`,
   noAverage: 'No grades yet',
   studentsCount: (n) => `${n} ${n === 1 ? 'student' : 'students'}`,
 });

@@ -39,17 +39,17 @@ const settings = {
     { id: 'cat_labs', group: 'Labs', name: 'Labs/Activities', weight: 10, order: 4 },
     { id: 'cat_notebook', group: '', name: 'Notebook/Engagement/Practice', weight: 15, order: 5 },
   ],
-  quarters: [
-    { id: 'q1', name: 'Q1', start: '2026-08-06', end: '2026-10-08' },
-    { id: 'q2', name: 'Q2', start: '2026-10-13', end: '2026-12-18' },
-    { id: 'q3', name: 'Q3', start: '2027-01-11', end: '2027-03-19' },
-    { id: 'q4', name: 'Q4', start: '2027-03-22', end: '2027-06-03' },
+  terms: [
+    { id: 's1', label: 'Semester 1', start: '2026-08-06', end: '2026-12-18' },
+    { id: 's2', label: 'Semester 2', start: '2027-01-11', end: '2027-06-03' },
   ],
+  term: 's1',
   missingZero: true,
   updatedBy: 'teacher@example.test',
   updatedAt: at('2026-08-01', '09:00'),
 };
-const quarterOf = (iso) => { const d = iso.slice(0, 10); const q = settings.quarters.find((x) => d >= x.start && d <= x.end); return q ? q.id : ''; };
+// One sheet = one semester: the active term (Semester 1 here) as the backend reports it on AS_OF (2026-12-12).
+const term = { id: 's1', label: 'Semester 1', start: '2026-08-06', end: '2026-12-18', status: 'current', daysLeft: 6 };
 
 // ---------- tags and tests ----------
 const tags = [
@@ -121,7 +121,6 @@ const items = itemDefs.map((d) => ({
   source: d.kind,
   cwKey: d.kind === 'cw' ? d.test : '',
   released: d.released !== false,
-  quarter: quarterOf(d.due),
   createdBy: d.kind === 'cw' ? 'system' : 'tutor.a@example.test',
   createdAt: at(d.assigned, '08:00'),
 }));
@@ -287,7 +286,7 @@ classes.forEach((c) => {
 
 audit.push(
   { time: at('2026-11-23', '09:00'), by: 'teacher@example.test', action: 'sisSaveItem', target: 'it_prac', old: '{"categoryId":""}', new: '{"categoryId":""}', reason: 'created from ChemistryWorks' },
-  { time: at('2026-08-01', '09:00'), by: 'teacher@example.test', action: 'sisSaveGradebook', target: 'gradebook', old: '', new: 'categories, quarters', reason: 'initial setup' },
+  { time: at('2026-08-01', '09:00'), by: 'teacher@example.test', action: 'sisSaveGradebook', target: 'gradebook', old: '', new: 'categories, terms', reason: 'initial setup' },
   { time: at('2026-12-06', '13:00'), by: 'tutor.a@example.test', action: 'sisSaveNote', target: S('cl_fx0002:5').email, old: '', new: 'note', reason: '' }
 );
 audit.sort((a, b) => (a.time < b.time ? -1 : 1));
@@ -338,7 +337,7 @@ classes.forEach((c) => {
     result: 'success',
     version: 'fx-1',
     generatedAt: AS_OF,
-    quarter: 'year',
+    term,
     class: c,
     settings,
     items: items.map(itemOut),
@@ -357,7 +356,7 @@ const nextSessionOf = (list) => {
   return s ? { slotId: s.id, start: s.start, end: s.end, location: s.location, title: s.title, tutorName: null } : null;
 };
 function studentRecord(email) {
-  const out = { result: 'success', version: 'fx-1', generatedAt: AS_OF, quarter: 'year', student: null, classes: [] };
+  const out = { result: 'success', version: 'fx-1', generatedAt: AS_OF, term, student: null, classes: [] };
   classes.forEach((c) => {
     const st = students[c.id].find((s) => s.email === email);
     if (!st) return;
@@ -367,14 +366,15 @@ function studentRecord(email) {
     const bookings = bookingsByClass[c.id].filter((b) => b.email === email);
     out.classes.push({
       class: c,
-      settings: { categories: settings.categories, quarters: settings.quarters, missingZero: settings.missingZero },
-      items: items.filter((i) => visible.has(i.id) && i.released).map((i) => ({ id: i.id, title: i.title, categoryId: i.categoryId, pointsPossible: i.pointsPossible, assignedAt: i.assignedAt, dueAt: i.dueAt, source: i.source, quarter: i.quarter })),
+      settings: { categories: settings.categories, terms: settings.terms, term: settings.term, missingZero: settings.missingZero },
+      items: items.filter((i) => visible.has(i.id) && i.released).map((i) => ({ id: i.id, title: i.title, categoryId: i.categoryId, pointsPossible: i.pointsPossible, assignedAt: i.assignedAt, dueAt: i.dueAt, source: i.source })),
       scores: mine.filter((r) => items.find((i) => i.id === r.itemId).released).map((r) => ({ itemId: r.itemId, status: r.status, points: r.points, code: r.code, comment: r.comment, submittedAt: r.submittedAt, late: r.late, updatedAt: r.updatedAt })),
       accommodations: st.accommodations.map(({ notes, updatedBy, updatedAt, ...rest }) => rest),
       slots: slots.filter((s) => bookings.some((b) => b.slotId === s.id)).map((s) => ({ id: s.id, start: s.start, end: s.end, location: s.location, title: s.title, tutorName: null })),
       bookings: bookings.map((b) => ({ id: b.id, slotId: b.slotId, status: b.status, attendance: b.attendance, topic: b.topic })),
       attendanceTotals: totalsOf(bookingsByClass[c.id], email),
       nextSession: nextSessionOf(bookings),
+      term,
     });
   });
   return out;

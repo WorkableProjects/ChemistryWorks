@@ -13,7 +13,7 @@
 //   admin    params: {}                     (ChemWorks teacher panel)
 //   apps     params: {}                     (teacher app launcher: ChemWorks or Chem Scheduler)
 //   csadmin  params: { fromApps?: boolean } (Chem Scheduler calendar for tutors, owners and viewers)
-//   sis      params: { page?, class?, quarter?, ...page extras } (ChemSIS staff app: ?admin=true&app=sis)
+//   sis      params: { page?, class?, ...page extras } (ChemSIS staff app: ?admin=true&app=sis)
 //   sisstudent params: { tab? } (ChemSIS student view: ?view=sis)
 //
 // URL state: ?code=CHEM101 (or /test?code=CHEM101) opens a test; ?admin=true opens the admin panel.

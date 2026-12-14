@@ -47,15 +47,16 @@ test('fixture is reproducible from the generator', () => {
   assert.equal(readFileSync(SEED_URL, 'utf8'), raw, 'committed seed.json is out of date: run node scripts/build-sis-fixture.mjs');
 });
 
-test('settings: five categories totalling 100, BUSD quarters', () => {
+test('settings: five categories totalling 100, BUSD semesters', () => {
   const s = F.staff[classIds[0]].settings;
   assert.equal(s.categories.length, 5);
   assert.equal(s.categories.reduce((n, c) => n + c.weight, 0), 100);
   for (const c of s.categories) shape(c, { id: isStr, group: isStr, name: isStr, weight: isNum, order: Number.isInteger }, `category ${c.id}`);
   assert.deepEqual(s.categories.filter((c) => c.group === '').map((c) => c.name), ['Notebook/Engagement/Practice']);
-  assert.deepEqual(s.quarters.map((q) => [q.id, q.start, q.end]), [
-    ['q1', '2026-08-06', '2026-10-08'], ['q2', '2026-10-13', '2026-12-18'], ['q3', '2027-01-11', '2027-03-19'], ['q4', '2027-03-22', '2027-06-03'],
+  assert.deepEqual(s.terms.map((t) => [t.id, t.label, t.start, t.end]), [
+    ['s1', 'Semester 1', '2026-08-06', '2026-12-18'], ['s2', 'Semester 2', '2027-01-11', '2027-06-03'],
   ]);
+  assert.equal(s.term, 's1');
   assert.equal(s.missingZero, true);
   for (const id of classIds) assert.deepEqual(F.staff[id].settings, s, 'one gradebook setup for every class');
 });
@@ -90,13 +91,12 @@ test('items: required fields, categories, linked tests, special kinds', () => {
   for (const id of classIds) assert.deepEqual(F.staff[id].items, F.staff[classIds[0]].items, 'one item list for every class');
   const items = F.staff[classIds[0]].items;
   for (const i of items) {
-    shape(i, { id: isStr, title: isStr, categoryId: isStr, pointsPossible: isNum, assignedAt: (v) => ISO.test(v), dueAt: (v) => ISO.test(v), source: (v) => v === 'manual' || v === 'cw', cwKey: isStr, released: isBool, quarter: isStr, createdBy: isStr, createdAt: isStr }, `item ${i.id}`);
+    shape(i, { id: isStr, title: isStr, categoryId: isStr, pointsPossible: isNum, assignedAt: (v) => ISO.test(v), dueAt: (v) => ISO.test(v), source: (v) => v === 'manual' || v === 'cw', cwKey: isStr, released: isBool, createdBy: isStr, createdAt: isStr }, `item ${i.id}`);
     assert.ok(i.categoryId === '' || cats.has(i.categoryId), `${i.id} category`);
     assert.ok(i.pointsPossible >= 0);
     if (i.source === 'cw') assert.ok(testByCode[i.cwKey], `${i.id} links a fixture test`);
     else assert.equal(i.cwKey, '');
-    const q = F.staff[classIds[0]].settings.quarters.find((x) => i.dueAt.slice(0, 10) >= x.start && i.dueAt.slice(0, 10) <= x.end);
-    assert.equal(i.quarter, q ? q.id : '');
+    assert.ok(i.dueAt.slice(0, 10) >= '2026-08-06' && i.dueAt.slice(0, 10) <= '2026-12-18', `${i.id} is due inside Semester 1`);
   }
   assert.equal(new Set(items.map((i) => i.id)).size, items.length);
   assert.ok(items.filter((i) => i.source === 'cw').length >= 5);
@@ -105,7 +105,6 @@ test('items: required fields, categories, linked tests, special kinds', () => {
   assert.ok(items.filter((i) => i.pointsPossible === 0).length >= 1, 'pure extra credit item');
   assert.ok(items.some((i) => i.source === 'manual' && !i.released), 'an unreleased manual item');
   assert.ok(items.some((i) => i.dueAt < F.meta.asOf) && items.some((i) => i.dueAt > F.meta.asOf), 'past and future due dates');
-  assert.ok(new Set(items.map((i) => i.quarter)).size >= 2, 'more than one quarter');
 });
 
 test('classes: 36 fake students each, unique normalized emails, long names, accommodations, notes', () => {
@@ -115,7 +114,7 @@ test('classes: 36 fake students each, unique normalized emails, long names, acco
   let maxAcc = 0;
   for (const id of classIds) {
     const c = F.staff[id];
-    shape(c, { result: (v) => v === 'success', version: isStr, generatedAt: isStr, quarter: isStr, class: (v) => v && v.id === id && isStr(v.name) && isStr(v.period), settings: (v) => !!v, items: Array.isArray, assignments: Array.isArray, students: Array.isArray, scores: Array.isArray, slots: Array.isArray, bookings: Array.isArray, attendanceTotals: (v) => !!v }, `class ${id}`);
+    shape(c, { result: (v) => v === 'success', version: isStr, generatedAt: isStr, term: (v) => v && v.id === 's1' && v.status === 'current' && v.daysLeft === 6, class: (v) => v && v.id === id && isStr(v.name) && isStr(v.period), settings: (v) => !!v, items: Array.isArray, assignments: Array.isArray, students: Array.isArray, scores: Array.isArray, slots: Array.isArray, bookings: Array.isArray, attendanceTotals: (v) => !!v }, `class ${id}`);
     assert.equal(c.students.length, 36);
     for (const s of c.students) {
       shape(s, { email: isStr, name: isStr, picture: isStr, accommodations: Array.isArray, notes: Array.isArray }, `student ${s.email}`);
@@ -267,7 +266,7 @@ test('student variant: own record only, no notes, no unreleased, no other studen
   const banned = new Set(['notes', 'note', 'reason', 'isOverride', 'cwPoints', 'cwStatus', 'cwKey', 'tutorEmail', 'released', 'updatedBy', 'createdBy', 'students', 'responses', 'audit', 'email']);
   for (const email of emails) {
     const rec = F.student[email];
-    shape(rec, { result: (v) => v === 'success', version: isStr, generatedAt: isStr, quarter: isStr, student: (v) => v && v.email === email && isStr(v.name) && isStr(v.picture), classes: (v) => Array.isArray(v) && v.length >= 1 }, `student ${email}`);
+    shape(rec, { result: (v) => v === 'success', version: isStr, generatedAt: isStr, term: (v) => v && v.id === 's1', student: (v) => v && v.email === email && isStr(v.name) && isStr(v.picture), classes: (v) => Array.isArray(v) && v.length >= 1 }, `student ${email}`);
     const json = JSON.stringify(rec);
     for (const s of everyEmail) if (s.email !== email) { assert.ok(!json.includes(s.email), `other student's email in ${email} record`); assert.ok(!json.includes(s.name), `other student's name in ${email} record`); }
     for (const t of noteTexts) assert.ok(!json.includes(t), 'tutor note leaked');
@@ -291,7 +290,7 @@ test('student variant: own record only, no notes, no unreleased, no other studen
       }
       // Everything staff hold back is absent.
       for (const r of staff.scores.filter((x) => x.email === email && (x.status === 'notReleased'))) assert.ok(!ids.has(r.itemId), `held-back ${r.itemId} is hidden`);
-      for (const i of sc.items) noExtra(i, { id: 1, title: 1, categoryId: 1, pointsPossible: 1, assignedAt: 1, dueAt: 1, source: 1, quarter: 1 }, 'student item');
+      for (const i of sc.items) noExtra(i, { id: 1, title: 1, categoryId: 1, pointsPossible: 1, assignedAt: 1, dueAt: 1, source: 1 }, 'student item');
       for (const a of sc.accommodations) assert.ok(!('notes' in a));
       assert.deepEqual(sc.bookings.map((b) => b.id).sort(), staff.bookings.filter((b) => b.email === email).map((b) => b.id).sort());
       assert.ok(sc.slots.every((s) => s.tutorName === null || isStr(s.tutorName)));

@@ -2,10 +2,9 @@
 // Data: sisHome for the table, banner count and attention reasons; sisGetClass (cached by the backend) for the student names in the strip.
 // Refetches when the tab regains focus and every 60 s while visible, but only when the data version moved (sisVersion).
 import { h, icon, openModal } from '../../../ui.js';
-import { quarterFor } from '../../../lib/sis/quarters.js';
 import { COPY, HOME, SHELL } from '../copy.js';
 import { avatar, gradeNode, scaleNode, shortName } from '../parts/people.js';
-import { buildSearch, notStarted, shortDay, dayRange } from '../route.js';
+import { buildSearch, shortDay, dayRange } from '../route.js';
 
 const SEVERITY = { missing_work: 3, no_shows: 2, low_grade: 1 };
 const TOP = 4;
@@ -21,21 +20,18 @@ export async function mount(root, ctx) {
   const wrap = h('div', { class: 'sis-home', dataset: { testid: 'sis-home' } });
   root.replaceChildren(wrap);
 
-  const quarterObj = () => ctx.quarters.find((q) => q.id === ctx.quarter) || null;
-  const otherQuarter = () => {
-    const now = quarterFor(new Date(), ctx.quarters);
-    if (now && now.id !== ctx.quarter) return now;
-    const earlier = ctx.quarters.filter((q) => !notStarted(q)).pop();
-    return earlier || ctx.quarters[0] || null;
+  const nextTerm = () => {
+    const list = (ctx.settings?.terms || []).filter((t) => ctx.term && t.start > ctx.term.start).sort((a, b) => (a.start < b.start ? -1 : 1));
+    return list[0] || null;
   };
-  const classHref = (id) => buildSearch({ page: 'gradebook', classId: id, quarter: ctx.quarter });
-  const studentHref = (email, classId) => buildSearch({ page: 'students', classId, quarter: ctx.quarter, extra: { student: email } });
+  const classHref = (id) => buildSearch({ page: 'gradebook', classId: id });
+  const studentHref = (email, classId) => buildSearch({ page: 'students', classId, extra: { student: email } });
 
   async function load({ quiet = false } = {}) {
     if (busy) return;
     busy = true;
     if (!quiet) ctx.setStatus('loading');
-    const home = await ctx.api('sisHome', { quarter: ctx.quarter });
+    const home = await ctx.api('sisHome');
     if (!alive) return;
     if (home.result !== 'success') { busy = false; return fail(home); }
     version = home.version;
@@ -43,7 +39,7 @@ export async function mount(root, ctx) {
     const classes = (home.classes || []).filter((c) => !ctx.classId || c.id === ctx.classId);
     const attn = (home.attention || []).filter((a) => !ctx.classId || a.classId === ctx.classId);
     const ids = [...new Set(attn.map((a) => a.classId))];
-    const recs = await Promise.all(ids.map((id) => ctx.api('sisGetClass', { classId: id, quarter: ctx.quarter })));
+    const recs = await Promise.all(ids.map((id) => ctx.api('sisGetClass', { classId: id })));
     if (!alive) return;
     busy = false;
     const byClass = new Map();
@@ -101,8 +97,8 @@ export async function mount(root, ctx) {
   function banner({ icon: ic, lead, body, action, testid, onAction }) {
     return h('div', { class: 'cs-banner sis-banner', dataset: { testid } },
       h('span', { class: 'cs-banner__icon', 'aria-hidden': 'true' }, icon(ic, { size: 20 })),
-      h('div', { class: 'cs-banner__text' }, h('strong', { class: 'sis-banner__lead' }, lead), h('span', { class: 'cs-meta' }, body)),
-      h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', dataset: { testid: `${testid}-action` }, on: { click: onAction } }, action));
+      h('div', { class: 'cs-banner__text' }, h('strong', { class: 'sis-banner__lead' }, lead), ' ', h('span', { class: 'cs-meta' }, body)),
+      action ? h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', dataset: { testid: `${testid}-action` }, on: { click: onAction } }, action) : null);
   }
 
   const missingCell = (n) => (n > 0
@@ -110,19 +106,23 @@ export async function mount(root, ctx) {
     : h('span', { class: 'sis-missing' }, HOME.none));
 
   function paint(home, classes, rows) {
-    const q = quarterObj();
-    const started = !notStarted(q);
-    ctx.setHeader({ meta: ctx.quarter === 'year' ? HOME.metaYear : q ? HOME.meta(q.label, dayRange(q)) : '' });
+    const t = ctx.term;
+    const started = !t || t.status !== 'upcoming';
+    ctx.setHeader({ meta: t ? HOME.meta(t.label, dayRange(t)) : '' });
     const n = Number(home.needsCategoryCount) || 0;
     const parts = [];
     if (n > 0) {
       const t = COPY.needsCategoryBanner(n);
       parts.push(banner({ icon: 'tag', lead: t.lead, body: t.body, action: t.action, testid: 'sis-banner-needs-category', onAction: () => ctx.go('assignments', { filter: 'needs-category' }) }));
     }
-    if (!started) {
-      const other = otherQuarter();
-      const t = COPY.quarterNotStarted(q.label, shortDay(q.start), other ? other.label : '');
-      parts.push(banner({ icon: 'calendar', lead: t.lead, body: t.body, action: t.action, testid: 'sis-banner-not-started', onAction: () => other && ctx.go('home', { quarter: other.id }) }));
+    if (t && t.status === 'upcoming') {
+      const c = COPY.termNotStarted(t.label, shortDay(t.start));
+      parts.push(banner({ icon: 'calendar', lead: c.lead, body: c.body, testid: 'sis-banner-not-started' }));
+    }
+    if (t && t.status === 'ended') {
+      const nx = nextTerm();
+      const c = COPY.termEnded(t.label, nx ? nx.label : '');
+      parts.push(banner({ icon: 'calendar', lead: c.lead, body: c.body, testid: 'sis-banner-ended' }));
     }
     parts.push(attentionSection(rows, started));
 

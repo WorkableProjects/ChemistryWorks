@@ -48,7 +48,7 @@ lines, slop audit, template check), **dtch-dutch-designer** (logo brief and gate
 | Intro table (phases) | Add row note: "UI per `docs/v9-sis-ui-plan.md`; each phase's UI section is its acceptance list" |
 | §8 Grade colors | Replace the plus/minus token table and the "chip fill carries the difference" paragraph with: reuse `.grade--*-plus/-minus` as is; add `--grade-{a,b,c,d,f}-ink` (light B/C/D darkened, dark = existing) and `--sis-tint-*`; extend `contrast-tokens.test.mjs` (UI plan §5.2) |
 | §8 New components | Add `sis-scale`, `sis-shell`, `sis-cmdbar`, `sis-filterbar`, `sis-bulkbar`, `sis-cellstate`, `sis-banner`, `sis-whatif`, `sis-weightbar` rows (UI plan §7) |
-| §7 Staff pages | Add **Students** page row (UI plan §8.7). Add Home "Quarter has not started" state |
+| §7 Staff pages | Add **Students** page row (UI plan §8.7). Add Home "Semester has not started" and "Semester has ended" states |
 | Phase 0 | Add: UI tokens, contrast fix, icons, `/styleguide` ChemSIS section, logo files, copy constants file `js/views/sis/copy.js` |
 | Phase 4 | Add: shell spec, command bar, student shell with tabs, empty/loading/error states for every page |
 | Phase 5/6/7/8/9/10 | Add the "Done when" UI checks in §16 |
@@ -237,7 +237,7 @@ Scale ticks are decoration (the number carries the value). Control edges `--bord
 | 901–1279 | Rail 88 · content; inspector overlays from the right (`position: fixed`, `--shadow-3`) | Same |
 | 721–900 | Rail becomes a 240 px slide-over (menu button), content full width | Tabs scroll horizontally |
 | ≤ 720 | Grid → card list; tables stack into cards; dialogs become bottom sheets (`.modal--drawer`) | Single column; sticky page tabs |
-| ≤ 480 | Header shows mark only; pickers collapse into one "Class and quarter" sheet | Same |
+| ≤ 480 | Header shows mark only; the class picker and grading-period indicator collapse into one "Class and grading period" sheet | Same |
 
 Pages sit on `--bg`; cards on `--bg-elev` with `1px --border` and `--shadow-1` (light) / hairline only (dark). 4 px grid
 everywhere; page gutter 24 (≥ 721), 16 (≤ 720). Content max width: Home 1280; Assignments, Tutoring, Reports, Setup
@@ -259,11 +259,13 @@ everywhere; page gutter 24 (≥ 721), 16 (≤ 720). Content max width: Home 1280
 - **Top bar** reuses `appHeader()` (navy, 60 px) with the ChemSIS lockup, then the **command bar**:
   - Class picker: native `<select class="cs-select">`, 240 px, label "Class", options "Chemistry · Period 3" (class
     name from `Classes`, period beside it). "All classes" exists only on Home, Students and Reports.
-  - Quarter picker: `.seg` with Q1–Q4 and Year. The current quarter is preselected; a quarter that has not started
-    shows a small "not started" suffix in its `aria-label` only. Under 720 it becomes a `<select>`.
+  - Grading-period indicator (read-only, not a control; replaces the quarter picker): `.sis-term`, a `role="group"` with
+    an `aria-label` such as "Grading period: Semester 1, August 6 to December 18, current". Text "Semester 1 · Aug 6 – Dec 18"
+    plus a status: "Current" (with " · N days left" only when 14 or fewer), "Ended Dec 18" or "Starts Jan 11". One sheet is
+    one semester (plan §1), so nothing to pick; the same indicator sits in the student header.
   - Search: opens the existing palette pattern (`css/palette.css`) with students and pages. `Ctrl+K` / `⌘K`.
   - Right: existing bell (notifications), Settings popover. A "Back to apps" ghost button on ≥ 900.
-  - Class and quarter live in the URL (`?admin=true&app=sis&page=gradebook&class=…&q=2`) so reload and share work.
+  - The class lives in the URL (`?admin=true&app=sis&page=gradebook&class=…`) so reload and share work. An old `quarter=` is ignored.
 - **Rail** (`.sis-rail`, built like `.csa-rail`): Home, Gradebook, Assignments, Tutoring, Students, Reports, Setup. Icon
   20 px, label 11 px, active = teal-soft icon tile + accent-ink label (existing look). Badges: Assignments shows the
   **Needs category** count; Gradebook none. Order is by frequency. Setup sits last, after a spacer.
@@ -274,7 +276,7 @@ everywhere; page gutter 24 (≥ 721), 16 (≤ 720). Content max width: Home 1280
 
 ### 6.3 Student shell (`sis-student`)
 
-No rail. `appHeader()` plus a `cs-tabs` row: **Dashboard · Gradebook · Tutoring · Profile**. The class and quarter
+No rail. `appHeader()` plus a `cs-tabs` row: **Dashboard · Gradebook · Tutoring · Profile**. The class and grading-period indicator
 pickers sit in the page header of Gradebook only. Navigation is a route inside `sisstudent`, never a new document.
 
 ### 6.4 Page frame states (every page implements all five)
@@ -350,7 +352,7 @@ target for horizontal scroll) → `<table role="grid">`.
   (Name, Overall, Missing count, Due date of an item) sorts rows; sort state shown by `aria-sort` and an icon in the
   header corner. Sorting by an item column puts missing first, then lowest.
 - **Row/column counts** in `aria-rowcount` / `aria-colcount` (+ frozen columns).
-- Empty grid (class with no items): `.cs-empty` "No assignments in Q2 yet" with **Add assignment** (opens manual item dialog) and a link "Check other quarters".
+- Empty grid (class with no items): `.cs-empty` "No assignments in Semester 1 yet" with **Add assignment** (opens manual item dialog).
 
 ### 7.4 `sis-cell` / `sis-score` states (Operate: tint carries band, text carries status)
 
@@ -375,7 +377,7 @@ the status icons.
 | Selected range | | `--selected-bg` over tint | 1 px `--primary-line` outer edge | | Fill-down, copy-paste |
 | Saving | `icon('clock', 12)` replaces the override icon | unchanged | | | `aria-busy` on cell |
 | Save failed | `icon('alert', 12)` + `Not saved` | `--danger-soft` | 1.5 px `--danger-line` | `--danger-ink` | Retries on Enter; inspector shows reason |
-| Read-only (quarter closed or student view) | | | | | No input; no pen icon |
+| Read-only (semester ended or student view) | | | | | No input; no pen icon |
 
 Status words never rely on color alone (they are text). Icons 12 px, `--icon-stroke`, same color as adjacent text.
 
@@ -413,7 +415,7 @@ Focus stays on the checkbox that triggered it. `Esc` clears selection.
 ### 7.8 `sis-banner`
 
 `.cs-banner` with a neutral 40 px icon tile (`--bg-sunken`, icon `--text`), title 14/600, one line body, one action.
-Variants by icon only: `tag` (Needs category), `alert` (Missing work), `calendar` (Quarter not started). Dismissible
+Variants by icon only: `tag` (Needs category), `alert` (Missing work), `calendar` (Semester not started or ended). Dismissible
 only for informational banners; **Needs category** is never dismissible while count > 0.
 
 ### 7.9 `sis-weightbar` (Gradebook setup)
@@ -480,12 +482,12 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
   link target via the button; the class name is also a link.
 - **Needs attention items (plain sentences):** "Jordan P. has 3 missing assignments in Chemistry (3)", "Priya K.
   dropped from B+ to B- this week", "Sam T. is below the tutoring threshold (3 low scores)", "Luca M. had 2 no-shows this
-  quarter". Each row: student photo 24, sentence, class meta, `icon('right')`. Rule order and caps per plan §7; max 4
+  semester". Each row: student photo 24, sentence, class meta, `icon('right')`. Rule order and caps per plan §7; max 4
   shown, sorted by severity then name. Never show other students' scores on the student side (this is staff only).
 - **≤ 720:** Class Summary becomes cards (class, period, average with scale, missing, "Open gradebook"). Attention
   strip first, then cards.
 - **States:** no classes ("No classes yet", action **Open ChemWorks** to add classes); data loading (skeleton rows ×3);
-  quarter not started (banner "Q3 starts Jan 11. Nothing is due yet" and the table shows "—" with **Use Q2 instead**);
+  semester not started (banner "Semester 2 starts Jan 11. Nothing is due yet." and the table shows "—"); semester ended (banner "Semester 1 has ended. Start a new sheet for Semester 2 (same setup).", no button);
   zero attention items: the strip is replaced by a one-line "Nothing needs attention" with a check icon.
 - **Acceptance:** no "Refresh now" button; the page refetches on focus and every 60 s while visible; Home e2e checks
   banner count equals Assignments badge.
@@ -506,7 +508,7 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
   name + photo · `sis-grade` · "2 missing" link · expand chevron revealing a compact item list (title · score · status).
   Tapping an item opens the inspector sheet. A second tab **By assignment** shows the per-item scoring list
   (§8.4) because that is how people enter scores on phones.
-- **Acceptance:** axe clean at 360/768/1366 × light/dark; e2e for quarter switch, category filter ("Filtered" chip), sort,
+- **Acceptance:** axe clean at 360/768/1366 × light/dark; e2e for the grading-period indicator, category filter ("Filtered" chip), sort,
   keyboard walk; frozen columns stay frozen at 360 px width inside the grid's scroll box on tablets (no
   horizontal page scroll anywhere).
 
@@ -517,29 +519,29 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
      drag-free reorder (up/down icon buttons, `aria-label="Move Quizzes up"`), name (`cs-input`), group select (Assessments /
      Labs / None), weight input, delete (`icon('trash')`, disabled if any item uses it; tooltip says why). **Add category**
      button. The `sis-weightbar` sits at the top of the card (sticky within the card on scroll).
-  2. **Quarters** — four rows (name, start date, end date) + a validation list. Warnings (not errors): overlaps are
-     errors ("Q1 and Q2 overlap on Oct 8"); gaps are warnings ("Oct 9 – Oct 12 isn't in a quarter. Work due then won't
+  2. **Semesters** — two rows (name, start date, end date), plus the sheet's term (Semester 1, Semester 2 or by date), and a validation list. Warnings (not errors): overlaps are
+     errors ("Semester 1 and Semester 2 overlap on Dec 18"); gaps are warnings ("Dec 19 – Jan 10 isn't in a semester. Work due then won't
      count anywhere"). Today's 2026–27 dates are the defaults (plan table).
   3. **Rules** — switch "Missing work counts as 0 after its due date" (default on, helper text explains "Before the due
      date it shows 'Not turned in' and doesn't count"); read-only **Letter scale** table (13 rows, letter chip + range, Plex
      Mono) with the note "The scale is fixed for now".
 - **Save model:** one **Save changes** button in a sticky footer bar (`position: sticky; bottom: 0`) with the status line;
-  disabled when total ≠ 100 or a quarter error exists; **Discard** returns to saved values (confirm if dirty). A dirty page
+  disabled when total ≠ 100 or a semester error exists; **Discard** returns to saved values (confirm if dirty). A dirty page
   warns on route change (`beforeunload` + in-app prompt).
 - **Impact note before saving a changed weight:** "This changes every class. 36 + 34 students will see new grades." Confirm
   dialog lists the three biggest category changes only if the weights changed.
 - **A11y:** each row is a `fieldset` with a visually hidden legend ("Category 2 of 5"). Errors tied with `aria-describedby`.
 - **Phone:** rows stack to two lines (name; group · weight · actions).
-- **Acceptance:** weight meter blocks a 95 % save; quarter gap/overlap messages; reorder with keyboard; e2e as plan Phase 6.
+- **Acceptance:** weight meter blocks a 95 % save; semester gap/overlap messages; reorder with keyboard; e2e as plan Phase 6.
 
 ### 8.4 Assignments
 
 - **Table** (`cs-table`, sticky header, max 1080) columns: select checkbox · Title (source glyph + title + "Not released"
-  chip) · Category (inline `cs-select`, shows **Needs category** as an unset state "Choose category…") · Quarter (derived,
+  chip) · Category (inline `cs-select`, shows **Needs category** as an unset state "Choose category…") · Semester (derived,
   read-only text "Q2") · Due (`10/14`) · Points · Scored (`34 / 36`, with hidden "34 of 36 students scored") · Released
   (check + text "Released" / "Not released" / "Partly released") · row menu (⋯: Open scoring, Edit, Delete (manual only)).
 - **Filter bar:** search; **Needs category** toggle (default **on** when any exist, with count); Source (All / ChemWorks /
-  By hand); Quarter (defaults to current); a "Show closed quarters" switch.
+  By hand); the semester is the sheet's.
 - **Bulk:** select rows → `sis-bulkbar` with **Set category** (confirm: "Set 5 assignments to Quizzes? They will count in every
   class.").
 - **Setting a category inline** shows a toast "Quiz 5 now counts as Quizzes in every class. Grades updated." with **Undo**.
@@ -568,14 +570,14 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
   for not booked. No tints; neutral cells. Text 12/500.
 - **Legend** underneath. Totals are text. Attendance never changes a grade (a note: "Attendance isn't part of the grade").
 - **≤ 720:** per-student cards with the `sis-strip`.
-- **Empty:** "No tutoring sessions booked this quarter" + **Open Chem Scheduler**.
+- **Empty:** "No tutoring sessions booked this semester" + **Open Chem Scheduler**.
 
 ### 8.5 Students (the page missing from the plan)
 
 - **Purpose:** find a student fast, across classes.
 - **Layout:** header "Students"; filter bar: search, class select (All classes default), **Needs attention** toggle,
   sort. `cs-table` columns: Student (photo + name + email meta) · Classes (period chips, max 3 then "+1") · Lowest
-  overall (`sis-grade` sm for the lowest class) · Missing (total) · Tutoring (no-shows this quarter, text) · row link
+  overall (`sis-grade` sm for the lowest class) · Missing (total) · Tutoring (no-shows this semester, text) · row link
   to profile. Row height 52; the name is the link; the whole row is also keyboard-activatable.
 - **≤ 720:** cards.
 - **Empty:** "No students match".
@@ -601,9 +603,9 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
 
 - **Layout:** left report picker (`cs-tabs` vertical on ≥ 900, horizontal scroll below) · right **builder + preview**.
   Reports: **Assignments by topic**, Missing work by class, Grade distribution, Tutoring attendance vs. grade.
-- **Assignments by topic builder:** Scope seg (**Student × topic** / **Class × topic**), Class select, Quarter select
+- **Assignments by topic builder:** Scope seg (**Student × topic** / **Class × topic**), Class select
   (Q1–Q4, Year), Student combobox (Student × topic only), Topic multi-select (combobox with chips; lists only tags used
-  by that class's assignments in the quarter, name + color chip on screen). Info line: "7 of 12 assignments have no
+  by that class's assignments in the semester, name + color chip on screen). Info line: "7 of 12 assignments have no
   tags and can't appear here" (plan §10 risk). Preview pane renders the real `sis-report` at screen scale with page-break
   guides. Buttons: **Print**, **Download CSV**. Disabled with a reason until at least one topic is chosen.
 - **Other reports:** same shell; each has Print and CSV. Grade distribution shows five horizontal bars (A–F, neutral fill,
@@ -619,16 +621,16 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
 - **Grade card** (`cs-card`, min 320, grid `repeat(auto-fit, minmax(320px, 1fr))`, gap 16): header class name 18/600 + meta
   "Period 3"; hero row `sis-grade --lg` (chip 40 + percent 24); `sis-scale --lg`; divider; row: missing link "2 missing"
   (`alert` icon, `--danger-ink`, underlined on hover) or "Nothing missing" (`check`); meta line "Updated 2 h ago: Quiz 4 scored".
-  Whole card is a link to Gradebook details for that class and quarter; the missing link goes to details with "Only
+  Whole card is a link to Gradebook details for that class; the missing link goes to details with "Only
   missing" on.
-- **Quarter** picker in the page header ( `seg`, default current ).
+- The grading period is the read-only indicator (no picker).
 - **States:** no grades yet ("Your first grade will show up here after a score is released"); class with only
   uncategorized work shows "Not counted yet" in place of the chip and a one-line explanation; loading skeleton cards ×2.
 - **Never shown:** other students, tutor notes, unreleased items, any official-grade claim.
 
 ### 8.9 Gradebook details (student)
 
-- **Header:** Class select, quarter `seg`, switches **Only missing**, **What if**; menu **Print** (Print this page / Print by
+- **Header:** Class select, switches **Only missing**, **What if**; menu **Print** (Print this page / Print by
   topic). Summary band: `sis-grade --lg`, `sis-scale`, "Updated 2 h ago: Quiz 4 scored".
 - **Layout ≥ 1280:** items table (flex) + **Totals** `sis-totals` in a sticky right column (360) so the grade math is
   always visible. Below: single column, Totals above items.
@@ -642,9 +644,9 @@ Each: purpose, layout (desktop → phone), content, interactions, states, copy k
 
 ### 8.10 Student Tutoring
 
-- **Layout:** header with quarter seg. Two parts: **Upcoming** (list of booked sessions, `.cs-session` rows from
+- **Layout:** header with the grading-period indicator. Two parts: **Upcoming** (list of booked sessions, `.cs-session` rows from
   Chem Scheduler: date, time, tutor after reveal, location, **Cancel** per Chem Scheduler's rules) and **Past sessions** (table:
-  date, tutor, status = Present / Late / No-show / Cancelled with icon + text). **Quarter totals** line under the table in
+  date, tutor, status = Present / Late / No-show / Cancelled with icon + text). **Semester totals** line under the table in
   Plex Mono: "5 present · 1 late · 0 no-shows". Note: "Tutoring attendance isn't part of your grade."
 - **Empty:** "No sessions yet. Book one when you want help" + **Book a session**.
 
@@ -779,10 +781,11 @@ Never: "Grading Complete", "TRUE/FALSE", "Submit", "Oops", "You're failing", "Er
 | Footer | ChemSIS tutoring view: not an official grade. Your Aeries grade is the one that counts. |
 | Needs-category banner | **{n} assignments need a category.** They show up here but don't count toward any grade yet. **Choose categories** |
 | Needs-category banner (1) | **1 assignment needs a category.** … |
-| Quarter not started | **Q3 starts Jan 11.** Nothing is due yet. **Look at Q2** |
+| Semester not started | **Semester 2 starts Jan 11.** Nothing is due yet. |
+| Semester ended | **Semester 1 has ended.** Start a new sheet for Semester 2 (same setup). |
 | Home empty | No classes yet. Add classes in ChemWorks, then they'll show up here. **Open ChemWorks** |
 | Attention none | Nothing needs attention right now. |
-| Grid empty | No assignments in {Q2} yet. **Add assignment** · Look at another quarter |
+| Grid empty | No assignments in {Semester 1} yet. **Add assignment** |
 | Student no grades | Your first grade will show up here after a score is released. |
 | Student not counted | Not counted yet. Your teacher hasn't picked a category for this one. |
 | Missing cost | Turning this in would raise you to {88.41%} ({B+}). |
@@ -795,8 +798,8 @@ Never: "Grading Complete", "TRUE/FALSE", "Submit", "Oops", "You're failing", "Er
 | Extra credit | {22} of {20} is {110.00%}. It counts as extra credit. |
 | Weights ≠ 100 | Weights add up to {95.00%}. Add {5.00%} more to save. / Weights add up to {105.00%}. Take off {5.00%} to save. |
 | Weights saved | Gradebook saved. Every class now uses these weights. |
-| Quarter gap | {Oct 9 – Oct 12} isn't in any quarter. Work due then won't count anywhere. |
-| Quarter overlap | {Q1} and {Q2} overlap on {Oct 8}. Fix the dates to save. |
+| Semester gap | {Dec 19 – Jan 10} isn't in any semester. Work due then won't count anywhere. |
+| Semester overlap | {Semester 1} and {Semester 2} overlap on {Dec 18}. Fix the dates to save. |
 | Set category toast | {Quiz 5} now counts as {Quizzes} in every class. Grades updated. **Undo** |
 | Revert confirm | **Use the ChemWorks score?** The hand-entered {18} will go back to {17}. The change is saved in the history. **Use ChemWorks score** · Keep my score |
 | Delete item confirm | **Delete "{Notebook check 3}"?** Its {34} scores are removed and every class's grade changes. This can't be undone. **Delete assignment** · Keep it |
@@ -890,7 +893,7 @@ manual VoiceOver/NVDA pass on the grid and the Totals table before Phase 10 sign
 - **Screen preview:** the same markup at 8.5 in width on `--bg-elev` with a hairline page edge; page-break guides as dashed
   hairlines labeled "Page 2" (screen only).
 - **CSV:** columns per plan plus `email`, `topic`, `countsReason`; UTF-8 with BOM for Excel; filename
-  `chemsis-{class}-{topic}-{quarter}.csv` (ChemistryWorks full name rule: never mix "ChemWorks" and "ChemistryWorks" in one
+  `chemsis-{class}-{topic}-{term}.csv` (ChemistryWorks full name rule: never mix "ChemWorks" and "ChemistryWorks" in one
   string).
 - **Tests:** unit (rows → DOM), e2e with `page.emulateMedia({ media: 'print' })` and `page.pdf()` to count pages = topics (+1
   for class summary), and a check that no element has a non-black computed color in print.
@@ -941,9 +944,9 @@ walkers), and fixes what the detector reports before committing.
 | 1 | No UI | Engine's formatter exported for views (`formatPercent`, `letterFor`, `scaleMarker`) |
 | 2 | Chem Scheduler inspector attendance (segmented Present / Late / Absent + **Mark all present**) uses `.seg`, `check`/`clock`/`x` icons + text, 44 px targets; per-student row with name, status | Keyboard: arrow keys move within the segmented control; axe clean; "Absent" shows as "No-show" in ChemSIS only (Chem Scheduler keeps "Absent") |
 | 3 | No UI. Provide fixture payloads that match the page specs (36-student classes, edge items) | Fixtures include: missing, excused, override, unreleased, needs category, extra credit, no counted items, long names, 3 accommodations |
-| 4 | Launcher card (`app-sis`), student home card, shells (§6.2–6.3), command bar, Home (§8.1), page frame states (§6.4), Students list (§8.5) | Launcher contract test for 3 cards; shell axe; rail drawer at 900; deep-link restore of class/quarter; Home e2e incl. banner count == Assignments badge |
-| 5 | `sis-grid` read-only (§7.3–7.4), filter bar, legend, phone cards, `sis-grade`, `sis-scale` | Axe clean; no horizontal page scroll at 360; frozen columns stay frozen; keyboard navigation (no edit yet); quarter switch and filter e2e |
-| 6 | Editing (§9), inspector (§7.5), Setup (§8.3), `sis-weightbar`, save status, undo, conflict, audit history in inspector | Keyboard e2e: type-to-overwrite, Enter/Tab flow, E/M keys, fill down blanks only, undo; weight meter blocks 95 %; quarter gap warning; paste rejection |
+| 4 | Launcher card (`app-sis`), student home card, shells (§6.2–6.3), command bar, Home (§8.1), page frame states (§6.4), Students list (§8.5) | Launcher contract test for 3 cards; shell axe; rail drawer at 900; deep-link restore of the class; Home e2e incl. banner count == Assignments badge |
+| 5 | `sis-grid` read-only (§7.3–7.4), filter bar, legend, phone cards, `sis-grade`, `sis-scale` | Axe clean; no horizontal page scroll at 360; frozen columns stay frozen; keyboard navigation (no edit yet); grading-period indicator and filter e2e |
+| 6 | Editing (§9), inspector (§7.5), Setup (§8.3), `sis-weightbar`, save status, undo, conflict, audit history in inspector | Keyboard e2e: type-to-overwrite, Enter/Tab flow, E/M keys, fill down blanks only, undo; weight meter blocks 95 %; semester gap warning; paste rejection |
 | 7 | Assignments (§8.4), bulk bar, manual dialog, scoring view, Tutoring staff (§8.4a) | Plan's e2e chain; category toast with Undo; bulk set category |
 | 8 | Staff profile (§8.6), notes, trend, strip | Notes never appear in student responses (unit); trend hidden under 10 items |
 | 9 | Student shell tabs, Dashboard (§8.8), Details with totals (§8.9), what-if (§10.2), Tutoring (§8.10), Profile (§8.11) | e2e: own-record only, unreleased absent, what-if never writes (spy on `localStorage` and `fetch`), unreleased/uncategorized states; axe at all sizes |

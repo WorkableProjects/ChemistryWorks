@@ -11,7 +11,7 @@
 // hand-off notes (sisBumpFor_ / sisBumpForCs_ / sisBump_ from Code.gs), on every ChemistryWorks / Chem Scheduler write ChemSIS reads.
 
 var SIS_GRADEBOOK_SHEET = 'SisGradebooks';
-var SIS_GRADEBOOK_HEADERS = ['id', 'categoriesJson', 'quartersJson', 'missingZero', 'updatedBy', 'updatedAt'];
+var SIS_GRADEBOOK_HEADERS = ['id', 'categoriesJson', 'termsJson', 'term', 'missingZero', 'updatedBy', 'updatedAt'];
 var SIS_ITEMS_SHEET = 'SisItems';
 var SIS_ITEMS_HEADERS = ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt'];
 var SIS_SCORES_SHEET = 'SisScores';
@@ -40,12 +40,6 @@ var SIS_DEFAULT_SETTINGS_ = {
     { id: 'cat_cers', group: 'Labs', name: 'CERs/Projects', weight: 20, order: 3 },
     { id: 'cat_labs', group: 'Labs', name: 'Labs/Activities', weight: 10, order: 4 },
     { id: 'cat_notebook', group: '', name: 'Notebook/Engagement/Practice', weight: 15, order: 5 }
-  ],
-  quarters: [
-    { id: 'q1', name: 'Q1', start: '2026-08-06', end: '2026-10-08' },
-    { id: 'q2', name: 'Q2', start: '2026-10-13', end: '2026-12-18' },
-    { id: 'q3', name: 'Q3', start: '2027-01-11', end: '2027-03-19' },
-    { id: 'q4', name: 'Q4', start: '2027-03-22', end: '2027-06-03' }
   ],
   missingZero: true
 };
@@ -246,31 +240,32 @@ function sisCleanCategories_(list) {
   out.sort(function (a, b) { return a.order - b.order; });
   return out;
 }
+function sisDefaultTerms_() { return JSON.parse(JSON.stringify(SIS_TERMS_)); } // BUSD semesters, from SisGrade.gs
 function sisSettings_() {
   var rows = sisRead_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS).filter(function (r) { return String(r.id) === 'main'; });
   var r = rows[0];
   var d = SIS_DEFAULT_SETTINGS_;
-  if (!r) return { categories: JSON.parse(JSON.stringify(d.categories)), quarters: JSON.parse(JSON.stringify(d.quarters)), missingZero: true, updatedBy: '', updatedAt: '' };
+  if (!r) return { categories: JSON.parse(JSON.stringify(d.categories)), terms: sisDefaultTerms_(), term: '', missingZero: true, updatedBy: '', updatedAt: '' };
   var cats = sisCleanCategories_(parseJson_(r.categoriesJson, null));
-  var qs = parseJson_(r.quartersJson, null);
+  var ts = parseJson_(r.termsJson, null);
+  var term = String(r.term || '').toLowerCase();
   return {
     categories: cats.length ? cats : JSON.parse(JSON.stringify(d.categories)),
-    quarters: Array.isArray(qs) && qs.length ? qs.map(function (q) { return { id: String(q.id), name: String(q.name || ''), start: String(q.start), end: String(q.end) }; }) : JSON.parse(JSON.stringify(d.quarters)),
+    terms: Array.isArray(ts) && ts.length ? ts.map(function (t) { return { id: String(t.id), label: String(t.label || ''), start: String(t.start), end: String(t.end) }; }) : sisDefaultTerms_(),
+    term: term === 's1' || term === 's2' ? term : '',
     missingZero: sisBool_(r.missingZero, true), updatedBy: String(r.updatedBy || ''), updatedAt: sisTime_(r.updatedAt)
   };
 }
-// -> { id: 'year' } or the settings quarter, or null when the id is unknown.
-function sisQuarterArg_(settings, raw) {
-  var id = String(raw === undefined || raw === null || raw === '' ? 'year' : raw).toLowerCase();
-  if (id === 'year') return { id: 'year' };
-  for (var i = 0; i < settings.quarters.length; i++) if (String(settings.quarters[i].id).toLowerCase() === id) return settings.quarters[i];
-  return null;
+// The grading period this sheet shows: { id, label, start, end, status: 'upcoming'|'current'|'ended', daysLeft }.
+function sisTermOut_(settings) {
+  var a = sisActiveTerm_({ settingTerm: settings.term, terms: settings.terms, today: sisToday_() });
+  var t = a.term || { id: '', label: '', start: '', end: '' };
+  return { id: t.id, label: t.label, start: t.start, end: t.end, status: a.status, daysLeft: a.daysLeft };
 }
-function sisQuarterIdFor_(settings, dueAt) {
-  var d = sisDay_(dueAt);
-  if (!d) return '';
-  for (var i = 0; i < settings.quarters.length; i++) if (d >= settings.quarters[i].start && d <= settings.quarters[i].end) return settings.quarters[i].id;
-  return '';
+// Work belongs to the active term by due date; undated work counts.
+function sisInActiveTerm_(settings, dueAt) {
+  var d = sisDay_(dueAt), t = sisTermOut_(settings);
+  return !d || (d >= t.start && d <= t.end);
 }
 
 function sisItemFromRow_(o) {
@@ -285,10 +280,10 @@ function sisWriteItem_(it) {
   sisWrite_(SIS_ITEMS_SHEET, SIS_ITEMS_HEADERS, { _row: it._row, id: text_(it.id), title: text_(it.title), categoryId: text_(it.categoryId), pointsPossible: it.pointsPossible,
     assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source, cwKey: text_(it.cwKey), released: it.released !== false, createdBy: text_(it.createdBy), createdAt: it.createdAt });
 }
-// Contract item shape. quarter is blank when the due date is outside every quarter.
-function sisItemOut_(it, settings) {
+// Contract item shape.
+function sisItemOut_(it) {
   return { id: it.id, title: it.title, categoryId: it.categoryId, pointsPossible: it.pointsPossible, assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source,
-    cwKey: it.cwKey, released: it.released, quarter: sisQuarterIdFor_(settings, it.dueAt), createdBy: it.createdBy, createdAt: it.createdAt };
+    cwKey: it.cwKey, released: it.released, createdBy: it.createdBy, createdAt: it.createdAt };
 }
 
 // Points a ChemistryWorks test is worth: the questions' points, a pooled section counting the questions drawn (draw x points).
@@ -520,7 +515,7 @@ function sisClassItems_(cls, settings, itemsAll, today) {
   var tests = {};
   var items = [], assignments = [];
   itemsAll.forEach(function (it) {
-    var o = sisItemOut_(it, settings);
+    var o = sisItemOut_(it);
     if (it.source === 'cw') {
       var a = byCode[it.cwKey];
       if (!a) return;
@@ -530,7 +525,6 @@ function sisClassItems_(cls, settings, itemsAll, today) {
       o.assignedAt = a.opensAt || a.publishAt || a.createdAt || it.assignedAt;
       o.dueAt = a.dueAt || '';
       o.released = true;
-      o.quarter = sisQuarterIdFor_(settings, o.dueAt);
       asg[o.id] = a;
       assignments.push({ id: a.id, classId: a.classId, itemId: o.id, testCode: normalizeCode_(a.testCode), opensAt: a.opensAt || a.publishAt || '', dueAt: a.dueAt || '' });
     }
@@ -539,9 +533,9 @@ function sisClassItems_(cls, settings, itemsAll, today) {
   return { items: items, assignments: assignments, byItem: asg };
 }
 
-function sisBuildClass_(classId, quarterId) {
+function sisBuildClass_(classId) {
   var settings = sisSettings_();
-  var q = sisQuarterArg_(settings, quarterId);
+  var q = sisTermOut_(settings);
   var cls = sisClassById_(classId);
   var ver = sisVersion_();
   var today = sisToday_(), nowMs = Date.now();
@@ -552,7 +546,7 @@ function sisBuildClass_(classId, quarterId) {
   var noteRows = sisNotesAll_();
   var ci = sisClassItems_(cls, settings, sisItemsAll_(), today);
   var items = ci.items;
-  if (q.id !== 'year') items = items.filter(function (i) { return i.quarter === q.id; });
+  items = items.filter(function (i) { return sisInActiveTerm_(settings, i.dueAt); });
   var codes = ci.assignments.map(function (a) { return a.testCode; });
   var subs = codes.length ? sisSubmissions_(codes, roster, false) : {};
   var c = { today: today, nowMs: nowMs, subs: subs, atts: codes.length ? attemptMap_('', '') : {}, scoreMap: sisScoresMap_() };
@@ -561,7 +555,7 @@ function sisBuildClass_(classId, quarterId) {
   var students = [], scores = [], results = {}, bookings = [], totals = {}, usedSlots = {};
   var bookingsBy = {};
   bk.list.forEach(function (b) {
-    if (q.id !== 'year' && !(b._day >= q.start && b._day <= q.end)) return;
+    if (!(b._day >= q.start && b._day <= q.end)) return;
     (bookingsBy[b.email] = bookingsBy[b.email] || []).push(b);
   });
   roster.forEach(function (email) {
@@ -588,16 +582,17 @@ function sisBuildClass_(classId, quarterId) {
     slots.push({ id: String(s.id), tutorEmail: normEmail_(s.tutor_email), start: String(s.start || ''), end: String(s.end || ''), location: String(s.location || ''), title: String(s.title || '') });
   }
   slots.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
-  return { result: 'success', version: ver, generatedAt: new Date().toISOString(), quarter: q.id, class: { id: cls.id, name: cls.name, period: cls.period },
+  return { result: 'success', version: ver, generatedAt: new Date().toISOString(), term: q, class: { id: cls.id, name: cls.name, period: cls.period },
     settings: settings, items: items, assignments: ci.assignments, students: students, scores: scores, slots: slots, bookings: bookings, attendanceTotals: totals, results: results };
 }
 
-// The cached staff payload of one class and quarter under the current version stamp.
-function sisClassPayload_(classId, quarterId) {
-  var key = 'sis:class:' + classId + ':' + quarterId + ':' + sisVersion_();
+// The cached staff payload of one class and the active term under the current version stamp.
+function sisClassPayload_(classId) {
+  var t = sisTermOut_(sisSettings_());
+  var key = 'sis:class:' + classId + ':' + t.id + ':' + sisVersion_();
   var hit = sisCacheGet_(key, SIS_CLASS_SPEC_);
-  if (hit) return hit;
-  var p = sisBuildClass_(classId, quarterId);
+  if (hit) { hit.term = t; return hit; } // status and daysLeft move with the date, not with the version stamp
+  var p = sisBuildClass_(classId);
   sisCachePut_(key, p, SIS_CLASS_SPEC_);
   return p;
 }
@@ -655,14 +650,15 @@ function sisProjectStudent_(payload, email) {
   var cls = {
     class: sisPick_(payload.class, ['id', 'name', 'period']),
     settings: { categories: payload.settings.categories.map(function (c) { return sisPick_(c, ['id', 'group', 'name', 'weight', 'order']); }),
-      quarters: payload.settings.quarters.map(function (q) { return sisPick_(q, ['id', 'name', 'start', 'end']); }), missingZero: payload.settings.missingZero },
-    items: payload.items.filter(function (i) { return visible[i.id]; }).map(function (i) { return sisPick_(i, ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'quarter']); }),
+      terms: payload.settings.terms.map(function (t) { return sisPick_(t, ['id', 'label', 'start', 'end']); }), term: payload.settings.term, missingZero: payload.settings.missingZero },
+    items: payload.items.filter(function (i) { return visible[i.id]; }).map(function (i) { return sisPick_(i, ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source']); }),
     scores: mine.map(function (r) { return sisPick_(r, ['itemId', 'status', 'points', 'code', 'comment', 'submittedAt', 'late', 'updatedAt']); }),
     accommodations: (student.accommodations || []).map(function (a) { return sisPick_(a, ['testCode', 'extraTime', 'extraAttempts', 'reducedChoices', 'readAloud', 'extensionUntil']); }),
     slots: slots,
     bookings: myBookings.map(function (b) { return sisPick_(b, ['id', 'slotId', 'status', 'attendance', 'topic']); }),
     attendanceTotals: sisPick_(payload.attendanceTotals[email] || { present: 0, late: 0, absent: 0, cancelled: 0 }, ['present', 'late', 'absent', 'cancelled']),
-    nextSession: next
+    nextSession: next,
+    term: payload.term
   };
   var res = payload.results[email] || null;
   if (res) res = { overall: sisPick_(res.overall, ['percent', 'letter', 'display']), categories: res.categories.map(function (c) { return sisPick_(c, ['id', 'counted', 'earned', 'possible', 'active', 'percent', 'display', 'letter']); }), missing: res.missing };
@@ -678,7 +674,8 @@ function sisPrepare_() { sisSyncItems_(); }
 function sisGetSettings_() {
   sisPrepare_();
   var needs = sisItemsAll_().filter(function (i) { return !i.categoryId; }).length;
-  return { result: 'success', settings: sisSettings_(), needsCategoryCount: needs, version: sisVersion_() };
+  var st = sisSettings_();
+  return { result: 'success', settings: st, term: sisTermOut_(st), needsCategoryCount: needs, version: sisVersion_() };
 }
 
 function sisGetItems_() {
@@ -696,7 +693,7 @@ function sisGetItems_() {
   });
   var tests = {};
   var list = sisItemsAll_().map(function (it) {
-    var o = sisItemOut_(it, settings);
+    var o = sisItemOut_(it);
     if (it.source === 'cw') {
       var cs = perCode[it.cwKey] || {}, ids = Object.keys(cs);
       if (!(it.cwKey in tests)) tests[it.cwKey] = readTest_(it.cwKey);
@@ -704,7 +701,6 @@ function sisGetItems_() {
       if (pts !== null) o.pointsPossible = pts;
       if (ids.length) { var a = cs[ids[0]]; o.assignedAt = a.opensAt || a.publishAt || a.createdAt || o.assignedAt; o.dueAt = a.dueAt || o.dueAt; }
       o.released = true;
-      o.quarter = sisQuarterIdFor_(settings, o.dueAt);
       o.classCount = ids.length;
     } else o.classCount = classes.length;
     o.needsCategory = !o.categoryId;
@@ -719,12 +715,10 @@ function sisGetClass_(body) {
   var classId = String(body.classId || '').trim();
   if (!classId) return sisErr_('bad_request');
   var settings = sisSettings_();
-  var q = sisQuarterArg_(settings, body.quarter);
-  if (!q) return sisErr_('bad_request');
   if (!sisClassById_(classId)) return sisErr_('not_found');
   if (body.sinceVersion && String(body.sinceVersion) === sisVersion_()) return { result: 'success', unchanged: true, version: sisVersion_() };
   sisPrepare_();
-  return sisClassPayload_(classId, q.id);
+  return sisClassPayload_(classId);
 }
 
 function sisGetStudent_(body) {
@@ -734,9 +728,9 @@ function sisGetStudent_(body) {
   var classId = String(body.classId || '').trim();
   var list = classesCached_().filter(function (c) { return c.emails.indexOf(email) >= 0 && (!classId || c.id === classId); });
   if (!list.length) return sisErr_('not_found');
-  var out = { result: 'success', version: sisVersion_(), student: null, classes: [] };
+  var out = { result: 'success', version: sisVersion_(), term: sisTermOut_(sisSettings_()), student: null, classes: [] };
   list.forEach(function (c) {
-    var p = sisClassPayload_(c.id, 'year');
+    var p = sisClassPayload_(c.id);
     var s = p.students.filter(function (x) { return x.email === email; })[0];
     if (!out.student) out.student = { email: s.email, name: s.name, picture: s.picture };
     var mine = p.bookings.filter(function (b) { return b.email === email; });
@@ -746,7 +740,7 @@ function sisGetStudent_(body) {
     res[email] = p.results[email];
     var tot = {};
     tot[email] = p.attendanceTotals[email];
-    out.classes.push({ result: 'success', version: p.version, generatedAt: p.generatedAt, quarter: p.quarter, class: p.class, settings: p.settings, items: p.items, assignments: p.assignments,
+    out.classes.push({ result: 'success', version: p.version, generatedAt: p.generatedAt, term: p.term, class: p.class, settings: p.settings, items: p.items, assignments: p.assignments,
       students: [s], scores: p.scores.filter(function (r) { return r.email === email; }), slots: p.slots.filter(function (x) { return used[x.id]; }), bookings: mine,
       attendanceTotals: tot, results: res });
   });
@@ -754,17 +748,15 @@ function sisGetStudent_(body) {
 }
 
 function sisHome_(body) {
-  var settings = sisSettings_();
-  var q = sisQuarterArg_(settings, body.quarter);
-  if (!q) return sisErr_('bad_request');
+  var q = sisTermOut_(sisSettings_());
   sisPrepare_();
   var key = 'sis:home:' + q.id + ':' + sisVersion_();
   var hit = sisCacheGet_(key, SIS_PLAIN_SPEC_);
-  if (hit) return hit;
+  if (hit) { hit.term = q; return hit; }
   var win = csWindow_();
   var classes = [], attention = [];
   classesCached_().forEach(function (c) {
-    var p = sisClassPayload_(c.id, q.id);
+    var p = sisClassPayload_(c.id);
     var sum = 0, n = 0, missing = 0, week = 0;
     var slotDay = {};
     p.slots.forEach(function (s) { slotDay[s.id] = sisDay_(s.start); });
@@ -784,20 +776,18 @@ function sisHome_(body) {
     var avg = n ? Math.floor(sum / n * 100) / 100 : null;
     classes.push({ id: c.id, name: c.name, period: c.period, students: p.students.length, average: { percent: avg, letter: avg === null ? null : sisLetterFor_(avg) }, missing: missing, tutoringThisWeek: week });
   });
-  var out = { result: 'success', version: sisVersion_(), classes: classes, needsCategoryCount: sisItemsAll_().filter(function (i) { return !i.categoryId; }).length, attention: attention.slice(0, 200) };
+  var out = { result: 'success', version: sisVersion_(), term: q, classes: classes, needsCategoryCount: sisItemsAll_().filter(function (i) { return !i.categoryId; }).length, attention: attention.slice(0, 200) };
   sisCachePut_(key, out, SIS_PLAIN_SPEC_);
   return out;
 }
 
 function sisMyRecord_(body, who) {
-  var settings = sisSettings_();
-  var q = sisQuarterArg_(settings, body.quarter);
-  if (!q) return sisErr_('bad_request');
+  var q = sisTermOut_(sisSettings_());
   sisPrepare_();
   var email = who.email;
-  var out = { result: 'success', version: sisVersion_(), generatedAt: new Date().toISOString(), quarter: q.id, student: { email: email, name: who.name || '', picture: '' }, classes: [], results: {} };
+  var out = { result: 'success', version: sisVersion_(), generatedAt: new Date().toISOString(), term: q, student: { email: email, name: who.name || '', picture: '' }, classes: [], results: {} };
   classesOfEmail_(email).forEach(function (c) {
-    var p = sisClassPayload_(c.id, q.id);
+    var p = sisClassPayload_(c.id);
     var pr = sisProjectStudent_(p, email);
     out.classes.push(pr.cls);
     if (pr.result) out.results[c.id] = pr.result;
@@ -822,8 +812,8 @@ function sisCleanTagIds_(raw) {
 }
 function sisTrunc2_(x) { return Math.floor(x * 100 + 1e-9) / 100; }
 
-function sisBuildTopic_(classId, quarterId, tagIds) {
-  var cp = sisClassPayload_(classId, quarterId);
+function sisBuildTopic_(classId, tagIds) {
+  var cp = sisClassPayload_(classId);
   var tagMap = tagMap_(readTagRows_());
   var topics = [], topicIds = [];
   tagIds.forEach(function (id) {
@@ -835,7 +825,7 @@ function sisBuildTopic_(classId, quarterId, tagIds) {
   var itemOf = {}, asgOf = {};
   cp.items.forEach(function (i) { itemOf[i.id] = i; });
   cp.assignments.forEach(function (a) { asgOf[a.itemId] = a; });
-  // linked items in this class and quarter, with the test questions each topic picks
+  // linked items in this class and term, with the test questions each topic picks
   var plan = [], codes = [];
   cp.items.forEach(function (it) {
     if (it.source !== 'cw' || !asgOf[it.id]) return;
@@ -927,14 +917,15 @@ function sisBuildTopic_(classId, quarterId, tagIds) {
     });
     return { email: s.email, name: s.name, rows: rows, totals: totals };
   });
-  return { result: 'success', version: sisVersion_(), generatedAt: new Date().toISOString(), class: cp.class, quarter: cp.quarter, topics: topics, students: students };
+  return { result: 'success', version: sisVersion_(), generatedAt: new Date().toISOString(), class: cp.class, term: cp.term, topics: topics, students: students };
 }
 
-function sisTopicPayload_(classId, quarterId, tagIds) {
-  var key = 'sis:topic:' + classId + ':' + quarterId + ':' + tagIds.slice().sort().join(',') + ':' + sisVersion_();
+function sisTopicPayload_(classId, tagIds) {
+  var t = sisTermOut_(sisSettings_());
+  var key = 'sis:topic:' + classId + ':' + t.id + ':' + tagIds.slice().sort().join(',') + ':' + sisVersion_();
   var hit = sisCacheGet_(key, SIS_TOPIC_SPEC_);
-  if (hit) return hit;
-  var p = sisBuildTopic_(classId, quarterId, tagIds);
+  if (hit) { hit.term = t; return hit; }
+  var p = sisBuildTopic_(classId, tagIds);
   sisCachePut_(key, p, SIS_TOPIC_SPEC_);
   return p;
 }
@@ -943,11 +934,9 @@ function sisTopicReport_(body) {
   var classId = String(body.classId || '').trim();
   var tagIds = sisCleanTagIds_(body.tagIds);
   if (!classId || !tagIds) return sisErr_('bad_request');
-  var q = sisQuarterArg_(sisSettings_(), body.quarter);
-  if (!q) return sisErr_('bad_request');
   if (!sisClassById_(classId)) return sisErr_('not_found');
   sisPrepare_();
-  var p = sisTopicPayload_(classId, q.id, tagIds);
+  var p = sisTopicPayload_(classId, tagIds);
   var email = normEmail_(body.email);
   if (!email) return p;
   var mine = p.students.filter(function (s) { return s.email === email; });
@@ -961,15 +950,13 @@ function sisTopicReport_(body) {
 function sisMyTopicReport_(body, who) {
   var tagIds = sisCleanTagIds_(body.tagIds);
   if (!tagIds) return sisErr_('bad_request');
-  var q = sisQuarterArg_(sisSettings_(), body.quarter);
-  if (!q) return sisErr_('bad_request');
   sisPrepare_();
   var email = who.email;
   var mine = classesOfEmail_(email);
   if (!mine.length) return sisErr_('not_found');
   var want = String(body.classId || '');
   var cls = mine.filter(function (c) { return c.id === want; })[0] || mine[0];
-  var p = sisTopicPayload_(cls.id, q.id, tagIds);
+  var p = sisTopicPayload_(cls.id, tagIds);
   var s = p.students.filter(function (x) { return x.email === email; })[0];
   if (!s) return sisErr_('not_found');
   var rows = s.rows.filter(function (r) { return r.released && r.status !== 'notReleased'; }).map(function (r) {
@@ -982,7 +969,7 @@ function sisMyTopicReport_(body, who) {
     var t = s.totals[tid];
     totals[tid] = { overall: sisPick_(t.overall, ['percent', 'letter', 'display']), categories: t.categories.map(function (c) { return sisPick_(c, ['id', 'counted', 'earned', 'possible', 'active', 'percent', 'display', 'letter']); }), missing: t.missing };
   }
-  return { result: 'success', version: p.version, generatedAt: p.generatedAt, class: sisPick_(p.class, ['id', 'name', 'period']), quarter: p.quarter,
+  return { result: 'success', version: p.version, generatedAt: p.generatedAt, class: sisPick_(p.class, ['id', 'name', 'period']), term: p.term,
     topics: p.topics.map(function (t) { return sisPick_(t, ['tagId', 'name', 'color', 'description']); }), students: [{ email: email, name: s.name, rows: rows, totals: totals }] };
 }
 
@@ -997,8 +984,8 @@ function sisValidDate_(s) {
 }
 
 function sisSaveGradebook_(body, auth) {
-  var cats = body.categories, qs = body.quarters;
-  if (!Array.isArray(cats) || !Array.isArray(qs)) return sisErr_('bad_request');
+  var cats = body.categories;
+  if (!Array.isArray(cats)) return sisErr_('bad_request');
   if (cats.length > 30) return sisErr_('bad_request');
   var seen = {}, total = 0, outCats = [];
   for (var i = 0; i < cats.length; i++) {
@@ -1011,27 +998,36 @@ function sisSaveGradebook_(body, auth) {
     outCats.push({ id: id, group: String(c.group || '').trim().slice(0, 60), name: name, weight: w, order: Math.floor(num_(c.order, i + 1)) });
   }
   if (total !== 10000) return sisErr_('weights_not_100');
-  if (!qs.length || qs.length > 8) return sisErr_('quarters_invalid');
-  var qSeen = {}, outQs = [];
-  for (var j = 0; j < qs.length; j++) {
-    var q = qs[j] || {};
-    var qid = String(q.id == null ? '' : q.id).toLowerCase(), qs0 = String(q.start == null ? '' : q.start), qe = String(q.end == null ? '' : q.end);
-    if (!/^[a-z0-9_-]{1,20}$/.test(qid) || qid === 'year' || qSeen[qid] || !sisValidDate_(qs0) || !sisValidDate_(qe) || qe < qs0) return sisErr_('quarters_invalid');
-    qSeen[qid] = true;
-    outQs.push({ id: qid, name: String(q.name || qid).trim().slice(0, 40), start: qs0, end: qe });
+  var termSel = null, outTs = null;
+  if (body.term !== undefined && body.term !== null) {
+    termSel = String(body.term).toLowerCase();
+    if (termSel !== '' && termSel !== 's1' && termSel !== 's2') return sisErr_('bad_request');
   }
-  var sorted = outQs.slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-  for (var k = 1; k < sorted.length; k++) if (sorted[k].start <= sorted[k - 1].end) return sisErr_('quarters_invalid');
+  if (body.terms !== undefined && body.terms !== null) {
+    var ts = body.terms;
+    if (!Array.isArray(ts) || !ts.length || ts.length > 4) return sisErr_('terms_invalid');
+    var tSeen = {};
+    outTs = [];
+    for (var j = 0; j < ts.length; j++) {
+      var t = ts[j] || {};
+      var tid = String(t.id == null ? '' : t.id).toLowerCase(), ts0 = String(t.start == null ? '' : t.start), te = String(t.end == null ? '' : t.end);
+      if (!/^[a-z0-9_-]{1,20}$/.test(tid) || tSeen[tid] || !sisValidDate_(ts0) || !sisValidDate_(te) || te <= ts0) return sisErr_('terms_invalid');
+      tSeen[tid] = true;
+      outTs.push({ id: tid, label: String(t.label || t.name || tid).trim().slice(0, 40), start: ts0, end: te });
+    }
+    var sorted = outTs.slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    for (var k = 1; k < sorted.length; k++) if (sorted[k].start <= sorted[k - 1].end) return sisErr_('terms_invalid');
+  }
   outCats.sort(function (a, b) { return a.order - b.order; });
   var missingZero = body.missingZero !== false;
   return withLock_(function () {
     var rows = sisRead_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS).filter(function (r) { return String(r.id) === 'main'; });
     var old = sisSettings_();
     var row = rows[0] || { id: 'main' };
-    row.categoriesJson = JSON.stringify(outCats); row.quartersJson = JSON.stringify(outQs); row.missingZero = missingZero;
+    row.categoriesJson = JSON.stringify(outCats); row.termsJson = JSON.stringify(outTs || old.terms); row.term = termSel === null ? old.term : termSel; row.missingZero = missingZero;
     row.updatedBy = text_(sisBy_(auth)); row.updatedAt = new Date();
     sisWrite_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS, row);
-    sisAudit_(auth, 'sisSaveGradebook', 'gradebook', old.categories.length + ' categories, ' + old.quarters.length + ' quarters', outCats.length + ' categories, ' + outQs.length + ' quarters', '');
+    sisAudit_(auth, 'sisSaveGradebook', 'gradebook', old.categories.length + ' categories, term ' + (old.term || 'by date'), outCats.length + ' categories, term ' + (termSel === null ? old.term : termSel || 'by date'), '');
     appendLog_(auth, 'sisSaveGradebook', 'gradebook', outCats.length + ' categories');
     var ver = sisBump_();
     return { result: 'success', settings: sisSettings_(), version: ver };
@@ -1054,11 +1050,11 @@ function sisSaveItem_(body, auth) {
       for (var i = 0; i < body.ids.length; i++) if (!by[String(body.ids[i])]) return sisErr_('not_found');
       body.ids.forEach(function (id) {
         var it = by[String(id)], was = it.categoryId;
-        if (was === cat) { out.push(sisItemOut_(it, settings)); return; }
+        if (was === cat) { out.push(sisItemOut_(it)); return; }
         it.categoryId = cat;
         sisWriteItem_(it);
         sisAudit_(auth, 'sisSaveItem', it.id, JSON.stringify({ categoryId: was }), JSON.stringify({ categoryId: cat }), '');
-        out.push(sisItemOut_(it, settings));
+        out.push(sisItemOut_(it));
       });
       appendLog_(auth, 'sisSaveItem', 'bulk', body.ids.length + ' items -> ' + cat);
       return { result: 'success', items: out, version: sisBump_() };
@@ -1104,7 +1100,7 @@ function sisSaveItem_(body, auth) {
     sisWriteItem_(it);
     sisAudit_(auth, 'sisSaveItem', it.id, existing ? JSON.stringify(before) : '', JSON.stringify({ categoryId: it.categoryId, title: it.title, pointsPossible: it.pointsPossible, dueAt: it.dueAt, released: it.released }), existing ? '' : 'created');
     appendLog_(auth, 'sisSaveItem', it.id, it.title);
-    return { result: 'success', item: sisItemOut_(it, settings), version: sisBump_() };
+    return { result: 'success', item: sisItemOut_(it), version: sisBump_() };
   });
 }
 
@@ -1136,7 +1132,7 @@ function sisWriteState_() {
 function sisCurrentRow_(st, item, email) {
   var found = st.classes.filter(function (c) { return c.emails.indexOf(email) >= 0; });
   if (!found.length) return { error: 'not_in_class' };
-  var out = sisItemOut_(item, st.settings), a = null;
+  var out = sisItemOut_(item), a = null;
   if (item.source === 'cw') {
     for (var i = 0; i < found.length && !a; i++) {
       for (var j = 0; j < st.assignments.length; j++) {

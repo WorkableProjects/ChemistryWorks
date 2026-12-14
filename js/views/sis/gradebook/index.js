@@ -1,5 +1,5 @@
 // ChemSIS Gradebook page, read-only (Phase 5). Plan: docs/v9-sis-ui-plan.md 7.3, 7.4, 7.6, 8.2, 9.
-// Page contract: `mount(root, ctx)`; ctx = { api(action, body), classId, quarter, classes, quarters, settings, go(page, params),
+// Page contract: `mount(root, ctx)`; ctx = { api(action, body), classId, term, classes, settings, go(page, params),
 // setStatus(state, msg), onChange(fn), setHeader?({ meta }) }. The shell owns the title, the meta line and the loading / empty /
 // error / offline / denied frames; this file fills `root` with the filter bar, the grid (phones: cards) and the legend.
 // Returns a cleanup function. Styles: css/sis.css `/* grid */` (loaded by the shell).
@@ -24,7 +24,7 @@ function classify(e) {
 const timeText = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 
 export async function mount(root, ctx) {
-  let classId = ctx.classId, quarter = ctx.quarter;
+  let classId = ctx.classId;
   let model = null, alive = true, loadSeq = 0, fb = null, laidOut = false;
   const filters = emptyFilters();
   const view = { ...loadView(), sort: 'name' };
@@ -45,7 +45,7 @@ export async function mount(root, ctx) {
   mountNodes(root, h('section', { class: 'sis-gb', 'aria-label': GB.title, dataset: { testid: 'sis-gradebook' } }, skip, ownMeta, barHost, body));
   const focusGrid = () => { if (mq.matches) cards.el.querySelector('.sis-card__head')?.focus(); else grid.focus(); };
 
-  const qLabel = () => { const q = (ctx.quarters || []).find((x) => x && x.id === quarter); return (q && (q.label || q.name)) || (quarter === 'year' ? 'the year' : String(quarter).toUpperCase()); };
+  const termLabel = () => (ctx.term && ctx.term.label) || 'this semester';
 
   // ---------- render ----------
   function fit() {
@@ -90,7 +90,7 @@ export async function mount(root, ctx) {
 
   // ---------- loading ----------
   async function fetchRecord(since) {
-    const reply = await ctx.api('sisGetClass', { classId, quarter, ...(since ? { sinceVersion: since } : {}) });
+    const reply = await ctx.api('sisGetClass', { classId, ...(since ? { sinceVersion: since } : {}) });
     if (!reply || reply.result === 'error') throw Object.assign(new Error((reply && reply.error) || 'error'), { code: reply && reply.error, offline: !!(reply && reply.offline) });
     return reply;
   }
@@ -105,10 +105,10 @@ export async function mount(root, ctx) {
       if (fb) { fb.destroy(); fb = null; }
       laidOut = false;
       if (!model.cols.length) {
-        const E = GB.empty(qLabel());
+        const E = GB.empty(termLabel());
         barHost.replaceChildren(); body.replaceChildren();
         setMeta(GB.meta(model.rows.length, 0, timeText(model.generatedAt)));
-        ctx.setStatus('empty', { title: E.body, body: E.why, action: { label: E.action, onClick: () => ctx.go('assignments', { class: classId, quarter }) } });
+        ctx.setStatus('empty', { title: E.body, body: E.why, action: { label: E.action, onClick: () => ctx.go('assignments', { class: classId }) } });
         return;
       }
       layout();
@@ -141,9 +141,9 @@ export async function mount(root, ctx) {
   const onResize = () => fit();
   window.addEventListener('resize', onResize);
 
-  // The shell has already updated ctx.classId / ctx.quarter. (It may also pass the new values.)
+  // The shell has already updated ctx.classId. (It may also pass the new value.)
   ctx.onChange((next) => {
-    classId = (next && next.classId) || ctx.classId; quarter = (next && next.quarter) || ctx.quarter;
+    classId = (next && next.classId) || ctx.classId;
     filters.q = ''; filters.attention = false; filters.missingOnly = false; filters.categories = []; view.sort = 'name';
     load();
   });

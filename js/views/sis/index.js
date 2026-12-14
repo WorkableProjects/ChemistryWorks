@@ -1,26 +1,28 @@
-// ChemSIS staff shell (view `sis`): top bar with the command bar (class and quarter), an icon rail, one page at a time.
-// Route: ?admin=true&app=sis&page=<home|gradebook|assignments|tutoring|students|reports|setup>&class=<id>&quarter=<q1..q4|year>
-// (class and quarter are restored from the URL on load and written back on every change).
+// ChemSIS staff shell (view `sis`): top bar with the command bar (class picker and the grading-period indicator), an icon rail, one page at a time.
+// Route: ?admin=true&app=sis&page=<home|gradebook|assignments|tutoring|students|reports|setup>&class=<id>
+// (the class is restored from the URL on load and written back on every change). One sheet = one semester: the grading period comes
+// from the backend (settings.term, else the date), is shown read-only in the command bar, and is not part of the URL.
 //
 // PAGE CONTRACT. Each page is a module exporting `async function mount(root, ctx)` that may return a cleanup function:
 //   js/views/sis/pages/<page>.js  (the gradebook is js/views/sis/gradebook/index.js)
 // The shell owns the h1, the meta line, the page actions, the skeleton / empty / error frames and the footer; the page fills `root`.
-//   ctx = { api(action, body) -> Promise<reply>, classId, quarter, classes, quarters, settings, params, go(page, params), setStatus(state, msg),
+//   ctx = { api(action, body) -> Promise<reply>, classId, term, classes, settings, params, go(page, params), setStatus(state, msg),
 //           onChange(fn), setHeader({ title?, meta?, actions? }), setNeedsCategory(n) }
 //   classId   '' on an all-classes page (Home, Students, Reports) when "All classes" is picked; always a class id on the others.
-//   quarter   'q1'..'q4' or 'year'.  quarters = [{ id, label, start, end }] (no 'year').  params = page-owned extras from the URL.
+//   term      { id, label, start, end, status: 'upcoming'|'current'|'ended', daysLeft } (the sheet's semester).  params = page-owned extras.
 //   setStatus('loading'|'empty'|'error'|'offline'|'denied'|'ready', msg?)  msg: string or { title, body, action: { label, onClick }, retry }.
-//   onChange(fn): class or quarter changed. ctx.classId / ctx.quarter are already updated. With no handler the page is re-mounted.
+//   onChange(fn): the class changed. ctx.classId is already updated. With no handler the page is re-mounted.
 //   If the page renders its own <h1> the shell's header is hidden.
-// Contract testids: sis-root, sis-top, sis-menu, sis-rail, sis-nav-<page>, sis-badge-assignments, sis-class, sis-quarter-<id>,
-// sis-quarter-select, sis-apps, sis-title, sis-meta, sis-footer, sis-scrim, sis-cmd-toggle.
+// Contract testids: sis-root, sis-top, sis-menu, sis-rail, sis-nav-<page>, sis-badge-assignments, sis-class, sis-term,
+// sis-term-name, sis-term-status, sis-apps, sis-title, sis-meta, sis-footer, sis-scrim, sis-cmd-toggle.
 
 import { h, mount, icon, themeControl, toast } from '../../ui.js';
 import { applyRole } from '../../lib/theme.js';
 import { SHELL, COPY } from './copy.js';
 import { makeStaffApi } from './api.js';
 import { pageFrame } from './parts/frame.js';
-import { PAGES, ALL_CLASSES_PAGES, NO_CLASS_PAGES, NO_QUARTER_PAGES, readRoute, buildSearch, defaultQuarter, notStarted } from './route.js';
+import { PAGES, ALL_CLASSES_PAGES, NO_CLASS_PAGES, readRoute, buildSearch } from './route.js';
+import { termIndicator, setTerm } from './parts/term.js';
 
 export const styles = ['scheduler', 'sis'];
 
@@ -43,8 +45,8 @@ export function render(host, appCtx, params = {}) {
   applyRole('admin');
   const api = makeStaffApi({ gasUrl: appCtx.config.GAS_WEB_APP_URL });
   const route = readRoute(`?${new URLSearchParams(Object.entries(params || {}).filter(([, v]) => v != null)).toString()}`);
-  const state = { page: route.page, classId: route.classId, quarter: route.quarter, extra: route.extra };
-  let classes = [], quarters = [], settings = null, needs = 0;
+  const state = { page: route.page, classId: route.classId, extra: route.extra };
+  let classes = [], term = null, settings = null, needs = 0;
   let sideOpen = false, alive = true, ready = false;
   let mountSeq = 0, cleanup = null, handlers = [], pctx = null, headerObserver = null;
 
@@ -59,12 +61,10 @@ export function render(host, appCtx, params = {}) {
 
   // ----- command bar -----
   const classSel = h('select', { class: 'cs-select sis-cmd__class', id: 'sis-class', dataset: { testid: 'sis-class' }, on: { change: () => pickClass(classSel.value) } });
-  const quarterSeg = h('div', { class: 'seg sis-cmd__seg', role: 'group', 'aria-label': SHELL.quarterLabel, dataset: { testid: 'sis-quarters' } });
-  const quarterSel = h('select', { class: 'cs-select sis-cmd__qsel', id: 'sis-quarter', 'aria-label': SHELL.quarterLabel, dataset: { testid: 'sis-quarter-select' }, on: { change: () => pickQuarter(quarterSel.value) } });
   const classField = h('div', { class: 'sis-cmd__field' }, h('label', { class: 'sr-only', for: 'sis-class' }, SHELL.classLabel), classSel);
-  const quarterField = h('div', { class: 'sis-cmd__field sis-cmd__field--q' }, quarterSeg, quarterSel);
-  const cmd = h('div', { class: 'sis-cmd', role: 'group', 'aria-label': SHELL.classAndQuarter, id: 'sis-cmd', dataset: { testid: 'sis-cmd' } }, classField, quarterField);
-  const cmdToggle = h('button', { type: 'button', class: 'sis-icon sis-cmdtoggle', 'aria-expanded': 'false', 'aria-controls': 'sis-cmd', 'aria-label': SHELL.classAndQuarter, title: SHELL.classAndQuarter,
+  const termEl = termIndicator(null);
+  const cmd = h('div', { class: 'sis-cmd', role: 'group', 'aria-label': SHELL.classAndTerm, id: 'sis-cmd', dataset: { testid: 'sis-cmd' } }, classField, termEl);
+  const cmdToggle = h('button', { type: 'button', class: 'sis-icon sis-cmdtoggle', 'aria-expanded': 'false', 'aria-controls': 'sis-cmd', 'aria-label': SHELL.classAndTerm, title: SHELL.classAndTerm,
     dataset: { testid: 'sis-cmd-toggle' }, on: { click: () => { const open = !root.classList.contains('sis--cmd-open'); root.classList.toggle('sis--cmd-open', open); cmdToggle.setAttribute('aria-expanded', String(open)); } } },
   icon('filter', { size: 20 }));
 
@@ -106,8 +106,7 @@ export function render(host, appCtx, params = {}) {
     if (state.classId && classes.some((c) => c.id === state.classId)) return state.classId;
     return ALL_CLASSES_PAGES.has(page) ? '' : (classes[0]?.id || '');
   };
-  const quarterObj = () => quarters.find((q) => q.id === state.quarter) || null;
-  const searchFor = (page, extra = {}) => buildSearch({ page, classId: NO_CLASS_PAGES.has(page) ? '' : effectiveClass(page), quarter: NO_QUARTER_PAGES.has(page) ? '' : state.quarter, extra });
+  const searchFor = (page, extra = {}) => buildSearch({ page, classId: NO_CLASS_PAGES.has(page) ? '' : effectiveClass(page), extra });
   const writeUrl = () => { if (alive) history.replaceState(null, '', `${location.pathname}${searchFor(state.page, state.extra)}`); };
 
   function paintRail() {
@@ -130,13 +129,7 @@ export function render(host, appCtx, params = {}) {
       ...classes.map((c) => h('option', { value: c.id }, `${c.name} · ${COPY_period(c.period)}`)));
     classSel.value = cls;
     classField.hidden = NO_CLASS_PAGES.has(page);
-    quarterField.hidden = NO_QUARTER_PAGES.has(page);
-    const opts = [...quarters.map((q) => ({ id: q.id, label: q.label, ns: notStarted(q) })), { id: 'year', label: SHELL.year, ns: false }];
-    mount(quarterSeg, ...opts.map((o) => h('button', { type: 'button', class: 'seg__btn', 'aria-pressed': String(state.quarter === o.id), 'aria-label': SHELL.quarterOption(o.label, o.ns),
-      dataset: { testid: `sis-quarter-${o.id}` }, on: { click: () => pickQuarter(o.id) } }, o.label)));
-    mount(quarterSel, ...opts.map((o) => h('option', { value: o.id }, SHELL.quarterOption(o.label, o.ns))));
-    quarterSel.value = state.quarter;
-    cmdToggle.hidden = NO_CLASS_PAGES.has(page) && NO_QUARTER_PAGES.has(page);
+    setTerm(termEl, term);
   }
   const COPY_period = (p) => (p ? `Period ${p}` : 'No period');
 
@@ -154,9 +147,8 @@ export function render(host, appCtx, params = {}) {
   // ----- navigation -----
   function go(page, p = {}) {
     if (!PAGES.includes(page)) return;
-    const { class: c, quarter: q, ...extra } = p || {};
+    const { class: c, ...extra } = p || {};
     if (c !== undefined) state.classId = c;
-    if (q) state.quarter = String(q).toLowerCase();
     state.page = page;
     state.extra = extra;
     setSide(false);
@@ -166,16 +158,11 @@ export function render(host, appCtx, params = {}) {
     state.classId = id;
     afterPick();
   }
-  function pickQuarter(id) {
-    if (state.quarter === id) return;
-    state.quarter = id;
-    afterPick();
-  }
   function afterPick() {
     paintChrome();
     root.classList.remove('sis--cmd-open');
     cmdToggle.setAttribute('aria-expanded', 'false');
-    if (pctx) { pctx.classId = effectiveClass(state.page); pctx.quarter = state.quarter; }
+    if (pctx) { pctx.classId = effectiveClass(state.page); }
     if (handlers.length && pctx) { const hs = handlers.slice(); hs.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); } else mountPage();
   }
 
@@ -183,8 +170,8 @@ export function render(host, appCtx, params = {}) {
   function makeCtx(seq) {
     const live2 = () => alive && seq === mountSeq;
     const c = {
-      api, classes, quarters, settings, params: { ...state.extra },
-      classId: effectiveClass(state.page), quarter: state.quarter,
+      api, classes, term, settings, params: { ...state.extra },
+      classId: effectiveClass(state.page),
       go: (page, p) => { if (live2()) go(page, p); },
       setStatus(st, msg) {
         if (!live2()) return;
@@ -243,7 +230,7 @@ export function render(host, appCtx, params = {}) {
     }
   }
 
-  // ----- bootstrap: settings, class list, quarter -----
+  // ----- bootstrap: settings, class list, grading period -----
   async function bootstrap() {
     frame.setState('loading');
     const s = await api('sisGetSettings');
@@ -251,11 +238,10 @@ export function render(host, appCtx, params = {}) {
     if (s.result !== 'success') return failBoot(s);
     settings = s.settings;
     needs = Number(s.needsCategoryCount) || 0;
-    quarters = (settings.quarters || []).map((q) => ({ id: String(q.id).toLowerCase(), label: q.name || String(q.id).toUpperCase(), start: q.start, end: q.end }));
-    if (!(state.quarter === 'year' || quarters.some((q) => q.id === state.quarter))) state.quarter = defaultQuarter(quarters);
-    const hm = await api('sisHome', { quarter: state.quarter });
+    const hm = await api('sisHome');
     if (!alive) return;
     if (hm.result !== 'success') return failBoot(hm);
+    term = hm.term || s.term || null;
     classes = (hm.classes || []).map((c) => ({ id: c.id, name: c.name, period: c.period }));
     needs = Number(hm.needsCategoryCount) || needs;
     ready = true;

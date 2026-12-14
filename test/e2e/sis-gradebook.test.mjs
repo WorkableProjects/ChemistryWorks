@@ -1,5 +1,5 @@
 // ChemSIS Gradebook (Phase 5, read-only): the grid at ?admin=true&app=sis&page=gradebook, from the seed fixture.
-// Quarter switch, filters, keyboard navigation, frozen columns, phone cards at 360, performance budget, axe at 360/768/1366 x light/dark.
+// Grading-period indicator, filters, keyboard navigation, frozen columns, phone cards at 360, performance budget, axe at 360/768/1366 x light/dark.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,22 +14,21 @@ const F = JSON.parse(fs.readFileSync(new URL('../fixtures/sis/seed.json', import
 const CLASS = 'cl_fx0002';
 const rec = F.staff[CLASS];
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const itemsIn = (q) => rec.items.filter((i) => q === 'year' || i.quarter === q);
+const ALL = rec.items; // the sheet is one semester: every fixture item is due in it
 
-/** A ChemSIS staff backend on s.onGas: settings, home (class list) and the merged record filtered by quarter. */
+/** A ChemSIS staff backend on s.onGas: settings, home (class list) and the merged record of the sheet's one semester. */
 function backend(s, { failClass = false } = {}) {
   const calls = [];
   s.onGas = (b) => {
     if (!String(b.action).startsWith('sis')) return null;
     calls.push(b);
     switch (b.action) {
-      case 'sisGetSettings': return { result: 'success', settings: rec.settings, needsCategoryCount: 2, version: 'fx-1' };
-      case 'sisHome': return { result: 'success', version: 'fx-1', needsCategoryCount: 2, attention: [],
+      case 'sisGetSettings': return { result: 'success', settings: rec.settings, term: rec.term, needsCategoryCount: 2, version: 'fx-1' };
+      case 'sisHome': return { result: 'success', version: 'fx-1', term: rec.term, needsCategoryCount: 2, attention: [],
         classes: [{ id: CLASS, name: rec.class.name, period: rec.class.period, students: 36, average: { percent: null, letter: '' }, missing: 0, tutoringThisWeek: 0 }] };
       case 'sisGetClass': {
         if (failClass) return { result: 'error', error: 'server_error' };
-        const items = itemsIn(b.quarter), ids = new Set(items.map((i) => i.id));
-        return { ...rec, quarter: b.quarter, items, scores: rec.scores.filter((x) => ids.has(x.itemId)) };
+        return { ...rec };
       }
       default: return { result: 'success', version: 'fx-1' };
     }
@@ -37,10 +36,10 @@ function backend(s, { failClass = false } = {}) {
   return calls;
 }
 
-const route = (q = 'q2') => `/?admin=true&app=sis&page=gradebook&class=${CLASS}&quarter=${q}`;
-async function open(s, q = 'q2') {
+const route = (extra = '') => `/?admin=true&app=sis&page=gradebook&class=${CLASS}${extra}`;
+async function open(s, extra = '') {
   const calls = backend(s);
-  await s.page.goto(s.url + route(q));
+  await s.page.goto(s.url + route(extra));
   await s.page.locator(tid('sis-grid')).waitFor();
   await s.page.locator('.sis-grid__table tbody tr').first().waitFor();
   return calls;
@@ -61,15 +60,15 @@ async function axe(page, label) {
 test('grid renders the class: sticky structure, counts, no page scroll, first paint within budget', async () => {
   const s = await newSession(env, { viewport: { width: 1366, height: 800 } });
   try {
-    const calls = await open(s, 'q2');
+    const calls = await open(s);
     const { page } = s;
-    assert.deepEqual(calls.filter((c) => c.action === 'sisGetClass').map((c) => [c.classId, c.quarter]), [[CLASS, 'q2']]);
+    assert.deepEqual(calls.filter((c) => c.action === 'sisGetClass').map((c) => Object.keys(c).filter((k) => k !== 'idToken').sort()), [['action', 'classId']], 'no quarter or term in the request');
     assert.equal(await rowsShown(page), 36);
-    assert.equal(await colsShown(page), itemsIn('q2').length);
+    assert.equal(await colsShown(page), ALL.length);
     const table = page.locator('table[role="grid"]');
     assert.equal(await table.getAttribute('aria-readonly'), 'true');
     assert.equal(await table.getAttribute('aria-rowcount'), '38'); // 36 students + header + class average
-    assert.equal(await table.getAttribute('aria-colcount'), String(itemsIn('q2').length + 2));
+    assert.equal(await table.getAttribute('aria-colcount'), String(ALL.length + 2));
     assert.match(await table.getAttribute('aria-label'), /gradebook/i);
     assert.equal(await page.locator('.sis-grid__table tfoot tr').count(), 1);
     assert.match(await page.locator('.sis-grid__avglabel').textContent(), /Class average/);
@@ -119,20 +118,19 @@ test('Points is the default view; Percent and Both change the cells and are reme
   } finally { await s.close(); }
 });
 
-test('quarter switch reloads the class for that quarter and keeps the URL in step', async () => {
+test('the grading period is a read-only indicator; an old quarter= link is ignored and dropped from the URL', async () => {
   const s = await newSession(env, { viewport: { width: 1366, height: 800 } });
   try {
-    const calls = await open(s, 'q2');
+    const calls = await open(s, '&quarter=q1');
     const { page } = s;
-    assert.equal(await colsShown(page), 15);
-    await page.locator(tid('sis-quarter-q1')).click();
-    await page.waitForFunction(() => document.querySelectorAll('.sis-grid__table thead th.sis-grid__head').length === 2);
-    assert.deepEqual(await page.locator('.sis-grid__head').evaluateAll((els) => els.map((e) => e.dataset.col)), ['it_atoms', 'it_unit1']);
-    assert.ok(calls.some((c) => c.action === 'sisGetClass' && c.quarter === 'q1'));
-    assert.match(page.url(), /quarter=q1/);
+    assert.equal(await colsShown(page), 17, 'every item of the semester, whatever the old link said');
     assert.equal(await rowsShown(page), 36);
-    await page.locator(tid('sis-quarter-year')).click();
-    await page.waitForFunction(() => document.querySelectorAll('.sis-grid__table thead th.sis-grid__head').length === 17);
+    assert.deepEqual(calls.filter((c) => c.action === 'sisGetClass').map((c) => c.quarter), [undefined]);
+    assert.equal(new URL(page.url()).searchParams.get('quarter'), null);
+    assert.equal((await page.locator(tid('sis-term-name')).textContent()).trim(), 'Semester 1 · Aug 6 – Dec 18');
+    assert.equal((await page.locator(tid('sis-term-status')).textContent()).trim(), 'Current · 6 days left');
+    assert.equal(await page.locator(tid('sis-term')).getAttribute('aria-label'), 'Grading period: Semester 1, August 6 to December 18, current, 6 days left');
+    assert.equal(await page.locator(tid('sis-quarters')).count(), 0);
     assert.equal(s.errors.length, 0, s.errors.join('\n'));
   } finally { await s.close(); }
 });
@@ -140,7 +138,7 @@ test('quarter switch reloads the class for that quarter and keeps the URL in ste
 test('filters: search, Needs attention, Missing only, Category; Filtered chip, count, live region and Clear all', async () => {
   const s = await newSession(env, { viewport: { width: 1366, height: 800 } });
   try {
-    await open(s, 'year');
+    await open(s);
     const { page } = s;
     const count = page.locator(tid('sis-count')), chip = page.locator(tid('sis-filtered-chip')), live = page.locator(tid('sis-gb-live'));
     assert.equal((await count.textContent()).trim(), '36 of 36 students');
@@ -198,7 +196,7 @@ test('filters: search, Needs attention, Missing only, Category; Filtered chip, c
 test('sort: Overall lowest first and an item column puts Missing first', async () => {
   const s = await newSession(env, { viewport: { width: 1366, height: 800 } });
   try {
-    await open(s, 'year');
+    await open(s);
     const { page } = s;
     await page.locator(tid('sis-view-sort')).selectOption('item:it_unit1');
     assert.equal(await page.locator('.sis-grid__head[data-col="it_unit1"]').getAttribute('aria-sort'), 'ascending');
@@ -216,7 +214,7 @@ test('sort: Overall lowest first and an item column puts Missing first', async (
 test('keyboard: one tab stop, arrows, Home/End, Page keys, Ctrl+Home/End, "/" to search, Tab leaves the grid', async () => {
   const s = await newSession(env, { viewport: { width: 1366, height: 800 } });
   try {
-    await open(s, 'q2');
+    await open(s);
     const { page } = s;
     const last = (await rowsShown(page)) - 1, lastCol = (await colsShown(page)) + 1;
     await page.locator('td[data-r="0"][data-c="2"]').click();
@@ -249,12 +247,14 @@ test('keyboard: one tab stop, arrows, Home/End, Page keys, Ctrl+Home/End, "/" to
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => !document.activeElement.closest('.sis-grid')), true);
     await page.keyboard.press('Shift+Tab');
+    await page.waitForFunction(() => document.activeElement?.dataset?.r != null); // focus re-enters from the document edge
     assert.deepEqual(await activePos(page), [2, 4]); // re-enters at the remembered cell
     // Question mark opens the shortcuts dialog; Escape closes it and focus returns to the cell.
     await page.keyboard.press('?');
     await page.locator(tid('sis-shortcuts-modal')).waitFor();
     await page.keyboard.press('Escape');
     await page.locator(tid('sis-shortcuts-modal')).waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.activeElement?.dataset?.r != null); // focus returns to the cell
     assert.deepEqual(await activePos(page), [2, 4]);
     assert.equal(s.errors.length, 0, s.errors.join('\n'));
   } finally { await s.close(); }
@@ -264,7 +264,7 @@ for (const width of [1366, 768]) {
   test(`frozen columns and header stay put while the grid scrolls inside its own box (${width})`, async () => {
     const s = await newSession(env, { viewport: { width, height: 700 } });
     try {
-      await open(s, 'year');
+      await open(s);
       const { page } = s;
       const box = (sel) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width }; });
       const scroll = '.sis-grid__scroll';
@@ -304,7 +304,7 @@ test('phone (360): the grid becomes student cards, nothing scrolls sideways, car
   const s = await newSession(env, { viewport: { width: 360, height: 740 } });
   try {
     backend(s);
-    await s.page.goto(s.url + route('q2'));
+    await s.page.goto(s.url + route());
     const { page } = s;
     await page.locator(tid('sis-cards')).waitFor();
     assert.equal(await page.locator(tid('sis-grid')).isHidden(), true);
@@ -317,7 +317,7 @@ test('phone (360): the grid becomes student cards, nothing scrolls sideways, car
     assert.ok(await first.locator('.sis-grade').count() > 0);
     await head.click();
     assert.equal(await head.getAttribute('aria-expanded'), 'true');
-    assert.equal(await first.locator('.sis-card__item').count(), 15);
+    assert.equal(await first.locator('.sis-card__item').count(), ALL.length);
     assert.ok(await first.locator('.sis-card__item', { hasText: 'Missing' }).count() > 0);
     assert.ok(await noPageScroll(page));
     // Filters work on cards too.
@@ -349,7 +349,7 @@ test('30 s poll: an unchanged version does nothing; a new version patches only t
       if (!bumped) return { ...r, version };
       return { ...r, version, scores: r.scores.map((x) => (x.email === bumped.email && x.itemId === bumped.itemId ? { ...x, status: 'scored', points: 1, code: '' } : x)) };
     };
-    await s.page.goto(s.url + route('q2'));
+    await s.page.goto(s.url + route());
     await s.page.locator('.sis-grid__table tbody tr').first().waitFor();
     const { page } = s;
     const target = rec.scores.find((x) => x.itemId === 'it_molar' && x.status === 'scored' && x.points !== 1);
@@ -371,20 +371,20 @@ test('30 s poll: an unchanged version does nothing; a new version patches only t
   } finally { await s.close(); }
 });
 
-test('empty quarter shows the shell empty state; a failing load shows the shell error with Try again', async () => {
+test('empty semester shows the shell empty state; a failing load shows the shell error with Try again', async () => {
   const s = await newSession(env, { viewport: { width: 1366, height: 800 } });
   try {
     backend(s);
     const base = s.onGas;
-    s.onGas = (b) => (b.action === 'sisGetClass' && b.quarter === 'q4' ? { ...rec, quarter: 'q4', items: [], scores: [] } : base(b));
-    await s.page.goto(s.url + route('q4'));
+    s.onGas = (b) => (b.action === 'sisGetClass' ? { ...rec, items: [], scores: [] } : base(b));
+    await s.page.goto(s.url + route());
     await s.page.locator(tid('sis-empty')).waitFor();
-    assert.match(await s.page.locator(tid('sis-empty')).textContent(), /No assignments in Q4 yet/);
+    assert.match(await s.page.locator(tid('sis-empty')).textContent(), /No assignments in Semester 1 yet/);
     assert.equal(await s.page.locator(tid('sis-grid')).isHidden(), true);
     // error, then recovery
     let fail = true;
     s.onGas = (b) => (b.action === 'sisGetClass' && fail ? { result: 'error', error: 'server_error' } : base(b));
-    await s.page.goto(s.url + route('q2'));
+    await s.page.goto(s.url + route());
     await s.page.locator(tid('sis-error')).waitFor();
     fail = false;
     await s.page.locator(tid('sis-retry')).click();
@@ -401,7 +401,7 @@ for (const theme of ['light', 'dark']) {
       try {
         backend(s);
         await s.context.addInitScript((th) => localStorage.setItem('cw:theme', JSON.stringify(th)), theme);
-        await s.page.goto(s.url + route('q2'));
+        await s.page.goto(s.url + route());
         await s.page.locator(width <= 720 ? tid('sis-cards') : tid('sis-grid')).waitFor({ state: 'visible' });
         await s.page.waitForTimeout(350);
         assert.equal(await s.page.evaluate(() => document.documentElement.dataset.theme), theme);

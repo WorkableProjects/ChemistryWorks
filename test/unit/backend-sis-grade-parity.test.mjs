@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { makeGas, plain } from './helpers/gas.mjs';
 import { F, CLASS_IDS } from './helpers/sis-seed.mjs';
 import { computeGrade } from '../../js/lib/sis/grade.js';
+import { TERMS, activeTerm } from '../../js/lib/sis/terms.js';
 import { letterFor, formatPercent } from '../../js/lib/sis/scale.js';
 
 const g = makeGas();
@@ -46,16 +47,33 @@ test('every student in the seed fixture: identical percent, letter, categories a
   assert.equal(n, 72);
 });
 
-test('every student, every quarter filter', () => {
-  const q = F.staff[CLASS_IDS[0]].settings.quarters;
+test('every student, every term filter (and the dates the term filter drops)', () => {
+  const terms = F.staff[CLASS_IDS[0]].settings.terms;
   for (const id of CLASS_IDS) {
     for (const s of F.staff[id].students) {
-      for (const quarter of q) {
-        const { js, gs } = both(inputFor(id, s.email, { quarter }));
-        assert.deepEqual(gs, js, `${s.email} ${quarter.id}`);
+      for (const term of terms) {
+        const { js, gs } = both(inputFor(id, s.email, { term }));
+        assert.deepEqual(gs, js, `${s.email} ${term.id}`);
       }
     }
   }
+  // Semester 2 holds none of the fixture's work (it is all due in Semester 1), so a Semester 2 filter leaves nothing.
+  assert.equal(both(inputFor(CLASS_IDS[0], F.staff[CLASS_IDS[0]].students[0].email, { term: terms[1] })).js.items.length, 0);
+});
+
+test('terms: both engines agree on termFor / activeTerm (boundaries, the winter gap, settings term, before and after the year)', () => {
+  const cases = [
+    { today: '2026-08-05' }, { today: '2026-08-06' }, { today: '2026-12-12' }, { today: '2026-12-18' }, { today: '2026-12-19' }, { today: '2027-01-10' },
+    { today: '2027-01-11' }, { today: '2027-06-03' }, { today: '2027-06-04' }, { today: '2027-01-05', settingTerm: 's2' }, { today: '2026-12-20', settingTerm: 's1' }, { today: '2026-09-01', settingTerm: 'zz' },
+  ];
+  for (const c of cases) {
+    const js = activeTerm({ settingTerm: c.settingTerm || '', today: c.today });
+    const gs = plain(g.ctx.sisActiveTerm_({ settingTerm: c.settingTerm || '', today: c.today }));
+    assert.deepEqual(gs, plain(js), JSON.stringify(c));
+  }
+  assert.deepEqual(plain(g.ctx.SIS_TERMS_), TERMS.map((t) => ({ ...t })));
+  assert.equal(g.ctx.sisTermFor_('2026-12-19'), null);
+  assert.equal(g.ctx.sisTermFor_('2027-01-11').id, 's2');
 });
 
 test('the fixture covers the special cases the engines must agree on', () => {

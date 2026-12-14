@@ -2,9 +2,11 @@
 // A student reads only their own record (sisMyRecord). The tab pages arrive in Phase 9; until then each shows a "Coming soon" frame.
 // Contract testids: sis-student, sis-student-tab-<id>, sis-student-title, sis-student-footer.
 import { h, mount, appHeader, userBadge } from '../../ui.js';
-import { getUser } from '../../lib/auth.js';
+import { getUser, getIdToken } from '../../lib/auth.js';
 import { SHELL, COPY } from './copy.js';
 import { pageFrame } from './parts/frame.js';
+import { termIndicator, setTerm } from './parts/term.js';
+import { publicCall } from '../../lib/api.js';
 
 export const styles = ['scheduler', 'sis'];
 
@@ -16,6 +18,7 @@ export function render(root, ctx, params = {}) {
   let tab = TABS.includes(params.tab) ? params.tab : 'dashboard';
   const frame = pageFrame({ shape: 'cards', testid: 'sis-student-frame' });
   const title = h('h1', { class: 'sis-head__title', 'data-view-title': '', tabindex: '-1', dataset: { testid: 'sis-student-title' } }, SHELL.student[tab]);
+  const termEl = termIndicator(null, 'sis-term--student');
   const nav = h('nav', { class: 'cs-tabs sis-student__tabs', 'aria-label': SHELL.appName, dataset: { testid: 'sis-student-tabs' } });
 
   const href = (id) => `?view=sis${id === 'dashboard' ? '' : `&tab=${id}`}`;
@@ -36,9 +39,15 @@ export function render(root, ctx, params = {}) {
   const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: user ? userBadge(user) : null });
   mount(root, h('div', { class: 'cs sis-student', dataset: { testid: 'sis-student' } }, header,
     h('main', { class: 'sis-student__main' },
-      h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title)),
+      h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title), termEl),
       nav, frame.el,
       h('p', { class: 'sis-footer', dataset: { testid: 'sis-student-footer' } }, COPY.footer))));
   show(tab);
-  return () => frame.dispose();
+  // The grading period comes with the student's own record; without a backend or a reply the indicator simply stays out.
+  let alive = true;
+  const gasUrl = ctx.config && ctx.config.GAS_WEB_APP_URL;
+  if (gasUrl) {
+    publicCall('sisMyRecord', { idToken: getIdToken() || undefined }, { gasUrl }).then((r) => { if (alive && r.ok && r.data.term) setTerm(termEl, r.data.term); }).catch(() => {});
+  }
+  return () => { alive = false; frame.dispose(); };
 }

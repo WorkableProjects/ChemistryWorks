@@ -607,7 +607,7 @@ Source of truth for Phases 1 to 10. Plan: `docs/v9-sis-plan.md`. Seed data: `tes
 
 | Sheet | Columns | Notes |
 |---|---|---|
-| `SisGradebooks` | `id` (always `main`), `categoriesJson`, `quartersJson`, `missingZero`, `updatedBy`, `updatedAt` | One row for every class. `categoriesJson`: `[{ id, group, name, weight, order }]`, `group` blank for Notebook/Engagement/Practice; weights total 100. `quartersJson`: `[{ id: 'q1'..'q4', name, start, end }]` (dates `YYYY-MM-DD`, inclusive) |
+| `SisGradebooks` | `id` (always `main`), `categoriesJson`, `termsJson`, `term`, `missingZero`, `updatedBy`, `updatedAt` | One row for every class. `categoriesJson`: `[{ id, group, name, weight, order }]`, `group` blank for Notebook/Engagement/Practice; weights total 100. `termsJson`: `[{ id: 's1'|'s2', label, start, end }]` (dates `YYYY-MM-DD`, inclusive; default Semester 1 Aug 6 – Dec 18 2026, Semester 2 Jan 11 – Jun 3 2027). `term`: `'s1'`, `'s2'` or blank (= by date) |
 | `SisItems` | `id`, `title`, `categoryId`, `pointsPossible`, `assignedAt`, `dueAt`, `source` (`manual`/`cw`), `cwKey`, `released`, `createdBy`, `createdAt` | No class column. Blank `categoryId` = needs category, counts nowhere. `cwKey` = ChemistryWorks test code the class assignments share. `pointsPossible` 0 = pure extra credit. `cw` rows are created by the adapter the first time it sees the test; their `pointsPossible` is read from the test (drawn count x points for a pool) and `released` stays true (per-score release is in `Submissions.Released At`) |
 | `SisScores` | `itemId`, `email`, `points`, `code` (`excused`/`missing`/blank), `comment`, `isOverride`, `reason`, `updatedBy`, `updatedAt` | Manual scores, and overrides on linked items. Linked scores are never copied. Key = `itemId` + `email` |
 | `SisNotes` | `id`, `email`, `note`, `by`, `at` | Staff only. Several notes per student; `id` added to the plan's column list so a note can be edited or deleted |
@@ -635,16 +635,16 @@ One score row exists for every student and item (dense). `status` is computed by
 | `notTurnedIn` | No score and not yet due, or a blank extra-credit item, or a blank row on a held-back manual item | No |
 | `excused` | `code: 'excused'`, `points` null | No |
 
-Rules the adapter follows: a linked score's `points` equals `cwPoints` unless `isOverride` (then `reason` is required and `points` differs); a manual score above `pointsPossible` is extra credit; a linked score never exceeds `pointsPossible` without an override. `code: 'missing'` forces `missing` once past due. An item with a blank `categoryId` still gets a status, but counts nowhere. A quarter is the one containing the item's `dueAt` (`quarter` on each item, blank if outside every quarter).
+Rules the adapter follows: a linked score's `points` equals `cwPoints` unless `isOverride` (then `reason` is required and `points` differs); a manual score above `pointsPossible` is extra credit; a linked score never exceeds `pointsPossible` without an override. `code: 'missing'` forces `missing` once past due. An item with a blank `categoryId` still gets a status, but counts nowhere. One sheet is one semester: when Semester 1 ends the teacher starts a new sheet (same setup) for Semester 2, so there is no term picker and no year view. The active term (`term` setting, else the one containing today, else in a gap the most recent one that has ended) decides which items count: those due inside it, plus undated ones.
 
 ### Merged record, staff (`sisGetClass`)
 
 ```json
 {
-  "result": "success", "version": "v412", "generatedAt": "ISO", "quarter": "q2|year",
+  "result": "success", "version": "v412", "generatedAt": "ISO", "term": { "id", "label", "start", "end", "status": "upcoming|current|ended", "daysLeft" },
   "class": { "id", "name", "period" },
-  "settings": { "categories": [], "quarters": [], "missingZero": true, "updatedBy", "updatedAt" },
-  "items": [{ "id", "title", "categoryId", "pointsPossible", "assignedAt", "dueAt", "source", "cwKey", "released", "quarter", "createdBy", "createdAt" }],
+  "settings": { "categories": [], "terms": [], "term": "s1", "missingZero": true, "updatedBy", "updatedAt" },
+  "items": [{ "id", "title", "categoryId", "pointsPossible", "assignedAt", "dueAt", "source", "cwKey", "released", "createdBy", "createdAt" }],
   "assignments": [{ "id", "classId", "itemId", "testCode", "opensAt", "dueAt" }],
   "students": [{ "email", "name", "picture",
     "accommodations": [{ "testCode", "extraTime", "extraAttempts", "reducedChoices", "readAloud", "extensionUntil", "notes", "updatedBy", "updatedAt" }],
@@ -660,18 +660,18 @@ Rules the adapter follows: a linked score's `points` equals `cwPoints` unless `i
 
 `results[email]` is `{ overall: { percent, letter, display }, categories: [{ id, counted, earned, possible, active, percent, display, letter }], missing }` (`percent` is the exact float, `display` the truncated text such as `88.41%`, both null / `—` with no counted items; `missing` counts past-due blank rows that count). Accommodation `extraTime` is `0` for none, otherwise the multiplier (the sheet stores `1` for none).
 
-`quarter` filters `items` and `scores` (and bookings by slot start); `year` returns all four. `results` is added by the backend grade-engine mirror after the merge; the seed fixture omits it (Phase 1 tests compute it). `slots` lists only slots used by this class's bookings. `bookings.topic` is a tag id or blank.
+The active `term` filters `items` and `scores` (and bookings by slot start); `daysLeft` is set only while `current`. No request takes a term. The shell shows it read-only in the command bar (`js/views/sis/parts/term.js`: "Semester 1 · Aug 6 – Dec 18" plus Current / Ended / Starts); the engine side is `js/lib/sis/terms.js` (mirrored in `SisGrade.gs`). `results` is added by the backend grade-engine mirror after the merge; the seed fixture omits it (Phase 1 tests compute it). `slots` lists only slots used by this class's bookings. `bookings.topic` is a tag id or blank.
 
 ### Merged record, student (`sisMyRecord`)
 
 ```json
 {
-  "result": "success", "version": "v412", "generatedAt": "ISO", "quarter": "q2|year",
+  "result": "success", "version": "v412", "generatedAt": "ISO", "term": { "id", "label", "start", "end", "status", "daysLeft" },
   "student": { "email", "name", "picture" },
   "classes": [{
     "class": { "id", "name", "period" },
-    "settings": { "categories": [], "quarters": [], "missingZero": true },
-    "items": [{ "id", "title", "categoryId", "pointsPossible", "assignedAt", "dueAt", "source", "quarter" }],
+    "settings": { "categories": [], "terms": [], "term": "s1", "missingZero": true },
+    "items": [{ "id", "title", "categoryId", "pointsPossible", "assignedAt", "dueAt", "source" }],
     "scores": [{ "itemId", "status", "points", "code", "comment", "submittedAt", "late", "updatedAt" }],
     "accommodations": [{ "testCode", "extraTime", "extraAttempts", "reducedChoices", "readAloud", "extensionUntil" }],
     "slots": [{ "id", "start", "end", "location", "title", "tutorName": "string|null" }],
@@ -695,7 +695,7 @@ Hard rules (asserted by `test/unit/sis-schema.test.mjs` on the fixture and, in P
 
 ### Topic report rows (`sisTopicReport`, `sisMyTopicReport`)
 
-Reply: `{ result, version, generatedAt, class, quarter, topics: [{ tagId, name, color, description }], students: [{ email, name, rows: [row], totals }] }` (student variant: exactly one student, own email, no `students[].email` of others; it takes an optional `classId`, else the student's first class). With several topics every row carries `tagId` and `totals` is keyed by tag id (`{ <tagId>: { overall, categories, missing } }`, the engine run over that topic's counted rows only); requested ids resolve through `mergedInto` and duplicates collapse. Row: `{ tagId, itemId, title, categoryId, assignedAt, dueAt, submittedAt, status, correct, of, points, max, percent, counts, countsReason, comment, partlyGraded, released }`. Staff rows also carry `released` and a staff-only `comment` (which spells out an override with its reason); the student copy drops `released`, shows `comment` without any override text, and drops unreleased rows. Rows come from the test's questions whose tag resolves (through `mergedInto`) to the topic, from `Submissions` (`Grades (JSON)` wins over auto points, `Drawn Questions` limits the question set) and from the item's score row for `counts`. Linked items only; staff copies include `released: false` rows, student copies never. Inputs for fixtures: `responses` in the seed (`{ classId, itemId, email, released, teacherNote, drawn, q: [[questionId, earned, possible]] }`) and the `tests` / `tags` lists.
+Reply: `{ result, version, generatedAt, class, term, topics: [{ tagId, name, color, description }], students: [{ email, name, rows: [row], totals }] }` (student variant: exactly one student, own email, no `students[].email` of others; it takes an optional `classId`, else the student's first class). With several topics every row carries `tagId` and `totals` is keyed by tag id (`{ <tagId>: { overall, categories, missing } }`, the engine run over that topic's counted rows only); requested ids resolve through `mergedInto` and duplicates collapse. Row: `{ tagId, itemId, title, categoryId, assignedAt, dueAt, submittedAt, status, correct, of, points, max, percent, counts, countsReason, comment, partlyGraded, released }`. Staff rows also carry `released` and a staff-only `comment` (which spells out an override with its reason); the student copy drops `released`, shows `comment` without any override text, and drops unreleased rows. Rows come from the test's questions whose tag resolves (through `mergedInto`) to the topic, from `Submissions` (`Grades (JSON)` wins over auto points, `Drawn Questions` limits the question set) and from the item's score row for `counts`. Linked items only; staff copies include `released: false` rows, student copies never. Inputs for fixtures: `responses` in the seed (`{ classId, itemId, email, released, teacherNote, drawn, q: [[questionId, earned, possible]] }`) and the `tests` / `tags` lists.
 
 ### Actions
 
@@ -705,26 +705,26 @@ Staff = `verifyAdmin_` (Admins sheet or admin key) **or** an active Chem Schedul
 |---|---|---|---|
 | `sisVersion` | Staff | `{}` | `{ version }` (cheap poll for the 30 s grid refresh) |
 | `sisGetSettings` | Staff | `{}` | `{ settings, needsCategoryCount, version }` |
-| `sisHome` | Staff | `{ quarter }` | `{ version, classes: [{ id, name, period, students, average: { percent, letter }, missing, tutoringThisWeek }], needsCategoryCount, attention: [{ email, classId, reasons: [] }] }` |
+| `sisHome` | Staff | none | `{ version, term, classes: [{ id, name, period, students, average: { percent, letter }, missing, tutoringThisWeek }], needsCategoryCount, attention: [{ email, classId, reasons: [] }] }` |
 | `sisGetItems` | Staff | `{}` | `{ version, items: [item + { needsCategory, classCount }] }` (every class at once, for the Assignments page) |
-| `sisGetClass` | Staff | `{ classId, quarter, sinceVersion? }` | Merged record (staff), or `{ unchanged: true, version }` when `sinceVersion` matches |
+| `sisGetClass` | Staff | `{ classId, sinceVersion? }` | Merged record (staff), or `{ unchanged: true, version }` when `sinceVersion` matches |
 | `sisGetStudent` | Staff | `{ email, classId? }` | `{ version, student, classes: [merged record (staff) filtered to this student, one entry per class] }` incl. notes and accommodations |
-| `sisMyRecord` | Student | `{ idToken, quarter }` | Merged record (student) |
-| `sisTopicReport` | Staff | `{ classId, quarter, tagIds, email? }` | Topic report rows; every student when `email` is omitted |
-| `sisMyTopicReport` | Student | `{ idToken, quarter, tagIds }` | Topic report rows, own, released only |
-| `sisSaveGradebook` | Staff | `{ categories, quarters, missingZero }` | `{ settings, version }`. Errors `weights_not_100`, `quarters_invalid` (overlap, end before start, bad date) |
+| `sisMyRecord` | Student | `{ idToken }` | Merged record (student) |
+| `sisTopicReport` | Staff | `{ classId, tagIds, email? }` | Topic report rows; every student when `email` is omitted |
+| `sisMyTopicReport` | Student | `{ idToken, tagIds }` | Topic report rows, own, released only |
+| `sisSaveGradebook` | Staff | `{ categories, terms?, term?, missingZero }` | `{ settings, version }`. `term` is `'s1'`, `'s2'` or `''` (by date). Errors `weights_not_100`, `terms_invalid` (overlap, start not before end, bad date, duplicate id) |
 | `sisSaveItem` | Staff | `{ item: { id?, title, categoryId, pointsPossible, assignedAt, dueAt, released } }`, or `{ ids: [], categoryId }` for the bulk category | `{ item, version }` (bulk: `{ items, version }`). Linked items (`source: cw`) accept only `categoryId`, else `linked_item`. Unknown category `bad_category` |
 | `sisDeleteItem` | Staff | `{ id }` | `{ deleted, scoresRemoved, version }`. Manual only (`linked_item`) |
 | `sisSaveScores` | Staff | `{ changes: [{ itemId, email, points, code, comment, reason?, expectedUpdatedAt? }] }` (max 200) | `{ saved: n, conflicts: [{ itemId, email, current }], version }`. A change to a linked item's points writes an override and needs `reason` (`reason_required`). `points: null` + `code: ''` clears a manual score. A stale `expectedUpdatedAt` returns the row in `conflicts` and does not save it |
 | `sisRevertScore` | Staff | `{ itemId, email }` | `{ score, version }` (deletes the override row; linked items only) |
 | `sisSaveNote` | Staff | `{ email, note, id? }` or `{ id, delete: true }` | `{ notes, version }` |
 
-New error codes: `weights_not_100`, `quarters_invalid`, `bad_category`, `linked_item`, `reason_required`, `too_many_changes`, `not_in_class`. Existing `forbidden`, `not_found`, `bad_request`, `rate_limited` apply. `sisHome` attention reasons are `missing_work` (3 or more counted missing), `low_grade` (under 70) and `no_shows` (2 or more absences). Routing needs no dispatcher edit: Code.gs calls any global `apiPublic_<action>`, and `apps-script/Sis.gs` defines one per action, each doing its own staff or student check. The generic admin-only `batch` cannot serve tutors, so ChemSIS adds `sisBatch { requests: [sis write actions] }` (max 50, staff incl. tutors). The write actions (`sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores`, `sisRevertScore`, `sisSaveNote`) are the `sisBatch` allow-list (and may also join the admin `batch` list); each takes the script lock, appends to `SisAudit` and `Log`, and bumps the version stamp. `sisSaveScores` audits one row per changed cell.
+New error codes: `weights_not_100`, `terms_invalid`, `bad_category`, `linked_item`, `reason_required`, `too_many_changes`, `not_in_class`. Existing `forbidden`, `not_found`, `bad_request`, `rate_limited` apply. `sisHome` attention reasons are `missing_work` (3 or more counted missing), `low_grade` (under 70) and `no_shows` (2 or more absences). Routing needs no dispatcher edit: Code.gs calls any global `apiPublic_<action>`, and `apps-script/Sis.gs` defines one per action, each doing its own staff or student check. The generic admin-only `batch` cannot serve tutors, so ChemSIS adds `sisBatch { requests: [sis write actions] }` (max 50, staff incl. tutors). The write actions (`sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores`, `sisRevertScore`, `sisSaveNote`) are the `sisBatch` allow-list (and may also join the admin `batch` list); each takes the script lock, appends to `SisAudit` and `Log`, and bumps the version stamp. `sisSaveScores` audits one row per changed cell.
 
 ### Cache and version stamp
 
 - **Stamp:** one counter in Script Properties, `sis:ver`, exposed as `v<number>`. `sisBump_()` increments it under the script lock. It is called by every `sis*` write **and** by the source writes ChemSIS reads: `saveGrade` (when it sets `release`), `releaseAll`, `submitTest` / the grading paths that set `Released At`, `saveAssignment`, `deleteAssignment`, `saveClass`, `deleteClass`, `publishTest` (tags and points), `saveTag`, `mergeTags`, `deleteTag`, `saveAccommodation`, `deleteAccommodation`, and the Chem Scheduler booking, cancel and attendance writes. A release in ChemistryWorks therefore shows on the next load or the next 30 s poll, not after the 120 s TTL.
-- **Keys** (TTL 120 s, as for the other cached lists): `sis:class:<classId>:<quarter>:<version>` for the staff payload; `sis:topic:<classId>:<quarter>:<tagIds sorted, joined by ,>:<version>`; `sis:home:<quarter>:<version>`; `sis:items:<version>`. Old versions are not deleted; they expire.
+- **Keys** (TTL 120 s, as for the other cached lists): `sis:class:<classId>:<termId>:<version>` for the staff payload; `sis:topic:<classId>:<termId>:<tagIds sorted, joined by ,>:<version>`; `sis:home:<termId>:<version>`; the reply's `term` (status, `daysLeft`) is refreshed on a cache hit because it moves with the date; `sis:items:<version>`. Old versions are not deleted; they expire.
 - **Size guard:** CacheService caps a value near 100 KB and the repo guards at about 90,000 characters. A payload over the guard is stored as `<key>:n` (chunk count) plus `<key>:0..n-1`, split per student (`students`, their `scores`, `bookings`, `attendanceTotals`) with the shared parts (`settings`, `items`, `slots`) in chunk 0. A missing chunk is a cache miss and rebuilds.
 - **Student replies are built per request** from the staff payload's cached source reads; the per-student result is never written to the cache.
 - `sisGetClass` with `sinceVersion` equal to the current stamp answers `{ unchanged: true, version }` without building anything.
@@ -732,4 +732,4 @@ New error codes: `weights_not_100`, `quarters_invalid`, `bad_category`, `linked_
 
 ### Fixture reference (`test/fixtures/sis/seed.json`)
 
-Top level: `meta` (`seed`, `asOf` = 2026-12-12T12:00-08:00, `special` emails, `counts`), `tags` (`Tags` rows), `tests` (`{ code, title, sections: [{ id, title, pool?: { draw }, questions: [{ id, type, points, tags }] }] }`), `audit` (`SisAudit` rows), `staff` (`{ <classId>: merged record (staff), quarter year }`), `student` (`{ <email>: merged record (student) }`, four students), `responses` (per-question rows for topic reports). Two classes (`cl_fx0002` P2, `cl_fx0005` P5), 36 students each, 17 items (8 linked, 9 manual), 8 tests with 3+ tags per question (one draws 12 of 16, one uses a merged tag). "Now" is `meta.asOf`; never read the clock in code that consumes the fixture.
+Top level: `meta` (`seed`, `asOf` = 2026-12-12T12:00-08:00, `special` emails, `counts`), `tags` (`Tags` rows), `tests` (`{ code, title, sections: [{ id, title, pool?: { draw }, questions: [{ id, type, points, tags }] }] }`), `audit` (`SisAudit` rows), `staff` (`{ <classId>: merged record (staff) }`), `student` (`{ <email>: merged record (student) }`, four students), `responses` (per-question rows for topic reports). Two classes (`cl_fx0002` P2, `cl_fx0005` P5), 36 students each, 17 items (8 linked, 9 manual), 8 tests with 3+ tags per question (one draws 12 of 16, one uses a merged tag). "Now" is `meta.asOf`; never read the clock in code that consumes the fixture.

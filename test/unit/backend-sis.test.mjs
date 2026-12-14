@@ -11,7 +11,7 @@ import { computeGrade } from '../../js/lib/sis/grade.js';
 const P2 = 'cl_fx0002', P5 = 'cl_fx0005';
 const SP = F.meta.special;
 const A = (g, body) => g.staff(body);
-const get = (g, classId = P2, quarter = 'year', extra = {}) => A(g, { action: 'sisGetClass', classId, quarter, ...extra });
+const get = (g, classId = P2, extra = {}) => A(g, { action: 'sisGetClass', classId, ...extra });
 const hasHook = (g, src, needle) => plain(g.run(`${src}.toString().includes(${JSON.stringify(needle)})`));
 const inst = (v) => (v ? Date.parse(v) : null);
 const emailsOf = (id) => F.staff[id].students.map((s) => s.email);
@@ -22,7 +22,7 @@ const walk = (v, fn, path = '') => { fn(v, path); if (Array.isArray(v)) v.forEac
 const allNotes = () => CLASS_IDS.flatMap((id) => F.staff[id].students.flatMap((s) => s.notes.map((n) => n.note)));
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Sheets, merge, quarters
+// Sheets, merge, terms
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 test('SIS sheets are created on first use with the contract headers', () => {
@@ -57,13 +57,14 @@ test('merged staff record equals the fixture (both classes, whole year)', () => 
     const r = get(g, id);
     const f = F.staff[id];
     assert.equal(r.result, 'success');
-    assert.equal(r.quarter, 'year');
+    assert.deepEqual(r.term, F.staff[id].term);
     assert.deepEqual(r.class, f.class);
     assert.equal(r.settings.categories.length, 5);
     assert.deepEqual(r.settings.categories, f.settings.categories);
-    assert.deepEqual(r.settings.quarters, f.settings.quarters);
-    assert.deepEqual(r.items.map(({ id: i, title, categoryId, pointsPossible, source, cwKey, released, quarter, createdBy }) => ({ i, title, categoryId, pointsPossible, source, cwKey, released, quarter, createdBy })),
-      f.items.map(({ id: i, title, categoryId, pointsPossible, source, cwKey, released, quarter, createdBy }) => ({ i, title, categoryId, pointsPossible, source, cwKey, released, quarter, createdBy })));
+    assert.deepEqual(r.settings.terms, f.settings.terms);
+    assert.equal(r.settings.term, 's1');
+    assert.deepEqual(r.items.map(({ id: i, title, categoryId, pointsPossible, source, cwKey, released, createdBy }) => ({ i, title, categoryId, pointsPossible, source, cwKey, released, createdBy })),
+      f.items.map(({ id: i, title, categoryId, pointsPossible, source, cwKey, released, createdBy }) => ({ i, title, categoryId, pointsPossible, source, cwKey, released, createdBy })));
     assert.deepEqual(r.assignments.map((a) => [a.id, a.classId, a.itemId, a.testCode]), f.assignments.map((a) => [a.id, a.classId, a.itemId, a.testCode]));
     assert.deepEqual(r.students.map((s) => [s.email, s.name]), f.students.map((s) => [s.email, s.name]));
     assert.deepEqual(r.students.map((s) => s.accommodations), f.students.map((s) => s.accommodations.map((a) => ({ ...a }))));
@@ -91,24 +92,53 @@ test('attendance is normalised: stored attended / late / no_show read as present
   assert.deepEqual([...seen].sort(), ['', 'absent', 'late', 'present']);
 });
 
-test('quarter filters items, scores and bookings; year returns everything', () => {
+test('the active term filters items, scores and bookings; a request quarter is ignored; replies carry the term object', () => {
   const g = makeSisGas();
-  const year = get(g);
-  for (const q of ['q1', 'q2', 'q3']) {
-    const r = get(g, P2, q);
-    assert.equal(r.quarter, q);
-    const inQ = F.staff[P2].items.filter((i) => i.quarter === q);
-    assert.deepEqual(r.items.map((i) => i.id), inQ.map((i) => i.id));
-    assert.equal(r.scores.length, 36 * inQ.length);
-    for (const b of r.bookings) assert.ok(year.bookings.some((y) => y.id === b.id));
-  }
-  const q1 = get(g, P2, 'q1'), q2 = get(g, P2, 'q2');
-  assert.equal(q1.items.length + q2.items.length, year.items.length);
-  assert.equal(q1.bookings.length + q2.bookings.length, year.bookings.length, 'every fixture session is in q1 or q2');
-  assert.equal(get(g, P2, 'q3').items.length, 0);
-  assert.equal(A(g, { action: 'sisGetClass', classId: P2, quarter: 'q9' }).error, 'bad_request');
-  assert.equal(A(g, { action: 'sisGetClass', classId: 'nope', quarter: 'year' }).error, 'not_found');
-  assert.equal(A(g, { action: 'sisGetClass', quarter: 'year' }).error, 'bad_request');
+  const r = get(g);
+  assert.deepEqual(r.term, { id: 's1', label: 'Semester 1', start: '2026-08-06', end: '2026-12-18', status: 'current', daysLeft: 6 });
+  assert.equal(r.items.length, F.staff[P2].items.length, 'every fixture item is due in Semester 1');
+  assert.equal(r.scores.length, 36 * r.items.length);
+  assert.equal(r.bookings.length, F.staff[P2].bookings.length);
+  assert.deepEqual(plain(get(g, P2, { quarter: 'q1' }).items), plain(r.items), 'no quarter param any more');
+  // Semester 2 by the sheet setting: nothing is due in it yet and it has not started.
+  const save = A(g, { action: 'sisSaveGradebook', categories: F.staff[P2].settings.categories, term: 's2' });
+  assert.equal(save.result, 'success');
+  assert.equal(save.settings.term, 's2');
+  const s2 = get(g);
+  assert.deepEqual([s2.term.id, s2.term.status, s2.term.daysLeft], ['s2', 'upcoming', null]);
+  assert.equal(s2.items.length, 0);
+  assert.equal(s2.bookings.length, 0);
+  assert.equal(A(g, { action: 'sisHome' }).term.id, 's2');
+  assert.equal(A(g, { action: 'sisGetSettings' }).term.id, 's2');
+  // Dated work outside the term drops out; undated work stays.
+  const it = A(g, { action: 'sisSaveItem', item: { title: 'Undated', categoryId: 'cat_quizzes', pointsPossible: 5 } });
+  assert.equal(it.result, 'success');
+  assert.deepEqual(get(g).items.map((i) => i.title), ['Undated']);
+  A(g, { action: 'sisSaveGradebook', categories: F.staff[P2].settings.categories, term: '' });
+  assert.equal(get(g).term.id, 's1', 'blank = by date');
+  g.setClock(Date.parse('2027-01-12T12:00:00-08:00'));
+  const jan = get(g);
+  assert.deepEqual([jan.term.id, jan.term.status], ['s2', 'current'], 'Jan 11 is Semester 2 by date');
+  g.setClock(Date.parse('2026-12-20T12:00:00-08:00'));
+  const gap = get(g);
+  assert.deepEqual([gap.term.id, gap.term.status, gap.term.daysLeft], ['s1', 'ended', null]);
+});
+
+test('a student reply carries the same term object', () => {
+  const g = makeSisGas();
+  const email = F.staff[P2].students[0].email;
+  const rec = g.as(email, { action: 'sisMyRecord' });
+  assert.deepEqual(rec.term, F.staff[P2].term);
+  assert.deepEqual(rec.classes[0].term, F.staff[P2].term);
+  assert.deepEqual(rec.classes[0].settings.terms, F.staff[P2].settings.terms);
+  assert.equal('quarter' in rec, false);
+  assert.deepEqual(A(g, { action: 'sisGetStudent', email }).term, F.staff[P2].term);
+});
+
+test('sisGetClass: unknown or missing class', () => {
+  const g = makeSisGas();
+  assert.equal(A(g, { action: 'sisGetClass', classId: 'nope' }).error, 'not_found');
+  assert.equal(A(g, { action: 'sisGetClass' }).error, 'bad_request');
 });
 
 test('results are the grade engine run over the merged rows (matches js/lib/sis/grade.js)', () => {
@@ -164,9 +194,9 @@ test('roles: staff actions need staff, student actions need a student token', ()
     assert.equal(g.as(stu, { action, classId: P2, email: stu, tagIds: ['tg_moles1'], changes: [] }).error, 'forbidden', `${action} as a student`);
   }
   assert.equal(g.as('viewer@example.test', { action: 'sisGetClass', classId: P2 }).error, 'forbidden', 'scheduler viewer');
-  assert.equal(g.as(TUTOR, { action: 'sisGetClass', classId: P2, quarter: 'year' }).result, 'success', 'scheduler tutor');
+  assert.equal(g.as(TUTOR, { action: 'sisGetClass', classId: P2 }).result, 'success', 'scheduler tutor');
   assert.equal(g.as('tutor.b@example.test', { action: 'sisVersion' }).result, 'success');
-  assert.equal(g.as(STAFF, { action: 'sisGetClass', classId: P2, quarter: 'year' }).result, 'success', 'Admins sheet');
+  assert.equal(g.as(STAFF, { action: 'sisGetClass', classId: P2 }).result, 'success', 'Admins sheet');
   assert.equal(g.as(STAFF, { action: 'sisSaveNote', email: stu, note: 'hello' }).result, 'success');
   assert.equal(g.as(TUTOR, { action: 'sisSaveNote', email: stu, note: 'from a tutor' }).result, 'success');
   assert.equal(g.as('viewer@example.test', { action: 'sisSaveNote', email: stu, note: 'no' }).error, 'forbidden');
@@ -177,7 +207,7 @@ test('student sees only their own record (matches the fixture student variant, a
   const g = makeSisGas();
   for (const email of Object.keys(F.student)) {
     const fx = F.student[email];
-    const r = g.as(email, { action: 'sisMyRecord', quarter: 'year' });
+    const r = g.as(email, { action: 'sisMyRecord' });
     assert.equal(r.result, 'success');
     assert.deepEqual(r.student, fx.student);
     assert.equal(r.classes.length, fx.classes.length);
@@ -207,7 +237,7 @@ test('student sees only their own record (matches the fixture student variant, a
     for (const id of CLASS_IDS) for (const s of F.staff[id].students) if (s.email !== email) { assert.ok(!json.includes(s.email), `${s.email} leaked`); assert.ok(!json.includes(s.name), `${s.name} leaked`); }
   }
   const [a, b] = emailsOf(P2);
-  const forged = g.post({ idToken: g.login(a), action: 'sisMyRecord', quarter: 'year', email: b, studentEmail: b, classId: P5 });
+  const forged = g.post({ idToken: g.login(a), action: 'sisMyRecord', email: b, studentEmail: b, classId: P5 });
   assert.equal(forged.student.email, a);
   assert.ok(!JSON.stringify(forged).includes(b));
   assert.deepEqual(forged.classes.map((c) => c.class.id), [P2], 'only the student\'s own classes');
@@ -217,9 +247,9 @@ test('student reply keys are a strict allow-list (no staff-only fields anywhere)
   const g = makeSisGas();
   const banned = new Set(['notes', 'note', 'reason', 'isOverride', 'cwPoints', 'cwStatus', 'cwKey', 'tutorEmail', 'released', 'updatedBy', 'createdBy', 'students', 'responses', 'audit', 'email', 'createdAt']);
   const allowedStudent = { class: ['id', 'name', 'period'], score: ['itemId', 'status', 'points', 'code', 'comment', 'submittedAt', 'late', 'updatedAt'],
-    item: ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'quarter'], acc: ['testCode', 'extraTime', 'extraAttempts', 'reducedChoices', 'readAloud', 'extensionUntil'] };
+    item: ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source'], acc: ['testCode', 'extraTime', 'extraAttempts', 'reducedChoices', 'readAloud', 'extensionUntil'] };
   for (const email of [...emailsOf(P2).slice(0, 8), ...emailsOf(P5).slice(0, 8)]) {
-    const r = g.as(email, { action: 'sisMyRecord', quarter: 'year' });
+    const r = g.as(email, { action: 'sisMyRecord' });
     walk(r, (v, path) => {
       if (!v || typeof v !== 'object' || Array.isArray(v)) return;
       for (const k of Object.keys(v)) {
@@ -244,7 +274,7 @@ test('unreleased never in a student reply (record and topic report), for every s
   for (const id of CLASS_IDS) {
     for (const email of emailsOf(id)) {
       const hidden = F.staff[id].scores.filter((r) => r.email === email && (r.status === 'notReleased')).map((r) => r.itemId);
-      const r = g.as(email, { action: 'sisMyRecord', quarter: 'year' });
+      const r = g.as(email, { action: 'sisMyRecord' });
       const c = r.classes[0];
       assert.ok(c.scores.every((s) => s.status !== 'notReleased'));
       for (const itemId of hidden) {
@@ -259,25 +289,25 @@ test('unreleased never in a student reply (record and topic report), for every s
   assert.ok(held >= 100, 'the fixture has many held-back scores');
   // topic report: a student with an unreleased gas quiz never gets its row
   const email = emailsOf(P2).find((e) => fixRow(P2, 'it_gas', e).status === 'notReleased');
-  const t = g.as(email, { action: 'sisMyTopicReport', quarter: 'year', tagIds: ['tg_moles1', 'tg_gaslaw'] });
+  const t = g.as(email, { action: 'sisMyTopicReport', tagIds: ['tg_moles1', 'tg_gaslaw'] });
   assert.equal(t.result, 'success');
   assert.ok(!t.students[0].rows.some((r) => r.itemId === 'it_gas'));
   assert.ok(!JSON.stringify(t).includes('it_gas'));
-  assert.ok(g.staff({ action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: ['tg_gaslaw'], email }).students[0].rows.some((r) => r.itemId === 'it_gas' && r.released === false), 'staff copy keeps the row');
+  assert.ok(g.staff({ action: 'sisTopicReport', classId: P2, tagIds: ['tg_gaslaw'], email }).students[0].rows.some((r) => r.itemId === 'it_gas' && r.released === false), 'staff copy keeps the row');
 });
 
 test('releasing a score in ChemistryWorks shows to the student after the stamp moves (sheet edit + sisBump_)', () => {
   const g = makeSisGas();
   const email = emailsOf(P2).find((e) => fixRow(P2, 'it_gas', e).status === 'notReleased');
   const fx = fixRow(P2, 'it_gas', email);
-  assert.ok(!g.as(email, { action: 'sisMyRecord', quarter: 'year' }).classes[0].scores.some((s) => s.itemId === 'it_gas'));
+  assert.ok(!g.as(email, { action: 'sisMyRecord' }).classes[0].scores.some((s) => s.itemId === 'it_gas'));
   // release (what saveGrade / releaseAll do): set Released At on the submission row
   const sheet = g.sheets.get('Submissions');
   const head = plain(g.run('SUBMISSION_HEADERS'));
   const row = sheet.rows.find((r, i) => i > 0 && r[head.indexOf('Student Email')] === email && r[head.indexOf('Test Code')] === 'FX-QZ-GAS');
   row[head.indexOf('Released At')] = '2026-12-12T11:00:00-08:00';
   g.run('sisBump_()');
-  const mine = g.as(email, { action: 'sisMyRecord', quarter: 'year' }).classes[0];
+  const mine = g.as(email, { action: 'sisMyRecord' }).classes[0];
   assert.equal(mine.scores.find((s) => s.itemId === 'it_gas').points, fx.points);
   assert.equal(get(g).scores.find((s) => s.itemId === 'it_gas' && s.email === email).status, 'scored');
 });
@@ -288,8 +318,8 @@ test('notes never in a student reply (record, topic report, accommodation notes)
   const accNotes = CLASS_IDS.flatMap((id) => F.staff[id].students.flatMap((s) => s.accommodations.map((a) => a.notes).filter(Boolean)));
   for (const id of CLASS_IDS) {
     for (const s of F.staff[id].students) {
-      const r = g.as(s.email, { action: 'sisMyRecord', quarter: 'year' });
-      const t = g.as(s.email, { action: 'sisMyTopicReport', quarter: 'year', tagIds: ['tg_moles1', 'tg_stoich', 'tg_molmas'] });
+      const r = g.as(s.email, { action: 'sisMyRecord' });
+      const t = g.as(s.email, { action: 'sisMyTopicReport', tagIds: ['tg_moles1', 'tg_stoich', 'tg_molmas'] });
       const json = JSON.stringify([r, t]);
       for (const note of allNotes()) assert.ok(!json.includes(note), 'a tutor note reached a student');
       for (const note of accNotes) assert.ok(!json.includes(note), 'an accommodation note reached a student');
@@ -389,10 +419,10 @@ test('override needs a reason; revert goes back to the ChemistryWorks score', ()
   assert.equal(row.cwPoints, cw, 'the ChemistryWorks score is still there');
   assert.notDeepEqual(get(g).results[email], before);
   // the student sees only the points
-  const mine = g.as(email, { action: 'sisMyRecord', quarter: 'year' }).classes[0].scores.find((s) => s.itemId === 'it_unit1');
+  const mine = g.as(email, { action: 'sisMyRecord' }).classes[0].scores.find((s) => s.itemId === 'it_unit1');
   assert.equal(mine.points, cw + 2);
   assert.ok(!('isOverride' in mine) && !('reason' in mine));
-  assert.ok(!JSON.stringify(g.as(email, { action: 'sisMyRecord', quarter: 'year' })).includes('Regrade'));
+  assert.ok(!JSON.stringify(g.as(email, { action: 'sisMyRecord' })).includes('Regrade'));
   // audit
   const audit = sheetRows(g, 'SisAudit').filter((a) => a[3] === `it_unit1|${email}`);
   assert.equal(audit.length, 1);
@@ -453,31 +483,31 @@ test('cache is invalidated by a version bump (and only then)', () => {
   assert.notEqual(v2.version, v1.version);
   assert.equal(v2.scores.find((s) => s.itemId === 'it_lab1' && s.email === email).points, row[2], 'new stamp, new read');
   // sinceVersion: unchanged answers without building anything
-  g.run('var __builds = 0; var __orig = sisBuildClass_; sisBuildClass_ = function (a, b) { __builds++; return __orig(a, b); };');
-  assert.deepEqual(plain(get(g, P2, 'year', { sinceVersion: v2.version })), { result: 'success', unchanged: true, version: v2.version });
+  g.run('var __builds = 0; var __orig = sisBuildClass_; sisBuildClass_ = function (a) { __builds++; return __orig(a); };');
+  assert.deepEqual(plain(get(g, P2, { sinceVersion: v2.version })), { result: 'success', unchanged: true, version: v2.version });
   assert.equal(plain(g.run('__builds')), 0);
   get(g); get(g);
   assert.equal(plain(g.run('__builds')), 0, 'cache hits do not rebuild');
-  assert.equal(get(g, P2, 'year', { sinceVersion: 'v0' }).result, 'success');
+  assert.equal(get(g, P2, { sinceVersion: 'v0' }).result, 'success');
   // every sis write bumps the stamp
   const n = plain(g.run('sisVersionNumber_()'));
   A(g, { action: 'sisSaveNote', email, note: 'x' });
   assert.equal(plain(g.run('sisVersionNumber_()')), n + 1);
   assert.equal(A(g, { action: 'sisVersion' }).version, `v${n + 1}`);
   // the cache key carries the stamp and the TTL is the repo's 120 s
-  assert.ok([...g.cacheStore.keys()].some((k) => k.startsWith(`sis:class:${P2}:year:${v2.version}`)));
+  assert.ok([...g.cacheStore.keys()].some((k) => k.startsWith(`sis:class:${P2}:s1:${v2.version}`)));
   assert.equal(plain(g.run('SIS_TTL')), 120);
 });
 
 test('a class payload over the size guard is cached in chunks, rebuilt when one is missing, and student replies are never cached', () => {
   const g = makeSisGas();
   const first = get(g);
-  const keys = [...g.cacheStore.keys()].filter((k) => k.startsWith(`sis:class:${P2}:year:`));
+  const keys = [...g.cacheStore.keys()].filter((k) => k.startsWith(`sis:class:${P2}:s1:`));
   const n = Number(g.cacheStore.get(keys.find((k) => k.endsWith(':n'))));
   assert.ok(n >= 2, `chunked into ${n}`);
-  assert.ok(!keys.includes(`sis:class:${P2}:year:${first.version}`), 'no single oversized value');
+  assert.ok(!keys.includes(`sis:class:${P2}:s1:${first.version}`), 'no single oversized value');
   for (const k of keys) assert.ok(g.cacheStore.get(k).length < 90000, 'every value under the guard');
-  g.run('var __builds = 0; var __orig = sisBuildClass_; sisBuildClass_ = function (a, b) { __builds++; return __orig(a, b); };');
+  g.run('var __builds = 0; var __orig = sisBuildClass_; sisBuildClass_ = function (a) { __builds++; return __orig(a); };');
   const again = get(g);
   assert.equal(plain(g.run('__builds')), 0, 'chunks reassembled from the cache');
   assert.deepEqual(plain(again.students), plain(first.students));
@@ -487,13 +517,13 @@ test('a class payload over the size guard is cached in chunks, rebuilt when one 
   assert.deepEqual(plain(again.attendanceTotals), plain(first.attendanceTotals));
   assert.deepEqual(plain(again.items), plain(first.items));
   assert.deepEqual(plain(again.slots), plain(first.slots));
-  g.cacheStore.delete(`sis:class:${P2}:year:${first.version}:1`);
+  g.cacheStore.delete(`sis:class:${P2}:s1:${first.version}:1`);
   get(g);
   assert.equal(plain(g.run('__builds')), 1, 'a missing chunk is a miss');
   const stu = emailsOf(P2)[0];
   const before = [...g.cacheStore.keys()].length;
-  g.as(stu, { action: 'sisMyRecord', quarter: 'year' });
-  g.as(stu, { action: 'sisMyTopicReport', quarter: 'year', tagIds: ['tg_moles1'] });
+  g.as(stu, { action: 'sisMyRecord' });
+  g.as(stu, { action: 'sisMyTopicReport', tagIds: ['tg_moles1'] });
   assert.ok([...g.cacheStore.keys()].every((k) => !/sis:my/.test(k)));
   assert.ok(![...g.cacheStore.values()].some((v) => v.includes('"sisMy')), 'nothing student-keyed cached');
   assert.ok([...g.cacheStore.keys()].length >= before);
@@ -531,7 +561,7 @@ test('sisGetStudent, sisGetItems, sisGetSettings, sisHome shapes', () => {
   assert.equal(items.items.find((i) => i.id === 'it_lab1').classCount, 2);
   assert.equal(items.items.find((i) => i.id === 'it_unit2').pointsPossible, 24);
 
-  const home = A(g, { action: 'sisHome', quarter: 'year' });
+  const home = A(g, { action: 'sisHome' });
   assert.equal(home.classes.length, 2);
   for (const c of home.classes) {
     assert.equal(c.students, 36);
@@ -541,33 +571,38 @@ test('sisGetStudent, sisGetItems, sisGetSettings, sisHome shapes', () => {
   }
   assert.equal(home.needsCategoryCount, 2);
   assert.ok(home.attention.some((a) => a.email === SP.manyMissing && a.reasons.includes('missing_work')));
-  assert.equal(A(g, { action: 'sisHome', quarter: 'zz' }).error, 'bad_request');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Writes
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-test('sisSaveGradebook: weights must total 100, quarters must be valid', () => {
+test('sisSaveGradebook: weights must total 100, terms and term must be valid', () => {
   const g = makeSisGas();
   const s = F.staff[P2].settings;
   const cats = s.categories.map((c) => ({ ...c }));
-  const qs = s.quarters.map((q) => ({ ...q }));
-  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats.map((c) => ({ ...c, weight: c.weight === 15 ? 10 : c.weight })), quarters: qs, missingZero: true }).error, 'weights_not_100');
-  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats.map((c) => ({ ...c, weight: c.weight === 15 ? 14.99 : c.weight })), quarters: qs }).error, 'weights_not_100');
-  const bad = (mut) => A(g, { action: 'sisSaveGradebook', categories: cats, quarters: mut(qs.map((q) => ({ ...q }))) }).error;
-  assert.equal(bad((q) => { q[1].start = '2026-10-01'; return q; }), 'quarters_invalid', 'overlap');
-  assert.equal(bad((q) => { q[0].end = '2026-08-01'; return q; }), 'quarters_invalid', 'end before start');
-  assert.equal(bad((q) => { q[0].start = '2026-02-30'; return q; }), 'quarters_invalid', 'bad date');
-  assert.equal(bad((q) => { q[0].start = 'soon'; return q; }), 'quarters_invalid');
-  assert.equal(bad((q) => { q[1].id = 'q1'; return q; }), 'quarters_invalid', 'duplicate id');
-  assert.equal(bad(() => []), 'quarters_invalid');
-  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats, quarters: 'x' }).error, 'bad_request');
+  const ts = s.terms.map((t) => ({ ...t }));
+  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats.map((c) => ({ ...c, weight: c.weight === 15 ? 10 : c.weight })), terms: ts, missingZero: true }).error, 'weights_not_100');
+  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats.map((c) => ({ ...c, weight: c.weight === 15 ? 14.99 : c.weight })), terms: ts }).error, 'weights_not_100');
+  const bad = (mut) => A(g, { action: 'sisSaveGradebook', categories: cats, terms: mut(ts.map((t) => ({ ...t }))) }).error;
+  assert.equal(bad((t) => { t[1].start = '2026-12-01'; return t; }), 'terms_invalid', 'overlap');
+  assert.equal(bad((t) => { t[0].end = '2026-08-01'; return t; }), 'terms_invalid', 'end before start');
+  assert.equal(bad((t) => { t[0].end = t[0].start; return t; }), 'terms_invalid', 'start must be before end');
+  assert.equal(bad((t) => { t[0].start = '2026-02-30'; return t; }), 'terms_invalid', 'bad date');
+  assert.equal(bad((t) => { t[0].start = 'soon'; return t; }), 'terms_invalid');
+  assert.equal(bad((t) => { t[1].id = 's1'; return t; }), 'terms_invalid', 'duplicate id');
+  assert.equal(bad(() => []), 'terms_invalid');
+  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats, terms: 'x' }).error, 'terms_invalid');
+  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats, term: 's3' }).error, 'bad_request');
+  assert.equal(A(g, { action: 'sisSaveGradebook', categories: cats, term: 'q1' }).error, 'bad_request');
+  assert.equal(A(g, { action: 'sisSaveGradebook', categories: 'x' }).error, 'bad_request');
   const v0 = A(g, { action: 'sisVersion' }).version;
   assert.equal(sheetRows(g, 'SisAudit').length, 0);
-  const ok = A(g, { action: 'sisSaveGradebook', categories: cats.map((c) => (c.id === 'cat_notebook' ? { ...c, weight: 10 } : c.id === 'cat_labs' ? { ...c, weight: 15 } : c)), quarters: qs, missingZero: true });
+  const ok = A(g, { action: 'sisSaveGradebook', categories: cats.map((c) => (c.id === 'cat_notebook' ? { ...c, weight: 10 } : c.id === 'cat_labs' ? { ...c, weight: 15 } : c)), terms: ts, term: 's1', missingZero: true });
   assert.equal(ok.result, 'success');
   assert.equal(ok.settings.categories.find((c) => c.id === 'cat_labs').weight, 15);
+  assert.equal(ok.settings.term, 's1');
+  assert.deepEqual(ok.settings.terms, ts);
   assert.equal(ok.settings.updatedBy, 'ADMIN_KEY');
   assert.notEqual(ok.version, v0);
   assert.equal(sheetRows(g, 'SisGradebooks').length, 1, 'one row for every class');
@@ -587,7 +622,7 @@ test('sisSaveItem and sisDeleteItem: manual items, linked items, bulk category',
   const r = A(g, { action: 'sisSaveItem', item: { title: 'Pop quiz', categoryId: 'cat_quizzes', pointsPossible: 8, assignedAt: '2026-12-10', dueAt: '2026-12-11T23:59:00-08:00', released: true } });
   assert.equal(r.result, 'success');
   assert.equal(r.item.source, 'manual');
-  assert.equal(r.item.quarter, 'q2');
+  assert.equal('quarter' in r.item, false);
   const id = r.item.id;
   for (const c of CLASS_IDS) assert.equal(get(g, c).scores.filter((s) => s.itemId === id).length, 36, 'manual items apply to every class');
   // edit
@@ -679,7 +714,7 @@ test('sisSaveNote: add, edit, delete; staff copy only; audit and version', () =>
   assert.equal(r.notes.length, 1);
   assert.equal(r.notes[0].note, 'Prefers afternoon sessions');
   assert.equal(get(g, P5).students.find((s) => s.email === email).notes[0].note, 'Prefers afternoon sessions');
-  assert.ok(!JSON.stringify(g.as(email, { action: 'sisMyRecord', quarter: 'year' })).includes('afternoon'));
+  assert.ok(!JSON.stringify(g.as(email, { action: 'sisMyRecord' })).includes('afternoon'));
   assert.equal(A(g, { action: 'sisSaveNote', email, note: '   ' }).error, 'bad_request');
   assert.equal(A(g, { action: 'sisSaveNote', email, note: 'x'.repeat(2001) }).error, 'bad_request');
   assert.equal(A(g, { action: 'sisSaveNote', email: 'stranger@example.test', note: 'hi' }).error, 'not_in_class');
@@ -710,7 +745,7 @@ const resolveF = (id) => { let t = tagMapF[id], n = 0; while (t && t.mergedInto 
 
 test('topic report: rows, points and correct counts match the per-question fixture responses; merged tags resolve', () => {
   const g = makeSisGas();
-  const r = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: ['tg_moles1'] });
+  const r = A(g, { action: 'sisTopicReport', classId: P2, tagIds: ['tg_moles1'] });
   assert.equal(r.result, 'success');
   assert.deepEqual(r.topics, [{ tagId: 'tg_moles1', name: 'Moles', color: 'orange', description: 'Mole conversions and Avogadro' }]);
   assert.equal(r.students.length, 36);
@@ -741,14 +776,14 @@ test('topic report: rows, points and correct counts match the per-question fixtu
   assert.ok(checked > 100);
   assert.ok(mergedHit > 10, 'the old tag id resolves to the live topic');
   // asking for the merged id gives the live topic once
-  const m = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: ['tg_molold', 'tg_moles1'] });
+  const m = A(g, { action: 'sisTopicReport', classId: P2, tagIds: ['tg_molold', 'tg_moles1'] });
   assert.deepEqual(m.topics.map((t) => t.tagId), ['tg_moles1']);
 });
 
 test('topic report: missing on a draw-a-subset test has no Max; ungraded questions are left out; override note; totals use the grade engine', () => {
   const g = makeSisGas();
   const tags = ['tg_moles1'];
-  const rep = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tags });
+  const rep = A(g, { action: 'sisTopicReport', classId: P2, tagIds: tags });
   // missing on the pooled test (Unit 2 draws 12 of 16): points 0, Max unknown, left out of the totals
   const miss = rep.students.find((s) => s.rows.some((x) => x.itemId === 'it_unit2' && x.status === 'missing'));
   const row = miss.rows.find((x) => x.itemId === 'it_unit2');
@@ -770,21 +805,21 @@ test('topic report: missing on a draw-a-subset test has no Max; ungraded questio
   resp.find((x) => x.questionId === tq[0]).needsGrading = true;
   sub[head.indexOf('Detailed Responses (JSON)')] = JSON.stringify(resp);
   g.run('sisBump_()');
-  const after = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tags, email }).students[0].rows.find((x) => x.itemId === 'it_molar');
+  const after = A(g, { action: 'sisTopicReport', classId: P2, tagIds: tags, email }).students[0].rows.find((x) => x.itemId === 'it_molar');
   assert.equal(after.partlyGraded, true);
   assert.equal(after.of, full.of - 1);
   assert.equal(after.max, full.max - 2);
   // teacher grades win over auto points
   sub[head.indexOf('Grades (JSON)')] = JSON.stringify({ [tq[0]]: 2 });
   g.run('sisBump_()');
-  const graded = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tags, email }).students[0].rows.find((x) => x.itemId === 'it_molar');
+  const graded = A(g, { action: 'sisTopicReport', classId: P2, tagIds: tags, email }).students[0].rows.find((x) => x.itemId === 'it_molar');
   assert.equal(graded.partlyGraded, false);
   assert.equal(graded.of, full.of);
   // override on a linked score: the row keeps the topic points, the comment line says so (reason on the staff copy only)
   const ov = SP.overrideAboveMax;
-  const orow = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tags, email: ov }).students[0].rows.find((x) => x.itemId === 'it_moles');
+  const orow = A(g, { action: 'sisTopicReport', classId: P2, tagIds: tags, email: ov }).students[0].rows.find((x) => x.itemId === 'it_moles');
   assert.match(orow.comment, /^Override on whole assignment: \d+(\.\d+)? \/ 10 \(Fixture regrade: bonus question credited\)$/);
-  const srow = g.as(ov, { action: 'sisMyTopicReport', quarter: 'year', tagIds: tags }).students[0].rows.find((x) => x.itemId === 'it_moles');
+  const srow = g.as(ov, { action: 'sisMyTopicReport', tagIds: tags }).students[0].rows.find((x) => x.itemId === 'it_moles');
   assert.ok(srow && !/Override|Fixture/.test(srow.comment));
   // totals come from the same engine over counting rows only (+ a hand check of the grade engine on those rows)
   for (const s of rep.students.slice(0, 12)) {
@@ -799,12 +834,12 @@ test('topic report: missing on a draw-a-subset test has no Max; ungraded questio
 test('topic report: staff vs student copy, email filter, several topics, validation', () => {
   const g = makeSisGas();
   const email = emailsOf(P5)[8];
-  const staff = A(g, { action: 'sisTopicReport', classId: P5, quarter: 'year', tagIds: ['tg_moles1', 'tg_stoich'], email });
+  const staff = A(g, { action: 'sisTopicReport', classId: P5, tagIds: ['tg_moles1', 'tg_stoich'], email });
   assert.equal(staff.students.length, 1);
   assert.deepEqual(staff.topics.map((t) => t.tagId), ['tg_moles1', 'tg_stoich']);
   assert.deepEqual([...new Set(staff.students[0].rows.map((r) => r.tagId))].sort(), ['tg_moles1', 'tg_stoich']);
   assert.deepEqual(Object.keys(staff.students[0].totals).sort(), ['tg_moles1', 'tg_stoich']);
-  const mine = g.as(email, { action: 'sisMyTopicReport', quarter: 'year', tagIds: ['tg_moles1', 'tg_stoich'] });
+  const mine = g.as(email, { action: 'sisMyTopicReport', tagIds: ['tg_moles1', 'tg_stoich'] });
   assert.equal(mine.students.length, 1);
   assert.equal(mine.students[0].email, email);
   assert.equal(mine.class.id, P5);
@@ -812,27 +847,26 @@ test('topic report: staff vs student copy, email filter, several topics, validat
   assert.deepEqual(mine.students[0].rows.map((r) => r.itemId + r.tagId), released.map((r) => r.itemId + r.tagId));
   for (const r of mine.students[0].rows) assert.ok(!('released' in r) && !('studentComment' in r));
   assert.ok(!JSON.stringify(mine).includes(emailsOf(P5)[0]));
-  assert.equal(A(g, { action: 'sisTopicReport', classId: P5, quarter: 'year', tagIds: ['tg_moles1'], email: emailsOf(P2)[0] }).error, 'not_in_class');
-  assert.equal(A(g, { action: 'sisTopicReport', classId: P5, quarter: 'year', tagIds: [] }).error, 'bad_request');
-  assert.equal(A(g, { action: 'sisTopicReport', classId: P5, quarter: 'year', tagIds: ['bad id!'] }).error, 'bad_request');
-  assert.equal(A(g, { action: 'sisTopicReport', classId: 'zzz', quarter: 'year', tagIds: ['tg_moles1'] }).error, 'not_found');
-  assert.equal(g.as(email, { action: 'sisMyTopicReport', quarter: 'year', tagIds: 'nope' }).error, 'bad_request');
-  assert.equal(g.as('nobody@example.test', { action: 'sisMyTopicReport', quarter: 'year', tagIds: ['tg_moles1'] }).error, 'not_found');
+  assert.equal(A(g, { action: 'sisTopicReport', classId: P5, tagIds: ['tg_moles1'], email: emailsOf(P2)[0] }).error, 'not_in_class');
+  assert.equal(A(g, { action: 'sisTopicReport', classId: P5, tagIds: [] }).error, 'bad_request');
+  assert.equal(A(g, { action: 'sisTopicReport', classId: P5, tagIds: ['bad id!'] }).error, 'bad_request');
+  assert.equal(A(g, { action: 'sisTopicReport', classId: 'zzz', tagIds: ['tg_moles1'] }).error, 'not_found');
+  assert.equal(g.as(email, { action: 'sisMyTopicReport', tagIds: 'nope' }).error, 'bad_request');
+  assert.equal(g.as('nobody@example.test', { action: 'sisMyTopicReport', tagIds: ['tg_moles1'] }).error, 'not_found');
   // a tag no test uses gives an empty (but valid) report; an unknown tag has no topic
-  const none = A(g, { action: 'sisTopicReport', classId: P5, quarter: 'year', tagIds: ['tg_gaslaw'], quarter2: 1 });
+  const none = A(g, { action: 'sisTopicReport', classId: P5, tagIds: ['tg_gaslaw'] });
   assert.equal(none.result, 'success');
-  assert.deepEqual(A(g, { action: 'sisTopicReport', classId: P5, quarter: 'q1', tagIds: ['tg_gaslaw'] }).students[0].rows, []);
-  assert.deepEqual(A(g, { action: 'sisTopicReport', classId: P5, quarter: 'year', tagIds: ['tg_nope00'] }).topics, []);
+  assert.deepEqual(A(g, { action: 'sisTopicReport', classId: P5, tagIds: ['tg_nope00'] }).topics, []);
 });
 
 test('topic report chunks past the size guard and is cached per stamp', () => {
   const g = makeSisGas();
   const tags = ['tg_moles1', 'tg_stoich', 'tg_molmas', 'tg_units1'];
-  const first = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tags });
-  const keys = [...g.cacheStore.keys()].filter((k) => k.startsWith(`sis:topic:${P2}:year:${[...tags].sort().join(',')}:`));
+  const first = A(g, { action: 'sisTopicReport', classId: P2, tagIds: tags });
+  const keys = [...g.cacheStore.keys()].filter((k) => k.startsWith(`sis:topic:${P2}:s1:${[...tags].sort().join(',')}:`));
   assert.ok(keys.some((k) => k.endsWith(':n')), 'chunked');
   g.run('var __builds = 0; var __orig = sisBuildTopic_; sisBuildTopic_ = function (a, b, c) { __builds++; return __orig(a, b, c); };');
-  const again = A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: [...tags].reverse() });
+  const again = A(g, { action: 'sisTopicReport', classId: P2, tagIds: [...tags].reverse() });
   assert.equal(plain(g.run('__builds')), 0, 'tag order does not matter, cache hit');
   assert.deepEqual(plain(again.students), plain(first.students));
 });
@@ -862,11 +896,11 @@ test('[needs Code.gs hook] ChemistryWorks release paths bump the stamp (bustFor_
   const email = emailsOf(P2).find((e) => fixRow(P2, 'it_gas', e).status === 'notReleased');
   const sub = g.sheets.get('Submissions').rows.find((r, i) => i > 0 && r[head.indexOf('Student Email')] === email && r[head.indexOf('Test Code')] === 'FX-QZ-GAS');
   const id = sub[head.indexOf('Submission ID')];
-  assert.ok(!g.as(email, { action: 'sisMyRecord', quarter: 'year' }).classes[0].scores.some((s) => s.itemId === 'it_gas'));
+  assert.ok(!g.as(email, { action: 'sisMyRecord' }).classes[0].scores.some((s) => s.itemId === 'it_gas'));
   const v0 = A(g, { action: 'sisVersion' }).version;
   assert.equal(A(g, { action: 'saveGrade', submissionId: id, grades: {}, release: true }).result, 'success');
   assert.notEqual(A(g, { action: 'sisVersion' }).version, v0);
-  assert.ok(g.as(email, { action: 'sisMyRecord', quarter: 'year' }).classes[0].scores.some((s) => s.itemId === 'it_gas'), 'shows on the next load, not after 120 s');
+  assert.ok(g.as(email, { action: 'sisMyRecord' }).classes[0].scores.some((s) => s.itemId === 'it_gas'), 'shows on the next load, not after 120 s');
   const v1 = A(g, { action: 'sisVersion' }).version;
   assert.equal(A(g, { action: 'releaseAll', testCode: 'FX-QZ-BOND' }).result, 'success');
   assert.notEqual(A(g, { action: 'sisVersion' }).version, v1);
@@ -910,15 +944,15 @@ test('read time on the seeded 36-student class (printed, not asserted)', () => {
   const cold = time('sisGetClass cold (build + cache write)', () => get(g, P2));
   rows.push(cold);
   rows.push(time('sisGetClass warm (cache hit, chunks reassembled)', () => get(g, P2), 20));
-  rows.push(time('sisGetClass unchanged (sinceVersion)', () => get(g, P2, 'year', { sinceVersion: cold.out.version }), 50));
+  rows.push(time('sisGetClass unchanged (sinceVersion)', () => get(g, P2, { sinceVersion: cold.out.version }), 50));
   const tag = ['tg_moles1', 'tg_stoich', 'tg_molmas'];
-  rows.push(time('sisTopicReport cold (3 topics, 36 students)', () => A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tag })));
-  rows.push(time('sisTopicReport warm', () => A(g, { action: 'sisTopicReport', classId: P2, quarter: 'year', tagIds: tag }), 20));
-  rows.push(time('sisHome (2 classes, warm class payloads)', () => A(g, { action: 'sisHome', quarter: 'year' })));
+  rows.push(time('sisTopicReport cold (3 topics, 36 students)', () => A(g, { action: 'sisTopicReport', classId: P2, tagIds: tag })));
+  rows.push(time('sisTopicReport warm', () => A(g, { action: 'sisTopicReport', classId: P2, tagIds: tag }), 20));
+  rows.push(time('sisHome (2 classes, warm class payloads)', () => A(g, { action: 'sisHome' })));
   const stu = emailsOf(P2)[3];
-  rows.push(time('sisMyRecord (student, warm class payload)', () => g.as(stu, { action: 'sisMyRecord', quarter: 'year' }), 20));
+  rows.push(time('sisMyRecord (student, warm class payload)', () => g.as(stu, { action: 'sisMyRecord' }), 20));
   g.run('sisBump_()');
-  rows.push(time('sisMyRecord (student, cold: builds the class first)', () => g.as(stu, { action: 'sisMyRecord', quarter: 'year' })));
+  rows.push(time('sisMyRecord (student, cold: builds the class first)', () => g.as(stu, { action: 'sisMyRecord' })));
   const bytes = JSON.stringify(cold.out).length;
   console.log(`[sis timing, node vm harness, 36 students x 17 items, payload ${(bytes / 1024).toFixed(0)} KB in ${[...g.cacheStore.keys()].filter((k) => /:\d+$/.test(k) && k.includes('sis:class')).length} cache chunks]`);
   for (const r of rows) console.log(`  ${r.label.padEnd(58)} ${r.ms.toFixed(1)} ms`);

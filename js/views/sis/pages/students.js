@@ -16,16 +16,16 @@ export async function mount(root, ctx) {
   const wrap = h('div', { class: 'sis-students', dataset: { testid: 'sis-students' } });
   root.replaceChildren(wrap);
 
-  const href = (email) => buildSearch({ page: 'students', classId: ctx.classId, quarter: ctx.quarter, extra: { student: email } });
+  const href = (email) => buildSearch({ page: 'students', classId: ctx.classId, extra: { student: email } });
   const goStudent = (email) => ctx.go('students', { student: email });
 
   async function load() {
     ctx.setStatus('loading');
-    const home = await ctx.api('sisHome', { quarter: ctx.quarter });
+    const home = await ctx.api('sisHome');
     if (!alive) return;
     if (home.result !== 'success') return fail(home);
     const scope = (home.classes || []).filter((c) => !ctx.classId || c.id === ctx.classId);
-    const recs = await Promise.all(scope.map((c) => ctx.api('sisGetClass', { classId: c.id, quarter: ctx.quarter })));
+    const recs = await Promise.all(scope.map((c) => ctx.api('sisGetClass', { classId: c.id })));
     if (!alive) return;
     const bad = recs.find((r) => r.result !== 'success');
     if (bad) return fail(bad);

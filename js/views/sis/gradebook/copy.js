@@ -75,7 +75,7 @@ export const GB = Object.freeze({
     none: 'No assignments to show.',
   }),
   // Page states
-  empty: (quarter) => ({ body: `No assignments in ${quarter} yet.`, why: 'Add one, or look at another quarter.', action: 'Add assignment', alt: 'Look at another quarter' }),
+  empty: (term) => ({ body: `No assignments in ${term} yet.`, why: 'Add one to get started.', action: 'Add assignment' }),
   loadError: 'Couldn\'t load the gradebook.',
   retry: 'Try again',
   offline: "You're offline. Showing the last data we have.",
