@@ -94,7 +94,8 @@ test('Student × topic: pick topics, preview, print one page per topic, CSV, axe
     assert.match(await first.locator('.sis-report__totals').textContent(), /Topic total \(not the class grade\)/);
     assert.match(await first.locator('.sis-report__foot--screen').textContent(), /ChemSIS tutoring view: not an official grade\./);
     assert.ok((await first.locator('.sis-report__item').count()) > 0);
-    // axe on the page with the preview
+    // axe on the page with the preview (scrolled to the top: the sticky top bar would otherwise cover the picker)
+    await s.page.evaluate(() => window.scrollTo(0, 0));
     assert.deepEqual(await axe(s.page, 'reports (student)'), []);
 
     // print: one page per topic, black on white, letter bands as text

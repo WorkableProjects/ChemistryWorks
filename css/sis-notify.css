@@ -11,7 +11,7 @@
 .sis-rpt-pick__btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
 @media (max-width: 899px) {
   .sis-rpt-shell { grid-template-columns: minmax(0, 1fr); }
-  .sis-rpt-pick { display: flex; overflow-x: auto; }
+  .sis-rpt-pick { display: flex; flex-wrap: wrap; }
   .sis-rpt-pick__btn { flex: none; white-space: nowrap; }
 }
 @media (forced-colors: active) { .sis-rpt-pick__btn[aria-current="true"] { outline: 2px solid CanvasText; } }
