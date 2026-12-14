@@ -5,14 +5,15 @@ import { h, icon } from '../../../ui.js';
 import { HOME, STUDENTS } from '../copy.js';
 import { avatar, gradeNode } from '../parts/people.js';
 import { buildSearch } from '../route.js';
+import { mountProfile } from '../profile/index.js';
 
 const MAX_CHIPS = 3;
 
 export async function mount(root, ctx) {
+  if (ctx.params.student) return mountProfile(root, ctx, String(ctx.params.student).trim().toLowerCase());
   let alive = true;
   let people = []; // [{ email, name, picture, classes: [{ classId, period, name, percent, missing, absent }], lowest, missing, absent, attention }]
   const ui = { q: '', attention: false, sort: 'name' };
-  const open = ctx.params.student || '';
   const wrap = h('div', { class: 'sis-students', dataset: { testid: 'sis-students' } });
   root.replaceChildren(wrap);
 
@@ -100,12 +101,6 @@ export async function mount(root, ctx) {
   }
 
   function paint() {
-    if (open) {
-      wrap.replaceChildren();
-      ctx.setHeader({ title: people.find((p) => p.email === open)?.name || STUDENTS.title, meta: '' });
-      ctx.setStatus('empty', { title: STUDENTS.profileSoon, action: { label: STUDENTS.profileBack, onClick: () => ctx.go('students', {}) } });
-      return true;
-    }
     wrap.replaceChildren(h('div', { class: 'sis-filterbar', role: 'search', dataset: { testid: 'sis-students-filters' } }, search, toggle, sort, count), list);
     paintList();
     return false;
