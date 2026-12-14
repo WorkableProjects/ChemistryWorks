@@ -174,7 +174,7 @@ test('manual item dialog: validation, add, edit, delete with its scores', async 
     await open(s);
     await page.locator(tid('sis-assign-add')).click();
     await page.locator(tid('sis-item-dialog')).waitFor();
-    assert.match(await page.locator(tid('sis-item-linknote')).textContent(), /isn't offered yet/);
+    assert.match(await page.locator(tid('sis-item-linknote')).textContent(), /Link to ChemWorks/);
     await page.locator(tid('sis-item-save')).click();
     assert.equal(await page.locator(tid('sis-item-error-title')).textContent(), 'Enter a title.');
     assert.equal(await page.locator(tid('sis-item-error-points')).textContent(), 'Enter points from 0 up, like 10 or 7.5.');
@@ -485,4 +485,21 @@ test('axe: list, scoring view and dialogs at 1366 (light) and a phone width (dar
       assert.deepEqual(noCsp(s.errors), []);
     } finally { await s.close(); }
   }
+});
+
+test('link a hand-made assignment to a ChemWorks test: hand scores kept, the hand-made row goes away, axe clean', async () => {
+  const s = await session();
+  try {
+    await open(s);
+    await rowOf(s, 'it_cer1').locator(tid('sis-assign-link')).click();
+    const dlg = s.page.locator(tid('sis-link-dialog'));
+    await dlg.waitFor();
+    assert.deepEqual(await axe(s.page, '[data-testid="sis-link-dialog"]', 'link dialog'), []);
+    await dlg.locator(tid('sis-link-pick')).selectOption('FX-QZ-MOLAR');
+    await dlg.locator(tid('sis-link-confirm')).click();
+    await toastWith(s, 'Linked CER 1').waitFor();
+    await s.page.waitForFunction(() => !document.querySelector('[data-testid="sis-assign-row"][data-item-id="it_cer1"]'));
+    assert.equal(calls(s, 'sisLinkItem').length, 1);
+    assert.ok(classRec(s.sis.g).scores.some((r) => r.itemId === 'it_molar' && r.reason === 'Kept from hand entry'));
+  } finally { await s.close(); }
 });

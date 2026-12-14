@@ -34,8 +34,9 @@ function classify(item, score, cat, ctx) {
   if (code === 'excused' || code === 'na') return 'excused';
   if (code === 'tx') return 'tx';
   if (code !== 'missing' && hasPoints(score)) return 'scored';
+  if (code === 'missing') return 'missing'; // an explicit staff code counts as 0 immediately, even before the due date
   const due = ymd(item.dueAt);
-  return due && due < ctx.today ? 'missing' : 'notturnedin'; // missing = 0 only once the due date has passed
+  return due && due < ctx.today ? 'missing' : 'notturnedin'; // blank work is missing (0) only once the due date has passed
 }
 
 export function computeGrade(input) {

@@ -978,3 +978,39 @@ test('sisTopicOptions: staff incl. tutor ok, student denied, merged tags resolve
   assert.equal(r.itemsWithTopic, linked.filter((i) => qsOf(i).some((q) => q.tags.length)).length);
   assert.deepEqual(A(g, { action: 'sisTopicOptions', classId: P2 }), r, 'cached read is identical');
 });
+
+test('sisGetClass carries score history (audit) for staff, newest first; students never get it', () => {
+  const g = makeSisGas();
+  const email = emailsOf(P2)[0];
+  assert.deepEqual(get(g).audit, []);
+  A(g, { action: 'sisSaveScores', changes: [{ itemId: 'it_sheet', email, points: 3 }] });
+  g.tick?.(60000);
+  A(g, { action: 'sisSaveScores', changes: [{ itemId: 'it_sheet', email, points: 4 }] });
+  const audit = get(g).audit;
+  assert.equal(audit.length, 2);
+  assert.equal(audit[0].target, `it_sheet|${email}`);
+  assert.match(audit[0].new, /4/);
+  assert.equal(get(g, P5).audit.length, 0, 'other class sees none');
+  const mine = g.as(email, { action: 'sisMyRecord' });
+  walk(mine, (_v, path) => assert.ok(!/\.audit\b/.test(path), path));
+});
+
+test('sisLinkItem folds a hand-made item into the ChemWorks item and keeps hand scores as overrides', () => {
+  const g = makeSisGas();
+  const before = get(g);
+  const manual = before.scores.filter((s) => s.itemId === 'it_cer1' && s.status === 'scored');
+  assert.ok(manual.length > 0);
+  assert.equal(A(g, { action: 'sisLinkItem', id: 'it_cer1', cwKey: 'NOPE' }).error, 'bad_link');
+  assert.equal(A(g, { action: 'sisLinkItem', id: 'it_atoms', cwKey: 'FX-QZ-MOLAR' }).error, 'linked_item');
+  assert.equal(A(g, { action: 'sisLinkItem', id: 'it_none', cwKey: 'FX-QZ-MOLAR' }).error, 'not_found');
+  const r = A(g, { action: 'sisLinkItem', id: 'it_cer1', cwKey: 'FX-QZ-MOLAR' });
+  assert.equal(r.result, 'success');
+  assert.equal(r.item.id, 'it_molar');
+  assert.ok(r.moved + r.skipped >= manual.length);
+  const after = get(g);
+  assert.equal(after.items.some((i) => i.id === 'it_cer1'), false, 'hand-made item removed');
+  const kept = after.scores.filter((s) => s.itemId === 'it_molar' && s.isOverride && s.reason === 'Kept from hand entry');
+  assert.ok(kept.length > 0);
+  assert.ok(g.rows('SisAudit').some((row) => row.includes('sisLinkItem')));
+  assert.equal(g.as(emailsOf(P2)[0], { action: 'sisLinkItem', id: 'it_nb1', cwKey: 'FX-QZ-MOLES' }).error, 'forbidden');
+});

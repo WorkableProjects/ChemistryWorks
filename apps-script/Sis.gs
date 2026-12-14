@@ -459,7 +459,7 @@ function sisScoreRow_(item, assignment, email, c) {
   var past = !!dueDay && dueDay < c.today;
   var blank = !r.released || item.pointsPossible <= 0 ? 'notTurnedIn' : (past ? 'missing' : 'notTurnedIn');
   if (code === 'excused') r.status = 'excused';
-  else if (code === 'missing') r.status = blank;
+  else if (code === 'missing') r.status = r.released && item.pointsPossible > 0 ? 'missing' : 'notTurnedIn'; // an explicit staff code counts at once, even before the due date
   else if (points !== null) { r.status = r.released ? 'scored' : 'notReleased'; r.points = points; }
   else r.status = blank;
   r._day = dueDay;
@@ -481,6 +481,7 @@ function sisEngineInput_(items, rows, settings, today) {
     if (r.status === 'scored') scores[it.id] = { points: r.points, code: '', isOverride: r.isOverride };
     else if (r.status === 'excused') scores[it.id] = { code: 'excused' };
     else if (r.status === 'missing' && settings.missingZero === false) scores[it.id] = { code: 'na' };
+    else if (r.status === 'missing') scores[it.id] = { code: 'missing' };
   });
   return { categories: settings.categories, items: eItems, scores: scores, today: today };
 }
@@ -718,7 +719,27 @@ function sisGetClass_(body) {
   if (!sisClassById_(classId)) return sisErr_('not_found');
   if (body.sinceVersion && String(body.sinceVersion) === sisVersion_()) return { result: 'success', unchanged: true, version: sisVersion_() };
   sisPrepare_();
-  return sisClassPayload_(classId);
+  var p = sisClassPayload_(classId), out = {};
+  for (var k in p) out[k] = p[k];
+  out.audit = sisClassAudit_(p); // staff only: score history for the inspector, never cached or sent to students
+  return out;
+}
+
+// Score history rows (sisSaveScores / sisRevertScore) for the students and items of one class payload, newest first, at most 500.
+function sisClassAudit_(p) {
+  var emails = {}, items = {};
+  (p.students || []).forEach(function (st) { emails[st.email] = true; });
+  (p.items || []).forEach(function (it) { items[it.id] = true; });
+  var rows = sisRead_(SIS_AUDIT_SHEET, SIS_AUDIT_HEADERS).filter(function (r) {
+    if (r.action !== 'sisSaveScores' && r.action !== 'sisRevertScore') return false;
+    var t = String(r.target || '').split('|');
+    return items[t[0]] && emails[t[1]];
+  });
+  rows.reverse();
+  return rows.slice(0, 500).map(function (r) {
+    var t = r.time instanceof Date ? r.time.toISOString() : String(r.time || '');
+    return { target: String(r.target), time: t, by: String(r.by || ''), action: String(r.action), old: String(r.old || ''), new: String(r['new'] || ''), reason: String(r.reason || '') };
+  });
 }
 
 function sisGetStudent_(body) {
@@ -1144,6 +1165,50 @@ function sisSaveItem_(body, auth) {
   });
 }
 
+// Link a hand-made item to a ChemistryWorks test: every test already has its own linked item, so the hand-made one folds into it.
+// Hand-entered scores are kept as overrides (reason "Kept from hand entry") unless the linked item already has a staff entry for that
+// student, or the score equals the ChemistryWorks score. The hand-made item and its rows are then removed.
+// { id, cwKey } -> { result, item, moved, skipped, version } | errors not_found, linked_item, bad_link
+function sisLinkItem_(body, auth) {
+  var id = String(body.id || '').trim(), cwKey = String(body.cwKey || '').trim();
+  if (!id || !cwKey) return sisErr_('bad_request');
+  sisSyncItems_();
+  return withLock_(function () {
+    var st = sisWriteState_();
+    var it = st.items[id];
+    if (!it) return sisErr_('not_found');
+    if (it.source === 'cw') return sisErr_('linked_item');
+    var target = null;
+    for (var k in st.items) if (st.items[k].source === 'cw' && st.items[k].cwKey === cwKey) target = st.items[k];
+    if (!target) return sisErr_('bad_link');
+    var by = sisBy_(auth), now = new Date(), moved = 0, skipped = 0;
+    var rows = sisRead_(SIS_SCORES_SHEET, SIS_SCORES_HEADERS);
+    rows.filter(function (r) { return String(r.itemId) === id; }).forEach(function (r) {
+      var email = normEmail_(r.email), ex = st.scoreMap[target.id + '|' + email] || null;
+      if (ex && (sisBool_(ex.isOverride, false) || String(ex.code || ''))) { skipped++; return; }
+      var cur = sisCurrentRow_(st, target, email);
+      var pts = sisNum_(r.points), same = pts !== null && !cur.error && pts === cur.row.cwPoints;
+      var row = ex || { itemId: target.id, email: email, comment: '' };
+      row.points = pts === null || same ? '' : pts; row.code = String(r.code || ''); row.isOverride = pts !== null && !same;
+      row.reason = row.isOverride ? 'Kept from hand entry' : ''; if (String(r.comment || '')) row.comment = text_(String(r.comment));
+      row.updatedBy = text_(by); row.updatedAt = now;
+      if (row.points === '' && !row.code && !row.comment && !row.isOverride) { skipped++; return; }
+      sisWrite_(SIS_SCORES_SHEET, SIS_SCORES_HEADERS, row);
+      st.scoreMap[target.id + '|' + email] = row;
+      moved++;
+    });
+    var sheet = getSheet_(SIS_SCORES_SHEET, SIS_SCORES_HEADERS), fresh = sisRead_(SIS_SCORES_SHEET, SIS_SCORES_HEADERS);
+    for (var i = fresh.length - 1; i >= 0; i--) if (String(fresh[i].itemId) === id) sheet.deleteRow(fresh[i]._row);
+    var items = sisItemsAll_(), gone = items.filter(function (x) { return x.id === id; })[0], linked = items.filter(function (x) { return x.id === target.id; })[0];
+    if (linked && !linked.categoryId && it.categoryId) { linked.categoryId = it.categoryId; sisWriteItem_(linked); }
+    getSheet_(SIS_ITEMS_SHEET, SIS_ITEMS_HEADERS).deleteRow(gone._row);
+    sisAudit_(auth, 'sisLinkItem', id, it.title, target.id + ' (' + cwKey + ')', moved + ' scores kept, ' + skipped + ' skipped');
+    appendLog_(auth, 'sisLinkItem', id, cwKey);
+    var out = sisItemsAll_().filter(function (x) { return x.id === target.id; })[0];
+    return { result: 'success', item: sisItemOut_(out), moved: moved, skipped: skipped, version: sisBump_() };
+  });
+}
+
 function sisDeleteItem_(body, auth) {
   var id = String(body.id || '').trim();
   if (!id) return sisErr_('bad_request');
@@ -1362,6 +1427,7 @@ function apiPublic_sisMyRecord(body) { return sisStudent_(body, function (who) {
 function apiPublic_sisMyTopicReport(body) { return sisStudent_(body, function (who) { return sisMyTopicReport_(body, who); }); }
 function apiPublic_sisSaveGradebook(body) { return sisStaff_(body, function (a) { return sisSaveGradebook_(body, a); }); }
 function apiPublic_sisSaveItem(body) { return sisStaff_(body, function (a) { return sisSaveItem_(body, a); }); }
+function apiPublic_sisLinkItem(body) { return sisStaff_(body, function (a) { return sisLinkItem_(body, a); }); }
 function apiPublic_sisDeleteItem(body) { return sisStaff_(body, function (a) { return sisDeleteItem_(body, a); }); }
 function apiPublic_sisSaveScores(body) { return sisStaff_(body, function (a) { return sisSaveScores_(body, a); }); }
 function apiPublic_sisRevertScore(body) { return sisStaff_(body, function (a) { return sisRevertScore_(body, a); }); }

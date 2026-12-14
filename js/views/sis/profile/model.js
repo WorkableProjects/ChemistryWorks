@@ -22,6 +22,7 @@ export function engineInput(rec, email) {
     if (r && st === 'scored') scores[it.id] = { points: r.points, code: '', isOverride: r.isOverride };
     else if (r && st === 'excused') scores[it.id] = { code: 'excused' };
     else if (r && st === 'missing' && !missingZero) scores[it.id] = { code: 'na' };
+    else if (r && st === 'missing') scores[it.id] = { code: 'missing' }; // explicit Missing counts even before the due date
     return { id: it.id, title: it.title, categoryId: it.categoryId, pointsPossible: it.pointsPossible, dueAt: st === 'missing' || st === 'scored' || st === 'excused' ? it.dueAt : '', released: it.released !== false && st !== 'notReleased' };
   });
   return { categories: (rec.settings && rec.settings.categories) || [], items, scores, today: rec.generatedAt };

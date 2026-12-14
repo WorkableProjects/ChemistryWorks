@@ -32,6 +32,8 @@ export const ASSIGN = Object.freeze({
   editFor: (title) => `Edit ${title}`,
   remove: 'Delete',
   removeFor: (title) => `Delete ${title}`,
+  linkTo: 'Link to ChemWorks',
+  linkFor: (title) => `Link ${title} to a ChemWorks test`,
   linkedLine: 'From ChemWorks. Change it there.',
   cardMeta: (category, due, points) => `${category} · ${due} · ${points}`,
   // category changes
@@ -87,7 +89,7 @@ export const ASSIGN = Object.freeze({
     forbidden: "You can't change assignments.",
     added: (title) => `Added ${title}.`,
     saved: (title) => `Saved ${title}.`,
-    linkNote: "Linking an assignment you add by hand to a ChemWorks test isn't offered yet. Assign the test in ChemWorks and it shows up here by itself.",
+    linkNote: 'Already graded this as a ChemWorks test? Save it, then use Link to ChemWorks in the list to merge the two.',
   }),
   // delete
   del: Object.freeze({
@@ -97,6 +99,16 @@ export const ASSIGN = Object.freeze({
     cancel: 'Keep it',
     done: (title, n) => (n > 0 ? `Deleted ${title} and ${things(n, 'score', 'scores')}.` : `Deleted ${title}.`),
     failed: "Couldn't delete the assignment. Check your connection, then try again.",
+  }),
+  link: Object.freeze({
+    title: 'Link to a ChemWorks test',
+    body: (title) => `${title} will merge into the ChemWorks test you pick. Scores you entered by hand are kept as changed-by-hand scores, unless a tutor already changed that student's ChemWorks score. Then ${title} is removed.`,
+    pick: 'ChemWorks test',
+    none: 'No ChemWorks tests in this class yet.',
+    confirm: 'Link and merge',
+    cancel: 'Cancel',
+    done: (title, test, n) => `Linked ${title} to ${test}. Kept ${things(n, 'hand score', 'hand scores')}.`,
+    failed: "Couldn't link the assignment. Check your connection, then try again.",
   }),
   loadFailed: "Couldn't load this assignment. Check your connection, then try again.",
   // scoring view

@@ -42,7 +42,7 @@ To continue: "Continue ChemSIS, Phase N" (see the status column).
 | Uncategorized work | Every assignment shows up in ChemSIS as soon as it exists, but it **counts toward no grade until staff give it a category**. There is no automatic default. |
 | ChemistryWorks results | **All** ChemistryWorks assignments flow in. Unreleased scores are visible to staff only and never count. When a tutor releases a score in ChemistryWorks, it appears in ChemSIS **right away** and, once the assignment has a category, moves the assignment, its category and the overall grade. |
 | Manual work | Tutors and the teacher can add assignments that aren't in ChemistryWorks (paper worksheets, CERs, notebook checks) and enter scores by hand. |
-| Missing work | Counts as 0 once the due date has passed. Before that it is "Not turned in" and does not count. |
+| Missing work | Counts as 0 once the due date has passed. Before that it is "Not turned in" and does not count; an explicit staff `missing` code shows "Missing" and counts as 0 immediately, even before the due date. |
 | Terms | Semesters, from the BUSD 2026–27 calendar (below). One sheet = one semester. |
 | Letter scale | A+ through F with the cutoffs below. Letter comes from the **exact** percent; displayed percent is **truncated** to 2 decimals (never rounded). |
 | Colors | The existing grade colors in `css/base.css` (`--grade-a` … `--grade-f`) color the **letter only**, never the percent text. Plus/minus letters get new lighter/darker shades. Assignment score cells are tinted by the letter band their percent falls in. |

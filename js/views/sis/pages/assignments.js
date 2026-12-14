@@ -10,7 +10,7 @@ import { openBulkGrade } from '../bulk/grade-dialog.js';
 import { shortDay } from '../route.js';
 import { ASSIGN } from '../assign/copy.js';
 import { sortItems, filterItems, needsCategoryCount, releaseState, scoredCounts, categoryPlan, undoGroups, categoryNameOf } from '../assign/model.js';
-import { openItemDialog, openDeleteItem } from '../assign/item-dialog.js';
+import { openItemDialog, openDeleteItem, openLinkItem } from '../assign/item-dialog.js';
 import { mountScoring } from '../assign/scoring.js';
 import { fetchClassFresh } from '../assign/save.js';
 
@@ -137,6 +137,8 @@ export async function mount(root, ctx) {
       out.push(
         h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.editFor(it.title), title: A.edit, dataset: { testid: 'sis-assign-edit', itemId: it.id },
           on: { click: () => { refocus = `edit:${it.id}`; openItemDialog(ctx, { item: it, settings: rec.settings, onDone: () => load({ quiet: true }) }); } } }, icon('pencil', { size: 16 })),
+        h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.linkFor(it.title), title: A.linkTo, dataset: { testid: 'sis-assign-link', itemId: it.id },
+          on: { click: () => openLinkItem(ctx, { item: it, linked: (rec.items || []).filter((x) => x.source === 'cw').map((x) => ({ id: x.id, title: x.title, cwKey: x.cwKey })), onDone: () => load({ quiet: true }) }) } }, icon('link', { size: 16 })),
         h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.removeFor(it.title), title: A.remove, dataset: { testid: 'sis-assign-delete', itemId: it.id },
           on: { click: () => openDeleteItem(ctx, { item: it, scores: c.scored + c.excused + c.unreleased, onDone: () => load({ quiet: true }) }) } }, icon('trash', { size: 16 })));
     }

@@ -1,7 +1,7 @@
 // Manual assignment dialog (docs/v9-sis-ui-plan.md section 8.4): add or edit an assignment made by hand, and delete one.
 // openItemDialog(ctx, { item?, settings, onDone? }) -> modal. A linked (ChemWorks) item is not edited here: its title and points come from ChemWorks.
 // openDeleteItem(ctx, { item, onDone? }). Backend: sisSaveItem { item }, sisDeleteItem { id }. Both fire onDone() after a save so the page reloads.
-// Linking a hand-made item to a ChemWorks test is not in the backend contract (sisSaveItem never takes a cwKey), so there is no link picker.
+// openLinkItem(ctx, { item, linked, onDone? }): merge a hand-made item into a ChemWorks item (sisLinkItem { id, cwKey }).
 import { h, openModal, toast } from '../../../ui.js';
 import { ASSIGN } from './copy.js';
 import { TITLE_MAX, emptyForm, formFor, validateForm, itemPayload } from './model.js';
@@ -109,6 +109,35 @@ export function openDeleteItem(ctx, { item, scores = 0, onDone = null } = {}) {
         toast(T.done(item.title, r.scoresRemoved || 0), { type: 'success' });
         onDone?.(r);
       } },
+    ],
+  });
+  return modal;
+}
+
+/** Pick a ChemWorks item and merge a hand-made item into it. linked = [{ id, title, cwKey }]. */
+export function openLinkItem(ctx, { item, linked = [], onDone = null } = {}) {
+  const T = ASSIGN.link;
+  const uid = Math.random().toString(36).slice(2, 7);
+  const err = h('p', { class: 'field-error', role: 'alert', dataset: { testid: 'sis-link-error' } });
+  const sel = h('select', { class: 'select', id: `link-pick-${uid}`, dataset: { testid: 'sis-link-pick' } }, ...linked.map((x) => h('option', { value: x.cwKey }, x.title)));
+  let busy = false;
+  const modal = openModal({
+    title: T.title, testid: 'sis-link-dialog',
+    body: h('div', {}, h('p', {}, T.body(item.title)),
+      linked.length ? h('div', { class: 'field' }, h('label', { class: 'field__label', for: `link-pick-${uid}` }, T.pick), sel) : h('p', {}, T.none), err),
+    actions: [
+      { label: T.cancel, variant: 'ghost', testid: 'sis-link-cancel', autofocus: !linked.length },
+      ...(linked.length ? [{ label: T.confirm, variant: 'primary', testid: 'sis-link-confirm', onClick: async () => {
+        if (busy) return;
+        busy = true;
+        const r = await ctx.api('sisLinkItem', { id: item.id, cwKey: sel.value });
+        busy = false;
+        if (!r || r.result !== 'success') { err.textContent = T.failed; return; }
+        ctx.api.forget?.();
+        modal.close();
+        toast(T.done(item.title, r.item.title, r.moved || 0), { type: 'success' });
+        onDone?.(r);
+      } }] : []),
     ],
   });
   return modal;

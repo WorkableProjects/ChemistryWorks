@@ -51,7 +51,7 @@ test('extra credit over 100 percent earns A+', () => {
   assert.equal(scaleMarker(130).position, 1);
 });
 
-test('missing counts as 0 only after the due date', () => {
+test('blank work counts as missing only after the due date; an explicit Missing code counts at once', () => {
   const items = [item('a', 'tests', 10), item('m', 'tests', 10, '2026-11-09')];
   const after = g(items, { a: { points: 10 } });
   assert.equal(after.items[1].status, 'missing');
@@ -60,7 +60,9 @@ test('missing counts as 0 only after the due date', () => {
   assert.equal(before.items[1].status, 'notturnedin');
   assert.equal(before.items[1].counts, false);
   assert.equal(before.display, '100.00%');
-  assert.equal(g(items, { a: { points: 10 }, m: { code: 'missing' } }, { today: '2026-11-09' }).display, '100.00%');
+  const early = g(items, { a: { points: 10 }, m: { code: 'missing' } }, { today: '2026-11-09' });
+  assert.equal(early.items[1].status, 'missing');
+  assert.equal(early.display, '50.00%');
   assert.equal(g(items, { a: { points: 10 }, m: { code: 'missing', points: 9 } }).display, '50.00%'); // explicit code wins
   assert.equal(g([item('d', 'tests', 10, null)], {}).items[0].status, 'notturnedin'); // no due date: never counted
   assert.equal(g([item('d', 'tests', 10)], { d: { code: 'tx' } }).items[0].counts, false);
