@@ -4,11 +4,11 @@
 // (one sisTopicOptions call); assignments that carry no topic are counted for the note under the picker.
 import { h, icon, toast } from '../../../ui.js';
 import { COPY } from '../copy.js';
-import { REPORT } from '../report/copy.js';
-import { buildReport } from '../report/model.js';
-import { reportHtml } from '../report/markup.js';
-import { csvTable, toCsv, csvFilename } from '../report/csv.js';
-import { printReport, downloadText } from '../report/output.js';
+import { REPORT } from './copy.js';
+import { buildReport } from './model.js';
+import { reportHtml } from './markup.js';
+import { csvTable, toCsv, csvFilename } from './csv.js';
+import { printReport, downloadText } from './output.js';
 
 const MAX_TOPICS = 10; // SIS_MAX_TOPICS in apps-script/Sis.gs
 const T = REPORT.page;

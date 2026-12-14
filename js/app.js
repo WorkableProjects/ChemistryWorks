@@ -96,8 +96,10 @@ export const ctx = {
   openTest,
 };
 
+let tutorOnly = false; // a Chem Scheduler tutor in ChemSIS: no route to the ChemWorks admin pages (see openAsTutor)
 function navigate(view, params = {}) {
   if (!VIEWS[view]) throw new Error(`Unknown view ${view}`);
+  if (tutorOnly && (view === 'apps' || view === 'admin')) { view = 'csadmin'; params = {}; }
   // Single-submission tests may only be started after openTest() has checked this student's submissions;
   // every other route into the runner (back buttons, game mode, stale links) goes back through that check.
   if (view === 'runner' && !params.preview && params.test?.singleSubmission === true && params.cleared !== true) {
@@ -264,10 +266,11 @@ async function openTest(code, opts = {}) {
 // ?admin=true opens the teacher app launcher (ChemWorks, Chem Scheduler or ChemSIS); &app=cw / &app=cs / &app=sis, an old ?section= link
 // or #section goes straight to that app. #scheduler is the old link to the scheduler tab, now its own page.
 function openAdmin() {
+  tutorOnly = false;
   const sp = new URLSearchParams(location.search);
   const app = sp.get('app') || (location.hash === '#scheduler' ? 'cs' : sp.get('section') ? 'cw' : '');
   if (app === 'cs') return navigate('csadmin', { fromApps: true });
-  if (app === 'sis') { const p = Object.fromEntries(sp); delete p.admin; delete p.app; return navigate('sis', p); }
+  if (app === 'sis') return openSis();
   navigate(app === 'cw' ? 'admin' : 'apps');
   runVersionCheck();
 }
@@ -300,17 +303,33 @@ async function adminGate() {
         return openAdmin();
       }
       clearAdminConfirmed();
-      if (res.error === 'not_admin' && await isScheduler(token)) return navigate('csadmin');
+      if (res.error === 'not_admin' && await openAsTutor(token)) return;
       return googleGateModal({ notice: gateNotice(res, u.email) });
     }
   }
   return googleGateModal({});
 }
 
-// A Chem Scheduler tutor who is not a ChemistryWorks admin gets the scheduler admin on its own.
-async function isScheduler(token) {
+// A Chem Scheduler tutor who is not a ChemistryWorks admin gets the scheduler admin on its own (or ChemSIS, see adminGate).
+// -> the scheduler role ('owner', 'tutor', 'viewer') or ''.
+async function schedulerRole(token) {
   const res = await csStudentCall('csWhoami', { idToken: token }, { gasUrl: CONFIG.GAS_WEB_APP_URL, idToken: token });
-  return !!(res.ok && res.data && res.data.role);
+  return res.ok && res.data && res.data.role ? String(res.data.role) : '';
+}
+const sp0 = () => new URLSearchParams(location.search);
+// A Chem Scheduler owner or tutor who is not a ChemistryWorks admin: ChemSIS (the backend accepts them as staff) when the link asks for it
+// (?admin=true&app=sis), otherwise the scheduler. No ChemWorks admin page opens for them: `tutorOnly` turns every route to the app
+// launcher or the ChemWorks admin into the scheduler, and the admin-confirmed flag stays off. -> true when a view was opened.
+async function openAsTutor(token) {
+  const role = await schedulerRole(token);
+  if (!role) return false;
+  tutorOnly = true;
+  if (sp0().get('app') === 'sis' && (role === 'owner' || role === 'tutor')) openSis(); else navigate('csadmin');
+  return true;
+}
+function openSis() {
+  const p = Object.fromEntries(sp0()); delete p.admin; delete p.app;
+  return navigate('sis', p);
 }
 
 function gateNotice(res, email) {
@@ -342,7 +361,7 @@ function googleGateModal({ notice = '' }) {
       m.close();
       return openAdmin();
     }
-    if (res.error === 'not_admin' && token && await isScheduler(token)) { m.close(); return navigate('csadmin'); }
+    if (res.error === 'not_admin' && token && await openAsTutor(token)) { m.close(); return; }
     msgEl.className = 'field-error';
     msgEl.textContent = gateNotice(res, user.email);
   };

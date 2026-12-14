@@ -713,12 +713,25 @@ Staff = `verifyAdmin_` (Admins sheet or admin key) **or** an active Chem Schedul
 | `sisTopicReport` | Staff | `{ classId, tagIds, email? }` | Topic report rows; every student when `email` is omitted |
 | `sisTopicOptions` | Staff | `{ classId }` | `{ topics: [{ tagId, name, color, description }], itemsTotal, itemsWithTopic }`: live tags (merged resolve to target) used by the class's linked tests; `itemsWithTopic` counts linked items with at least one tagged question. Cached under `sis:ver` |
 | `sisMyTopicReport` | Student | `{ idToken, tagIds }` | Topic report rows, own, released only |
+| `sisMyNotifications` | Student | `{ idToken, since? }` | Derived bell items (below) |
 | `sisSaveGradebook` | Staff | `{ categories, terms?, term?, missingZero }` | `{ settings, version }`. `term` is `'s1'`, `'s2'` or `''` (by date). Errors `weights_not_100`, `terms_invalid` (overlap, start not before end, bad date, duplicate id) |
 | `sisSaveItem` | Staff | `{ item: { id?, title, categoryId, pointsPossible, assignedAt, dueAt, released } }`, or `{ ids: [], categoryId }` for the bulk category | `{ item, version }` (bulk: `{ items, version }`). Linked items (`source: cw`) accept only `categoryId`, else `linked_item`. Unknown category `bad_category` |
 | `sisDeleteItem` | Staff | `{ id }` | `{ deleted, scoresRemoved, version }`. Manual only (`linked_item`) |
 | `sisSaveScores` | Staff | `{ changes: [{ itemId, email, points, code, comment, reason?, expectedUpdatedAt? }] }` (max 200) | `{ saved: n, conflicts: [{ itemId, email, current }], version }`. A change to a linked item's points writes an override and needs `reason` (`reason_required`). `points: null` + `code: ''` clears a manual score. A stale `expectedUpdatedAt` returns the row in `conflicts` and does not save it |
 | `sisRevertScore` | Staff | `{ itemId, email }` | `{ score, version }` (deletes the override row; linked items only) |
 | `sisSaveNote` | Staff | `{ email, note, id? }` or `{ id, delete: true }` | `{ notes, version }` |
+
+### Derived notifications (`sisMyNotifications`)
+
+Student only (`sisStudent_`). Nothing is stored: each call recomputes the student's items from the same projection `sisMyRecord` uses, so a score the teacher has not released (unreleased item, `notReleased` row) never produces one. `since` is an ISO time (default: the last 14 days); only newer items come back, newest first, at most 50. The reply is `{ result, version, now, notifications: [...] }`. Each item has `id` (`sis:<kind>:<class>:<item>:<ms>`, stable until the thing changes again), `kind`, `at` (ISO) and:
+
+| `kind` | Source and time | Extra fields |
+|---|---|---|
+| `score` | A released `scored` row; time is the later of the score's `updatedAt` and the submission's `Released At` | `classId`, `className`, `itemId`, `itemTitle` |
+| `missing` | A `missing` row (due day passed, blank, released item); time is the item's `dueAt` | same |
+| `attendance` | A non-cancelled booking with attendance marked (`present` / `late` / `absent`); time is `attendance_at`, else the session start | `attendance`, `sessionDate` (`yyyy-MM-dd`), `classId` |
+
+The browser builds the sentences (`js/views/sis/notify/copy.js`: "New score: Quiz 4 in Chemistry", "Quiz 4 is now missing", "Attendance marked: Present, Dec 9") and merges them into the ChemistryWorks bell (`js/views/notifications.js`). Read state of these items is kept in the browser only (`localStorage`, per email); there is no write action and no email, Slack or Discord message.
 
 New error codes: `weights_not_100`, `terms_invalid`, `bad_category`, `linked_item`, `reason_required`, `too_many_changes`, `not_in_class`. Existing `forbidden`, `not_found`, `bad_request`, `rate_limited` apply. `sisHome` attention reasons are `missing_work` (3 or more counted missing), `low_grade` (under 70) and `no_shows` (2 or more absences). Routing needs no dispatcher edit: Code.gs calls any global `apiPublic_<action>`, and `apps-script/Sis.gs` defines one per action, each doing its own staff or student check. The generic admin-only `batch` cannot serve tutors, so ChemSIS adds `sisBatch { requests: [sis write actions] }` (max 50, staff incl. tutors). The write actions (`sisSaveGradebook`, `sisSaveItem`, `sisDeleteItem`, `sisSaveScores`, `sisRevertScore`, `sisSaveNote`) are the `sisBatch` allow-list (and may also join the admin `batch` list); each takes the script lock, appends to `SisAudit` and `Log`, and bumps the version stamp. `sisSaveScores` audits one row per changed cell.
 

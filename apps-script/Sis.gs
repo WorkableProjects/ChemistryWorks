@@ -391,7 +391,7 @@ function sisSubmissions_(codes, emails, heavy) {
     if (out[key] && out[key].ms > ms) return;
     var fin = sisNum_(r['Final Score']), auto = sisNum_(r['Score Achieved']);
     var o = { at: at, ms: ms, status: st, released: String(r['Released At'] === undefined || r['Released At'] === null ? '' : r['Released At']) !== '', points: fin !== null ? fin : auto,
-      late: sisBool_(r.Late, false), name: String(r['Student Name'] || '') };
+      late: sisBool_(r.Late, false), name: String(r['Student Name'] || ''), releasedAt: sisTime_(r['Released At']) };
     if (heavy) {
       o.drawn = parseJson_(r['Drawn Questions'], []) || [];
       o.grades = parseJson_(r['Grades (JSON)'], {}) || {};
@@ -1367,3 +1367,63 @@ function apiPublic_sisSaveScores(body) { return sisStaff_(body, function (a) { r
 function apiPublic_sisRevertScore(body) { return sisStaff_(body, function (a) { return sisRevertScore_(body, a); }); }
 function apiPublic_sisSaveNote(body) { return sisStaff_(body, function (a) { return sisSaveNote_(body, a); }); }
 function apiPublic_sisBatch(body) { return sisStaff_(body, function (a) { return sisBatch_(body, a); }); }
+
+// ---------------------------------------------------------------------------
+// Phase 10: derived in-app notifications (sisMyNotifications). Nothing is stored: every item is computed on request from the same
+// student projection the student pages read, so an unreleased score, a held-back row or a hidden item can never produce one.
+// ---------------------------------------------------------------------------
+
+var SIS_NOTIFY_DAYS_ = 14;
+var SIS_NOTIFY_MAX_ = 50;
+
+// body.since: ISO time; only newer items are returned (default: the last 14 days). Student only.
+// -> { result, version, now, notifications: [{ id, kind: 'score'|'missing'|'attendance', at, classId, className, itemId?, itemTitle?, attendance?, sessionDate? }] }, newest first.
+function sisMyNotifications_(body, who) {
+  var email = who.email, nowMs = Date.now();
+  var sinceMs = body && body.since ? sisMs_(body.since) : null;
+  if (sinceMs === null) sinceMs = nowMs - SIS_NOTIFY_DAYS_ * 86400000;
+  sisPrepare_();
+  var out = [];
+  var push = function (id, kind, atMs, extra) {
+    if (atMs === null || atMs === undefined || atMs <= sinceMs || atMs > nowMs + 60000) return;
+    var o = { id: id + ':' + atMs, kind: kind, at: new Date(atMs).toISOString() };
+    for (var k in extra) o[k] = extra[k];
+    out.push(o);
+  };
+  classesOfEmail_(email).forEach(function (c) {
+    var p = sisClassPayload_(c.id);
+    var itemById = {}, codes = [];
+    p.items.forEach(function (i) { itemById[i.id] = i; if (i.source === 'cw' && i.cwKey) codes.push(normalizeCode_(i.cwKey)); });
+    var subs = codes.length ? sisSubmissions_(codes, [email], false) : {};
+    p.scores.forEach(function (r) {
+      if (r.email !== email) return;
+      var it = itemById[r.itemId];
+      if (!it || it.released === false || r.status === 'notReleased') return; // released scores only
+      var base = { classId: c.id, className: String(p.class.name || ''), itemId: it.id, itemTitle: it.title };
+      if (r.status === 'scored') {
+        var t = sisMs_(r.updatedAt);
+        var sub = it.source === 'cw' ? subs[email + '|' + normalizeCode_(it.cwKey)] : null;
+        var rel = sub && sub.releasedAt ? sisMs_(sub.releasedAt) : null;
+        if (rel !== null && (t === null || rel > t)) t = rel;
+        if (t === null) t = sisMs_(it.dueAt);
+        push('sis:score:' + c.id + ':' + it.id, 'score', t, base);
+      } else if (r.status === 'missing') {
+        push('sis:missing:' + c.id + ':' + it.id, 'missing', sisMs_(it.dueAt), base);
+      }
+    });
+  });
+  var slots = {};
+  csRows_(CS_SLOTS_SHEET, CS_SLOT_HEADERS).forEach(function (s) { slots[String(s.id)] = s; });
+  csRows_(CS_BOOKINGS_SHEET, CS_BOOKING_HEADERS).forEach(function (b) {
+    if (normEmail_(b.student_email) !== email || String(b.status) === 'cancelled') return;
+    var att = SIS_ATT_MAP_[String(b.attendance || '')] || '';
+    var s = slots[String(b.slot_id)];
+    if (!att || !s) return;
+    var at = sisMs_(b.attendance_at);
+    if (at === null) at = sisMs_(s.start);
+    push('sis:attendance:' + String(b.id), 'attendance', at, { attendance: att, sessionDate: sisDay_(s.start), classId: String(b.class_id || ''), className: '' });
+  });
+  out.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+  return { result: 'success', version: sisVersion_(), now: new Date(nowMs).toISOString(), notifications: out.slice(0, SIS_NOTIFY_MAX_) };
+}
+function apiPublic_sisMyNotifications(body) { return sisStudent_(body, function (who) { return sisMyNotifications_(body, who); }); }

@@ -1,1 +1,27 @@
 /* ChemSIS: notify (tokens only; no hex) */
+
+/* Reports page: picker and the three class reports (docs/v9-sis-ui-plan.md 8.7). Markup: js/views/sis/pages/reports.js, js/views/sis/report/extra*.js. */
+.sis-rpt-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.sis-rpt-panel { min-width: 0; }
+.sis-rpt-pick { display: grid; gap: var(--space-1); padding: var(--space-1); background: var(--cs-surface-2); border-radius: var(--cs-r-control); }
+.sis-rpt-pick__btn { min-height: var(--touch, 44px); padding: 0 var(--space-3); border: 0; border-radius: var(--cs-r-sm); background: transparent; color: var(--cs-text-2); text-align: left;
+  font: var(--cs-w-medium) var(--cs-text-sm) var(--cs-font-body); cursor: pointer; }
+.sis-rpt-pick__btn:hover { color: var(--cs-text); }
+.sis-rpt-pick__btn[aria-current="true"] { background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-shadow-1), 0 0 0 1px var(--cs-border); }
+.sis-rpt-pick__btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+@media (max-width: 899px) {
+  .sis-rpt-shell { grid-template-columns: minmax(0, 1fr); }
+  .sis-rpt-pick { display: flex; overflow-x: auto; }
+  .sis-rpt-pick__btn { flex: none; white-space: nowrap; }
+}
+@media (forced-colors: active) { .sis-rpt-pick__btn[aria-current="true"] { outline: 2px solid CanvasText; } }
+
+.sis-report__lede { margin: 0; font-size: 9.5pt; }
+.sis-report__table--wide tbody.sis-report__item th, .sis-report__table--wide tbody.sis-report__item td { border-bottom: 0.5pt solid var(--print-ink); }
+.sis-report__table--wide tbody th { font-weight: var(--fw-medium); text-align: left; }
+.sis-report__table--hist th, .sis-report__table--hist td { vertical-align: middle; }
+.sis-report__table--hist tbody th { font-weight: var(--fw-medium); text-align: left; }
+.sis-report__table--hist tbody tr > * { border-bottom: 0.5pt solid var(--print-ink); }
+.sis-hist__cell { padding-right: var(--space-2); }
+.sis-hist__bar { display: block; height: 10px; min-width: 0; box-sizing: border-box; border: 1px solid var(--print-ink); background: color-mix(in srgb, var(--print-ink) 40%, var(--print-paper)); }
+.sis-hist__bar[style*="width:0%"] { border-width: 0; }

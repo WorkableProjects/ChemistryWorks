@@ -4,6 +4,7 @@
 import { escapeHtml as esc } from '../../../lib/html.js';
 import { REPORT } from './copy.js';
 import { sortSummary } from './model.js';
+import { extraHtml } from './extra.js';
 
 const LOGO = 'assets/brand/sis/sis-lockup-mono.svg';
 
@@ -98,6 +99,7 @@ function pageHtml(p, i, total, report, opts) {
 
 /** @param opts { sortable?: boolean, sort?: { key, dir } }  sortable is for the on-screen class summary only. */
 export function reportHtml(report, { sortable = false, sort = { key: 'name', dir: 'asc' } } = {}) {
+  if (report.sections) return extraHtml({ ...report, printedText: printedText(report.header.generatedAt) }); // Missing work, Grade distribution, Tutoring vs. grade
   const n = report.pages.length;
   return `<div class="sis-report" data-testid="sis-report" data-scope="${esc(report.scope)}" data-pages="${n}">`
     + report.pages.map((p, i) => pageHtml(p, i, n, report, { sortable, sort })).join('')

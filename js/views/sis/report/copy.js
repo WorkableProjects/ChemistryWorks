@@ -85,3 +85,57 @@ export const REPORT = Object.freeze({
 
 /** Short slug for a file name: "Chemistry (fixture) P2" -> "chemistry-fixture-p2". */
 export const slug = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+// The report picker and the three class reports (Missing work, Grade distribution, Tutoring vs. grade), docs/v9-sis-ui-plan.md 8.7 and 14.
+export const REPORTS = Object.freeze({
+  pickerLabel: 'Reports',
+  list: Object.freeze([
+    Object.freeze({ id: 'topic', label: 'Assignments by topic' }),
+    Object.freeze({ id: 'missing', label: 'Missing work' }),
+    Object.freeze({ id: 'distribution', label: 'Grade distribution' }),
+    Object.freeze({ id: 'tutoring', label: 'Tutoring vs. grade' }),
+  ]),
+  allClasses: 'All classes',
+  scope: (name) => `Class: ${name}. Change it in the bar above.`,
+  noClasses: Object.freeze({ title: 'No classes yet.', body: "Add classes in ChemWorks, then they'll show up here." }),
+  summary: (pages) => `${pages} ${plural(pages, 'page', 'pages')}, one per class`,
+  printHint: 'Each class starts on a new page.',
+  empty: Object.freeze({ title: 'Nothing to show.', body: 'These classes have no students yet.' }),
+  pageLabel: (title, cls) => `${title}, ${cls}`,
+  missing: Object.freeze({
+    name: 'Missing work',
+    help: 'Every past-due, blank assignment that counts toward the grade, by student. Excused work is left out.',
+    title: 'Missing work',
+    cols: Object.freeze({ student: 'Student', assignment: 'Assignment', category: 'Category', due: 'Due', max: 'Max', days: 'Days overdue' }),
+    none: 'No missing work in this class.',
+    total: (items, students) => `${items} missing ${plural(items, 'assignment', 'assignments')} for ${students} ${plural(students, 'student', 'students')}`,
+    csv: Object.freeze(['Class', 'Period', 'Student', 'Email', 'Assignment', 'Category', 'Due', 'Max', 'Days overdue']),
+    slug: 'missing-work',
+  }),
+  distribution: Object.freeze({
+    name: 'Grade distribution',
+    help: 'How many students are in each letter band. Plus and minus grades count with their letter.',
+    title: 'Grade distribution',
+    cols: Object.freeze({ band: 'Letter', range: 'Percent range', students: 'Students', bar: 'Bar' }),
+    noGrade: 'No grade yet',
+    noGradeRange: 'Nothing counted yet',
+    up: (min) => `${min}% and up`,
+    between: (min, max) => `${min}% to under ${max}%`,
+    under: (max) => `Under ${max}%`,
+    total: (n) => `${n} ${plural(n, 'student', 'students')} in this class`,
+    caption: 'Students in each letter band',
+    csv: Object.freeze(['Class', 'Period', 'Letter', 'Percent range', 'Students']),
+    slug: 'grade-distribution',
+  }),
+  tutoring: Object.freeze({
+    name: 'Tutoring vs. grade',
+    help: 'Tutoring attendance beside each grade. The two are never combined.',
+    title: 'Tutoring attendance vs. grade',
+    cols: Object.freeze({ student: 'Student', grade: 'Grade', present: 'Present', late: 'Late', absent: 'Absent', cancelled: 'Cancelled' }),
+    note: 'Attendance and grade are shown side by side. ChemSIS does not combine them.',
+    none: 'No students in this class.',
+    total: (n) => `${n} ${plural(n, 'student', 'students')}`,
+    csv: Object.freeze(['Class', 'Period', 'Student', 'Email', 'Percent', 'Letter', 'Present', 'Late', 'Absent', 'Cancelled']),
+    slug: 'tutoring-vs-grade',
+  }),
+});

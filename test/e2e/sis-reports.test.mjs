@@ -187,3 +187,95 @@ test('a class whose tests have no topics says so', async () => {
     assert.equal(await s.page.locator(tid('sis-rpt-print')).isDisabled(), true);
   } finally { await s.close(); }
 });
+
+// ---- Phase 10: the report picker and the three class reports ----
+const openKind = async (s, kind, search = `/?admin=true&app=sis&page=reports&report=${kind}`) => {
+  await s.page.goto(s.url + search);
+  await s.page.locator(tid('sis-rpt-pick')).waitFor();
+  await s.page.waitForSelector(`[data-testid="sis-reports"][data-report="${kind}"] ${tid('sis-report-page')}`);
+};
+const KINDS = [
+  ['missing', 'Missing work', /^chemsis-missing-work-all-classes-semester-1\.csv$/, 'Class,Period,Student,Email,Assignment,Category,Due,Max,Days overdue'],
+  ['distribution', 'Grade distribution', /^chemsis-grade-distribution-all-classes-semester-1\.csv$/, 'Class,Period,Letter,Percent range,Students'],
+  ['tutoring', 'Tutoring vs. grade', /^chemsis-tutoring-vs-grade-all-classes-semester-1\.csv$/, 'Class,Period,Student,Email,Percent,Letter,Present,Late,Absent,Cancelled'],
+];
+
+test('the picker lists the four reports and switches between them without leaving the page', async () => {
+  const s = await session();
+  try {
+    await open(s);
+    const picks = s.page.locator(`${tid('sis-rpt-pick')} button`);
+    assert.deepEqual((await picks.allTextContents()).map((x) => x.trim()), ['Assignments by topic', 'Missing work', 'Grade distribution', 'Tutoring vs. grade']);
+    assert.equal(await s.page.locator(`${tid('sis-rpt-pick-topic')}[aria-current="true"]`).count(), 1);
+    await s.page.locator(tid('sis-rpt-pick-distribution')).click();
+    await s.page.locator(`[data-testid="sis-reports"][data-report="distribution"] ${tid('sis-report-page')}`).waitFor();
+    assert.equal(await s.page.locator(`${tid('sis-rpt-pick-distribution')}[aria-current="true"]`).count(), 1);
+    assert.equal(await s.page.locator(tid('sis-rpt-pick-topic')).getAttribute('aria-current'), null);
+    assert.equal(new URL(s.page.url()).searchParams.get('report'), 'distribution');
+    await s.page.locator(tid('sis-rpt-pick-topic')).click();
+    await s.page.locator(tid('sis-rpt-topic-tg_moles1')).waitFor();
+    assert.equal(await s.page.locator(tid('sis-rpt-print')).isDisabled(), true, 'the topic report is back as it was');
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+for (const [kind, name, fileRe, csvHead] of KINDS) {
+  test(`${name}: a page per class, prints on paper, downloads CSV, axe clean`, async () => {
+    const s = await session();
+    try {
+      await openKind(s, kind);
+      assert.equal(await preview(s).count(), 2, 'all classes: one section per class');
+      assert.match(await s.page.locator(tid('sis-rpt-summary')).textContent(), /2 pages, one per class/);
+      assert.deepEqual(await preview(s).evaluateAll((els) => els.map((e) => e.dataset.class)), ['cl_fx0002', 'cl_fx0005']);
+      assert.match(await preview(s).first().locator('.sis-report__foot--screen').textContent(), /ChemSIS tutoring view: not an official grade\./);
+      assert.equal(await s.page.locator(tid('sis-rpt-print')).isDisabled(), false);
+      if (kind === 'distribution') {
+        // letter bands are text as well as bars
+        const first = preview(s).first();
+        assert.deepEqual(await first.locator('tbody th').allTextContents(), ['A', 'B', 'C', 'D', 'F', 'No grade yet']);
+        const counts = (await first.locator('tbody td.num').allTextContents()).map(Number);
+        assert.equal(counts.reduce((a, b) => a + b, 0), 36);
+        assert.match(await first.locator('tbody tr').first().textContent(), /90% and up/);
+      }
+      if (kind === 'tutoring') assert.match(await preview(s).first().textContent(), /ChemSIS does not combine them/);
+      assert.deepEqual(await axe(s.page, `reports (${kind})`), []);
+
+      // narrowing to one class (the shell's class bar) gives one page
+      await s.page.locator(tid('sis-class')).selectOption(P2);
+      await s.page.waitForFunction(() => document.querySelectorAll('[data-testid="sis-report-page"]').length === 1);
+      assert.match(await s.page.locator(tid('sis-rpt-scope')).textContent(), /^Class: Chemistry \(fixture\) P2/);
+      await s.page.locator(tid('sis-class')).selectOption('');
+      await s.page.waitForFunction(() => document.querySelectorAll('[data-testid="sis-report-page"]').length === 2);
+
+      const { pdf, seen } = await printToPdf(s, () => {
+        const root = document.getElementById('print-root');
+        const bad = [];
+        for (const el of root.querySelectorAll('.sis-report, .sis-report *')) {
+          const cs = getComputedStyle(el);
+          if (cs.color !== 'rgb(0, 0, 0)') bad.push(`${el.tagName}.${el.className} color ${cs.color}`);
+          if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'rgb(255, 255, 255)') bad.push(`${el.tagName}.${el.className} background ${cs.backgroundColor}`);
+        }
+        return { bad, breaks: [...root.querySelectorAll('.sis-report__page')].map((p) => getComputedStyle(p).breakBefore),
+          visible: [...document.body.children].filter((el) => el.id !== 'print-root' && getComputedStyle(el).display !== 'none').length,
+          footer: getComputedStyle(root.querySelector('.sis-report__foot--print')).position, text: root.textContent };
+      });
+      assert.deepEqual(seen.bad, []);
+      assert.deepEqual(seen.breaks, ['auto', 'page'], 'each class starts a new page');
+      assert.equal(seen.visible, 0, 'only the report prints');
+      assert.equal(seen.footer, 'fixed', 'the footer repeats on every printed page');
+      assert.match(seen.text, /ChemSIS tutoring view: not an official grade\./);
+      assert.ok(pdfPages(pdf) >= 2, `${pdfPages(pdf)} printed pages`);
+
+      const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.locator(tid('sis-rpt-csv')).click()]);
+      assert.match(dl.suggestedFilename(), fileRe);
+      const text = fs.readFileSync(await dl.path(), 'utf8');
+      assert.ok(text.startsWith('﻿'), 'UTF-8 with a BOM');
+      const lines = text.slice(1).trim().split('\r\n');
+      assert.equal(lines[0], csvHead);
+      if (kind === 'distribution') assert.equal(lines.length, 1 + 2 * 6);
+      if (kind === 'tutoring') assert.equal(lines.length, 1 + 72);
+      if (kind === 'missing') assert.equal(lines.length - 1, await preview(s).locator('.sis-report__item').count());
+      assert.deepEqual(clean(s.errors), []);
+    } finally { await s.close(); }
+  });
+}
