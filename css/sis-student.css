@@ -196,4 +196,7 @@
 }
 
 /* header: bell beside the user badge */
-.sis-my-hdr { display: flex; align-items: center; gap: var(--space-2); }
+.sis-my-hdr { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.sis-my-hdr .user-badge { min-width: 0; }
+/* Phones: the bell joins the header, so the badge keeps only the avatar (the name is on the Profile tab). */
+@media (max-width: 480px) { .sis-my-hdr .user-badge__text { display: none; } }
