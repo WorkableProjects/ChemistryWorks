@@ -434,7 +434,7 @@ test('a signed-in student sees their own shell at ?view=sis and the card on thei
     await s.page.locator(tid('sis-student-tab-tutoring')).click();
     assert.match(s.page.url(), /tab=tutoring/);
     assert.equal(await s.page.locator(`${tid('sis-student-tab-tutoring')}[aria-current="page"]`).count(), 1);
-    assert.match(await s.page.locator(tid('sis-empty')).textContent(), /Coming soon/);
+    assert.match(await s.page.locator(tid('sis-tutoring-empty')).textContent(), /No sessions yet/); // Phase 9: the Tutoring tab is built
     assert.match(await s.page.locator(tid('sis-student-footer')).textContent(), /not an official grade/);
     await s.page.reload();
     await s.page.locator(tid('sis-student')).waitFor();
