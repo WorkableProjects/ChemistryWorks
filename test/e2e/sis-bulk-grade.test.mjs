@@ -37,6 +37,9 @@ const missingOf = (rec, itemId) => rec.scores.filter((r) => r.itemId === itemId 
 async function openAssignments(s) {
   await s.page.goto(s.url + APP);
   await s.page.locator(tid('sis-assign-table')).waitFor({ state: 'attached' });
+  // Needs category is on by default while anything needs one; these tests grade items that already have a category.
+  const needs = s.page.locator(tid('sis-assign-needs'));
+  if ((await needs.getAttribute('aria-pressed')) === 'true') await needs.click();
 }
 const rowOf = (s, itemId) => s.page.locator(`${tid('sis-assign-row')}[data-item-id="${itemId}"]`);
 async function openDialog(s, itemId) {
@@ -57,6 +60,9 @@ async function axe(page, label) {
 test('Assignments lists the class with counts and a Grade in bulk action per assignment', async () => {
   const s = await session();
   try {
+    await s.page.goto(s.url + APP);
+    await s.page.locator(tid('sis-assign-table')).waitFor({ state: 'attached' });
+    assert.equal(await s.page.locator(tid('sis-assign-row')).count(), 2, 'Needs category is on by default');
     await openAssignments(s);
     assert.equal(await s.page.locator(tid('sis-assign-row')).count(), 17);
     const row = rowOf(s, ITEM);

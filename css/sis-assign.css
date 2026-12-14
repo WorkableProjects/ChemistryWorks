@@ -1,1 +1,111 @@
-/* ChemSIS: assign (tokens only; no hex) */
+/* ChemSIS: assign (tokens only; no hex). Assignments filters, bulk bar, item dialog, per-item scoring, and the staff Tutoring page.
+   JS: js/views/sis/pages/assignments.js, js/views/sis/assign/, js/views/sis/pages/tutoring.js, js/views/sis/tutoring/. */
+
+/* ----- assignments list ----- */
+.sis-assign__filters { align-items: center; }
+.sis-assign__filters .cs-btn.is-on { background: var(--cs-surface-2); border-color: var(--cs-text-2); font-weight: var(--fw-strong); }
+.sis-assign__results { display: grid; gap: var(--space-4); min-width: 0; }
+.sis-assign__sel { width: 44px; text-align: center; padding-left: var(--space-3); padding-right: var(--space-2); }
+.sis-assign__sel input { width: 20px; height: 20px; margin: 0; accent-color: var(--cs-primary); cursor: pointer; }
+.sis-assign__cat { min-width: 168px; max-width: 220px; }
+.sis-assign__cat.is-unset { border-style: dashed; }
+.sis-assign__cat[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.sis-assign__table td { vertical-align: middle; }
+.sis-assign__table td:nth-child(3) .sis-chip { margin-left: var(--space-2); }
+.sis-assign__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.sis-assign__icon { width: 32px; padding: 0; }
+.sis-assign__none { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); color: var(--cs-text-2); text-align: center; }
+.sis-assign__none p { margin: 0; }
+.sis-assign__table tr[aria-selected="true"] { background: var(--cs-surface-2); }
+.sis-assigncard .sis-assign__cat { max-width: none; width: 100%; }
+.sis-assigncard .sis-assign__actions { margin-top: var(--space-1); }
+
+/* sis-bulkbar (ui plan 7.7): sticky bar under the table while rows are selected */
+.sis-bulkbar { position: sticky; bottom: var(--space-3); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px solid var(--cs-border-strong); border-radius: var(--cs-r-card); background: var(--cs-surface); box-shadow: var(--cs-shadow-1); }
+.sis-bulkbar[hidden] { display: none; }
+.sis-bulkbar__n { font-weight: var(--fw-strong); color: var(--cs-text); font-variant-numeric: tabular-nums; }
+.sis-bulkbar__cat { width: auto; min-width: 200px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sis-bulkbar:not([hidden]) { animation: sis-bar-in var(--dur-fast, 150ms) var(--ease, ease-out); }
+  @keyframes sis-bar-in { from { transform: translateY(4px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
+/* ----- manual item dialog (renders in #modal-root, outside .cs, so base tokens) ----- */
+.modal.sis-item-modal { width: min(560px, 100%); max-width: 560px; }
+.sis-itemdlg { display: grid; gap: var(--space-4); color: var(--text); }
+.sis-itemdlg__dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.sis-itemdlg__num { width: 120px; font-family: var(--font-mono); text-align: right; }
+.sis-itemdlg__note { margin: 0; }
+.sis-itemdlg .field-error { margin: 0; }
+.sis-itemdlg :focus-visible, .sis-reasondlg :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .modal.sis-item-modal { max-width: none; width: 100%; margin-top: auto; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .sis-itemdlg__dates { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ----- per-item scoring ----- */
+.sis-scoring { gap: var(--space-4); }
+.sis-scoring__linked { margin: 0; }
+.sis-scoring__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.sis-scoring .check { color: var(--cs-text); }
+.sis-scoring__fill { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.sis-scoring__filllabel { font-size: var(--fs-sm); color: var(--cs-text-2); }
+.sis-scoring__fillkind { width: auto; min-width: 140px; }
+.sis-scoring__count { margin: 0 0 0 auto; }
+.sis-scoring__tabs { max-width: 100%; overflow-x: auto; }
+.sis-scoring__scroll { position: relative; overflow-x: auto; max-width: 100%; }
+.sis-scoring__table { min-width: 640px; }
+.sis-scoring__table th[scope="row"] { height: 52px; padding: 0 var(--space-4); text-align: left; font-weight: var(--fw-medium); color: var(--cs-text); border-bottom: 1px solid var(--cs-border); }
+.sis-scoring__table td { vertical-align: middle; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.sis-score__input { width: 96px; font-family: var(--cs-font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.sis-score__input[aria-invalid="true"] { border-color: var(--cs-danger); border-style: dashed; }
+.sis-score__code { width: auto; min-width: 120px; }
+.sis-score__err { margin: 2px 0 0; max-width: 28ch; font-size: var(--fs-xs); color: var(--danger-ink); }
+.sis-score__err:empty { display: none; }
+.sis-score__comment.has-comment { color: var(--cs-text); background: var(--cs-surface-2); }
+.sis-score__ta { height: auto; min-height: 64px; padding: var(--space-2) var(--space-3); resize: vertical; }
+.sis-score__commentrow td { height: auto; }
+.sis-score__commentrow[hidden] { display: none; }
+.sis-score__statusbox { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.sis-score__state { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-sm); color: var(--cs-text-2); white-space: nowrap; }
+tr[data-status="missing"] .sis-score__state { color: var(--danger-ink); font-weight: var(--fw-medium); }
+.sis-score__name { white-space: nowrap; }
+tr[aria-busy="true"] { opacity: 0.7; }
+@media (pointer: coarse) {
+  .sis-score__input, .sis-score__code { height: 48px; }
+}
+
+/* ----- staff tutoring ----- */
+.sis-tut { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sis-tut__card-wrap { padding: 0; overflow: hidden; }
+.sis-tut__scroll { position: relative; overflow-x: auto; max-width: 100%; }
+.sis-tut__scroll:focus-visible { outline: 2px solid var(--cs-text); outline-offset: -2px; }
+.sis-tut__table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.sis-tut__table th, .sis-tut__table td { background: var(--cs-surface); }
+.sis-tut__table thead th { height: auto; padding: var(--space-2) var(--space-3); vertical-align: bottom; white-space: nowrap; }
+.sis-tut__table thead .sis-tut__session { min-width: 148px; }
+.sis-tut__table thead .sis-tut__session > * { display: flex; }
+.sis-tut__where { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; }
+.sis-tut__table tbody th[scope="row"] { height: 48px; padding: 0 var(--space-3); text-align: left; font-weight: var(--fw-medium); color: var(--cs-text); border-bottom: 1px solid var(--cs-border); }
+.sis-tut__table td { height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--cs-border); white-space: nowrap; }
+.sis-tut__table tbody tr:last-child th, .sis-tut__table tbody tr:last-child td { border-bottom: 0; }
+.sis-tut__stu { position: sticky; left: 0; z-index: 2; min-width: 224px; width: 224px; }
+.sis-tut__overall { position: sticky; left: 224px; z-index: 2; min-width: 112px; border-right: 1px solid var(--cs-border); }
+.sis-tut__tot { position: sticky; right: 0; z-index: 2; min-width: 220px; border-left: 1px solid var(--cs-border); font-size: var(--fs-sm); color: var(--cs-text-2); }
+.sis-att { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--cs-text); white-space: nowrap; }
+.sis-att svg { flex: none; color: var(--cs-text-2); }
+.sis-att--none { color: var(--cs-text-3); }
+.sis-tut__legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: 0; list-style: none; }
+.sis-tut__note { margin: 0; }
+.sis-tut__cards { display: none; }
+.sis-tut__card { display: grid; gap: var(--space-2); padding: var(--space-4); min-width: 0; }
+.sis-tut__card .sis-person { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.sis-tut__card strong { min-width: 0; }
+.sis-tut__card p { margin: 0; }
+.sis-tut__cardhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.sis-tut__strip { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.sis-tut__strip li { display: inline-flex; align-items: center; gap: var(--space-2); }
+@media (max-width: 720px) {
+  .sis-tut__card-wrap { display: none; }
+  .sis-tut__cards { display: grid; }
+}
