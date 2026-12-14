@@ -30,7 +30,9 @@
 .sis-term[hidden] { display: none; }
 .sis-term__name { font-weight: var(--fw-medium); white-space: nowrap; }
 .sis-term__status { color: var(--cs-text-2); white-space: nowrap; }
-.sis-term--student { align-self: center; }
+.sis-term--student { align-self: center; max-width: 100%; box-sizing: border-box; }
+/* Narrow screens: the period name may wrap inside the indicator rather than push the page sideways (fonts differ by device). */
+@media (max-width: 480px) { .sis-term__name { white-space: normal; overflow-wrap: anywhere; } .sis-term--student { width: 100%; } }
 .sis-apps { flex: none; }
 
 .sis-layout { display: grid; grid-template-columns: var(--sis-rail-w) minmax(0, 1fr); min-height: 0; }
