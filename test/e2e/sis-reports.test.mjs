@@ -22,7 +22,7 @@ async function session() {
   const g = makeSisGas();
   s.sis = { g, calls: [] };
   s.onGas = (b) => {
-    if (!/^(sis|listTags$)/.test(String(b.action))) return null;
+    if (!/^sis/.test(String(b.action))) return null;
     s.sis.calls.push(b.action);
     return g.staff(b);
   };
@@ -180,7 +180,7 @@ test('Class × topic: a summary page per topic, then one page per student per to
 test('a class whose tests have no topics says so', async () => {
   const s = await session();
   try {
-    s.onGas = ((prev) => (b) => (b.action === 'listTags' ? { result: 'success', tags: [] } : prev(b)))(s.onGas);
+    s.onGas = ((prev) => (b) => (b.action === 'sisTopicOptions' ? { result: 'success', topics: [], itemsTotal: 5, itemsWithTopic: 0 } : prev(b)))(s.onGas);
     await s.page.goto(s.url + APP);
     await s.page.locator(tid('sis-rpt-topics-empty')).waitFor();
     assert.match(await s.page.locator(tid('sis-rpt-topics-empty')).textContent(), /None of this class's tests have topics\. Tag questions in ChemWorks to use this report\./);

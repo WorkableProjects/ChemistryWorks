@@ -94,6 +94,7 @@ function headCell(col, sort) {
   const meta = `${col.dueText ? col.dueText + ' · ' : ''}${col.possibleText} pts`;
   const sorted = sort === `item:${col.id}`;
   return `<th scope="col" role="columnheader" class="sis-grid__head" data-col="${esc(col.id)}"${sorted ? ' aria-sort="ascending"' : ''}>`
+    + `<button type="button" class="sis-grid__bulk" data-bulk-item="${esc(col.id)}" data-testid="sis-gb-bulk" aria-label="${esc(GB.gradeInBulk(col.title))}" title="${esc(GB.gradeInBulk(col.title))}">${iconHtml('users', 14)}</button>`
     + `<span class="sis-grid__title" title="${esc(col.title)}">${esc(col.title)}</span>`
     + `<span class="sis-grid__meta" title="${esc(meta)}">${esc(meta)}</span><span class="sis-grid__chips">${src}${rel}${cat}</span></th>`;
 }

@@ -1,7 +1,7 @@
 // ChemSIS Reports (docs/v9-sis-ui-plan.md section 8.7): the printable Assignments by topic report.
 // Pick Student × topic or Class × topic, a class, a student and topics; the preview is the page that prints. Print and CSV.
 // Data: sisTopicReport (staff). The topic list is every ChemistryWorks tag that has rows in this class this semester
-// (listTags, then a one-student probe per 10 tags); assignments that carry no topic are counted for the note under the picker.
+// (one sisTopicOptions call); assignments that carry no topic are counted for the note under the picker.
 import { h, icon, toast } from '../../../ui.js';
 import { COPY } from '../copy.js';
 import { REPORT } from '../report/copy.js';
@@ -77,32 +77,17 @@ export async function mount(root, ctx) {
     paintTopics('loading');
     paintPreview('empty');
     ctx.setStatus('loading');
-    const [rec, tagReply] = await Promise.all([ctx.api('sisGetClass', { classId: ui.classId }), ctx.api('listTags')]);
+    const [rec, opts] = await Promise.all([ctx.api('sisGetClass', { classId: ui.classId }), ctx.api('sisTopicOptions', { classId: ui.classId })]);
     if (!alive || mine !== loadSeq) return;
     if (rec.result !== 'success') return fail(rec);
+    if (opts.result === 'error' && opts.error === 'forbidden') return fail(opts);
     const students = (rec.students || []).map((s) => ({ email: s.email, name: s.name || s.email })).sort((a, b) => a.name.localeCompare(b.name));
     if (!ui.student || !students.some((s) => s.email === ui.student)) ui.student = students[0]?.email || '';
     mount0(studentSel, students.map((s) => h('option', { value: s.email }, `${s.name} (${s.email})`)));
     studentSel.value = ui.student;
-    // The tags to look at: published tags that tests use (a merged tag resolves to its target, so only live ones are probed).
-    const ids = tagReply.result === 'success' ? (tagReply.tags || []).filter((t) => !t.mergedInto && (!t.usage || t.usage.tests > 0)).map((t) => t.id) : null;
-    let topics = [], tagged = new Set();
-    if (ids && ids.length && students.length) {
-      const chunks = [];
-      for (let i = 0; i < ids.length; i += MAX_TOPICS) chunks.push(ids.slice(i, i + MAX_TOPICS));
-      const probes = await Promise.all(chunks.map((c) => ctx.api('sisTopicReport', { classId: ui.classId, tagIds: c, email: students[0].email })));
-      if (!alive || mine !== loadSeq) return;
-      const bad = probes.find((p) => p.result !== 'success');
-      if (bad) return fail(bad);
-      for (const p of probes) {
-        const rows = (p.students[0] && p.students[0].rows) || [];
-        const used = new Set(rows.map((r) => r.tagId));
-        rows.forEach((r) => tagged.add(r.itemId));
-        topics.push(...(p.topics || []).filter((t) => used.has(t.tagId)));
-      }
-      topics.sort((a, b) => a.name.localeCompare(b.name));
-    }
-    info = { students, topics, topicsFailed: !ids, untagged: { missing: Math.max(0, (rec.items || []).length - tagged.size), total: (rec.items || []).length } };
+    const ok = opts.result === 'success';
+    const topics = ok ? (opts.topics || []).slice().sort((a, b) => a.name.localeCompare(b.name)) : [];
+    info = { students, topics, topicsFailed: !ok, untagged: { missing: ok ? Math.max(0, opts.itemsTotal - opts.itemsWithTopic) : 0, total: ok ? opts.itemsTotal : 0 } };
     ui.topics = new Set([...ui.topics].filter((id) => topics.some((t) => t.tagId === id)));
     paintTopics();
     paintInfo();

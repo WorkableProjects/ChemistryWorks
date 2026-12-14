@@ -711,6 +711,7 @@ Staff = `verifyAdmin_` (Admins sheet or admin key) **or** an active Chem Schedul
 | `sisGetStudent` | Staff | `{ email, classId? }` | `{ version, student, classes: [merged record (staff) filtered to this student, one entry per class] }` incl. notes and accommodations |
 | `sisMyRecord` | Student | `{ idToken }` | Merged record (student) |
 | `sisTopicReport` | Staff | `{ classId, tagIds, email? }` | Topic report rows; every student when `email` is omitted |
+| `sisTopicOptions` | Staff | `{ classId }` | `{ topics: [{ tagId, name, color, description }], itemsTotal, itemsWithTopic }`: live tags (merged resolve to target) used by the class's linked tests; `itemsWithTopic` counts linked items with at least one tagged question. Cached under `sis:ver` |
 | `sisMyTopicReport` | Student | `{ idToken, tagIds }` | Topic report rows, own, released only |
 | `sisSaveGradebook` | Staff | `{ categories, terms?, term?, missingZero }` | `{ settings, version }`. `term` is `'s1'`, `'s2'` or `''` (by date). Errors `weights_not_100`, `terms_invalid` (overlap, start not before end, bad date, duplicate id) |
 | `sisSaveItem` | Staff | `{ item: { id?, title, categoryId, pointsPossible, assignedAt, dueAt, released } }`, or `{ ids: [], categoryId }` for the bulk category | `{ item, version }` (bulk: `{ items, version }`). Linked items (`source: cw`) accept only `categoryId`, else `linked_item`. Unknown category `bad_category` |

@@ -413,3 +413,34 @@ for (const theme of ['light', 'dark']) {
     assert.deepEqual(found, []);
   });
 }
+
+test('header "Grade in bulk" button opens the dialog for that item; Excused on Missing updates the cells', async () => {
+  const { makeSisGas } = await import('../unit/helpers/sis-seed.mjs');
+  const s = await newSession(env);
+  try {
+    const g = makeSisGas();
+    s.onGas = (b) => (String(b.action).startsWith('sis') ? g.staff(b) : null);
+    await s.context.clock.setFixedTime(new Date('2026-12-12T12:00:00-08:00'));
+    await s.page.goto(s.url + route());
+    await s.page.locator(tid('sis-grid')).waitFor();
+    await s.page.locator('.sis-grid__table tbody tr').first().waitFor();
+    const item = g.staff({ action: 'sisGetClass', classId: CLASS });
+    const id = 'it_nb1', title = item.items.find((i) => i.id === id).title;
+    const missing = item.scores.filter((r) => r.itemId === id && r.status === 'missing').map((r) => r.email);
+    assert.ok(missing.length > 0);
+    const btn = s.page.locator(`th[data-col="${id}"] ${tid('sis-gb-bulk')}`);
+    assert.equal(await btn.getAttribute('aria-label'), `Grade in bulk: ${title}`);
+    assert.equal(await s.page.locator('.sis-grid__table [tabindex="0"]').count(), 1, 'one roving tab stop among the grid cells');
+    await btn.click();
+    await s.page.locator(tid('sis-bulk-dialog')).waitFor();
+    assert.match(await s.page.locator(tid('sis-bulk-dialog')).textContent(), new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await s.page.locator(tid('sis-bulk-target-missing')).check();
+    await s.page.locator(tid('sis-bulk-kind-excused')).check();
+    await s.page.locator(tid('sis-bulk-apply')).click();
+    await s.page.locator(tid('sis-bulk-dialog')).waitFor({ state: 'detached' });
+    const cell = (email) => s.page.locator(`tr[data-email="${email}"] td[data-key$="|${id}"]`);
+    await cell(missing[0]).filter({ hasText: /Excused/i }).waitFor();
+    for (const email of missing) assert.match(await cell(email).getAttribute('aria-label'), /excused/i);
+    assert.deepEqual(await axe(s.page, 'gradebook with header buttons'), []);
+  } finally { await s.close(); }
+});

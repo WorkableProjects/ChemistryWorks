@@ -10,6 +10,7 @@ import { applyView, emptyFilters, loadView, saveView, filterBar } from './filter
 import { createGrid } from './grid.js';
 import { createCards } from './cards.js';
 import { legendNode } from './legend.js';
+import { openBulkGrade } from '../bulk/grade-dialog.js';
 
 const POLL_MS = 30000;
 const PHONE = '(max-width: 720px)';
@@ -41,6 +42,13 @@ export async function mount(root, ctx) {
   const nomatch = h('div', { class: 'sis-gb__nomatch', hidden: true, dataset: { testid: 'sis-gb-nomatch' } },
     h('p', {}, GB.filters.noMatch), h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', on: { click: () => fb && fb.clear() } }, GB.filters.noMatchAction));
   grid.el.id = 'sis-gb-grid';
+  // Header "Grade in bulk" buttons: open the dialog for that item; when it applies something, drop cached reads and reload.
+  grid.el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bulk-item]');
+    if (!b || !model) return;
+    openBulkGrade(ctx, { itemId: b.dataset.bulkItem, onDone: () => { if (!alive) return; ctx.api.forget?.(); load(); } });
+  });
+
   const skip = h('a', { class: 'skip-link', href: '#sis-gb-grid', on: { click: (e) => { e.preventDefault(); focusGrid(); } } }, GB.skip);
   mountNodes(root, h('section', { class: 'sis-gb', 'aria-label': GB.title, dataset: { testid: 'sis-gradebook' } }, skip, ownMeta, barHost, body));
   const focusGrid = () => { if (mq.matches) cards.el.querySelector('.sis-card__head')?.focus(); else grid.focus(); };

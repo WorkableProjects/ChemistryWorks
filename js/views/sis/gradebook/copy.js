@@ -8,6 +8,7 @@ export const GB = Object.freeze({
   skip: 'Skip to gradebook',
   meta: (students, items, updated) => `${students} ${plural(students, 'student', 'students')} · ${items} ${plural(items, 'assignment', 'assignments')}${updated ? ` · updated ${updated}` : ''}`,
   corner: 'Student',
+  gradeInBulk: (title) => `Grade in bulk: ${title}`,
   overall: 'Overall',
   classAverage: 'Class average',
   noGrades: 'No grades yet',

@@ -947,6 +947,46 @@ function sisTopicReport_(body) {
   return out;
 }
 
+// Topics a class's ChemWorks-linked tests actually use (for the report picker). Merged tags resolve to their live target.
+var SIS_TOPIC_OPTIONS_SPEC_ = { arrays: ['topics'], maps: [] };
+function sisTopicOptions_(body) {
+  var classId = String(body.classId || '').trim();
+  if (!classId) return sisErr_('bad_request');
+  if (!sisClassById_(classId)) return sisErr_('not_found');
+  sisPrepare_();
+  var t = sisTermOut_(sisSettings_());
+  var key = 'sis:topicopts:' + classId + ':' + t.id + ':' + sisVersion_();
+  var hit = sisCacheGet_(key, SIS_TOPIC_OPTIONS_SPEC_);
+  if (hit) return hit;
+  var cp = sisClassPayload_(classId);
+  var tagMap = tagMap_(readTagRows_());
+  var asgOf = {};
+  cp.assignments.forEach(function (a) { asgOf[a.itemId] = a; });
+  var seen = {}, topics = [], withTopic = 0;
+  cp.items.forEach(function (it) {
+    if (it.source !== 'cw' || !asgOf[it.id]) return;
+    var test = readTest_(it.cwKey);
+    if (!test || !Array.isArray(test.questions)) return;
+    var any = false;
+    test.questions.forEach(function (qq) {
+      if (!qq) return;
+      (Array.isArray(qq.tags) ? qq.tags : []).forEach(function (x) {
+        var tg = resolveTag_(tagMap, String(x));
+        if (!tg) return;
+        any = true;
+        if (seen[tg.id]) return;
+        seen[tg.id] = true;
+        topics.push({ tagId: tg.id, name: tg.name, color: tg.color, description: tg.description });
+      });
+    });
+    if (any) withTopic++;
+  });
+  topics.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  var out = { result: 'success', topics: topics, itemsTotal: cp.items.length, itemsWithTopic: withTopic };
+  sisCachePut_(key, out, SIS_TOPIC_OPTIONS_SPEC_);
+  return out;
+}
+
 function sisMyTopicReport_(body, who) {
   var tagIds = sisCleanTagIds_(body.tagIds);
   if (!tagIds) return sisErr_('bad_request');
@@ -1317,6 +1357,7 @@ function apiPublic_sisGetItems(body) { return sisStaff_(body, function () { retu
 function apiPublic_sisGetClass(body) { return sisStaff_(body, function () { return sisGetClass_(body); }); }
 function apiPublic_sisGetStudent(body) { return sisStaff_(body, function () { return sisGetStudent_(body); }); }
 function apiPublic_sisTopicReport(body) { return sisStaff_(body, function () { return sisTopicReport_(body); }); }
+function apiPublic_sisTopicOptions(body) { return sisStaff_(body, function () { return sisTopicOptions_(body); }); }
 function apiPublic_sisMyRecord(body) { return sisStudent_(body, function (who) { return sisMyRecord_(body, who); }); }
 function apiPublic_sisMyTopicReport(body) { return sisStudent_(body, function (who) { return sisMyTopicReport_(body, who); }); }
 function apiPublic_sisSaveGradebook(body) { return sisStaff_(body, function (a) { return sisSaveGradebook_(body, a); }); }

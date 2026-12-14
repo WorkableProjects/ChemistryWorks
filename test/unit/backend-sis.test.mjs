@@ -190,7 +190,7 @@ test('roles: staff actions need staff, student actions need a student token', ()
   assert.equal(call({ action: 'sisGetClass', classId: P2, adminKey: 'wrong' }).error, 'unauthorized');
   assert.equal(call({ action: 'sisMyRecord' }).error, 'unauthorized');
   const stu = emailsOf(P2)[3];
-  for (const action of ['sisGetClass', 'sisHome', 'sisGetStudent', 'sisGetItems', 'sisGetSettings', 'sisVersion', 'sisTopicReport', 'sisSaveScores', 'sisSaveNote', 'sisBatch']) {
+  for (const action of ['sisGetClass', 'sisHome', 'sisGetStudent', 'sisGetItems', 'sisGetSettings', 'sisVersion', 'sisTopicReport', 'sisTopicOptions', 'sisSaveScores', 'sisSaveNote', 'sisBatch']) {
     assert.equal(g.as(stu, { action, classId: P2, email: stu, tagIds: ['tg_moles1'], changes: [] }).error, 'forbidden', `${action} as a student`);
   }
   assert.equal(g.as('viewer@example.test', { action: 'sisGetClass', classId: P2 }).error, 'forbidden', 'scheduler viewer');
@@ -957,4 +957,24 @@ test('read time on the seeded 36-student class (printed, not asserted)', () => {
   console.log(`[sis timing, node vm harness, 36 students x 17 items, payload ${(bytes / 1024).toFixed(0)} KB in ${[...g.cacheStore.keys()].filter((k) => /:\d+$/.test(k) && k.includes('sis:class')).length} cache chunks]`);
   for (const r of rows) console.log(`  ${r.label.padEnd(58)} ${r.ms.toFixed(1)} ms`);
   assert.ok(cold.out.result === 'success');
+});
+
+test('sisTopicOptions: staff incl. tutor ok, student denied, merged tags resolve, counts match the fixture', () => {
+  const g = makeSisGas();
+  const r = A(g, { action: 'sisTopicOptions', classId: P2 });
+  assert.equal(r.result, 'success');
+  assert.equal(g.as(TUTOR, { action: 'sisTopicOptions', classId: P2 }).result, 'success', 'scheduler tutor');
+  assert.equal(g.as(emailsOf(P2)[3], { action: 'sisTopicOptions', classId: P2 }).error, 'forbidden');
+  assert.equal(A(g, { action: 'sisTopicOptions' }).error, 'bad_request');
+  assert.equal(A(g, { action: 'sisTopicOptions', classId: 'nope' }).error, 'not_found');
+  const linked = F.staff[P2].items.filter((i) => i.source === 'cw');
+  const qsOf = (i) => F.tests.find((t) => t.code === i.cwKey).sections.flatMap((x) => x.questions);
+  const want = new Set(linked.flatMap((i) => qsOf(i).flatMap((q) => q.tags.map(resolveF))));
+  assert.deepEqual(r.topics.map((t) => t.tagId).sort(), [...want].sort());
+  assert.ok(!r.topics.some((t) => t.tagId === 'tg_molold'), 'the merged id resolves to its target');
+  const moles = r.topics.find((t) => t.tagId === 'tg_moles1');
+  assert.deepEqual(Object.keys(moles).sort(), ['color', 'description', 'name', 'tagId']);
+  assert.equal(r.itemsTotal, F.staff[P2].items.length);
+  assert.equal(r.itemsWithTopic, linked.filter((i) => qsOf(i).some((q) => q.tags.length)).length);
+  assert.deepEqual(A(g, { action: 'sisTopicOptions', classId: P2 }), r, 'cached read is identical');
 });
