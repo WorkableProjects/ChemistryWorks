@@ -1,4 +1,2 @@
-// ChemSIS setup page: placeholder until its phase (docs/v9-sis-plan.md section 9).
-import { placeholder } from './placeholder.js';
-
-export const mount = placeholder('setup');
+// ChemSIS Setup (docs/v9-sis-ui-plan.md section 8.3): categories and weights, semesters, rules. Built in js/views/sis/setup/.
+export { mount } from '../setup/view.js';
