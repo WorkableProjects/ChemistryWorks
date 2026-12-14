@@ -26,7 +26,7 @@ To continue: "Continue ChemSIS, Phase N" (see the status column).
 | 8 | Student profile (staff view) | done |
 | 9 | Student pages: Dashboard, Gradebook details, what-if, tutoring, profile | done |
 | 10 | Notifications, Reports/print (incl. topic reports), polish, a11y sweep | done |
-| 11 | Release 9.0.0: version, changelog, docs, PR | todo |
+| 11 | Release 9.0.0: version, changelog, docs, PR | done |
 
 ---
 
