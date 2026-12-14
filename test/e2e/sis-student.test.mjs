@@ -358,7 +358,11 @@ for (const theme of ['light', 'dark']) {
         await s.page.waitForTimeout(500);
         found.push(...await axe(s.page, `${theme} ${width} what-if`));
         const wide = await s.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
-        if (width === 360) assert.equal(wide, false, 'no sideways scroll at 360 px');
+        // On failure, name what sticks out (font metrics differ between machines, so CI can overflow where a laptop does not).
+        const culprits = wide ? await s.page.evaluate(() => [...document.querySelectorAll('body *')]
+          .filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+          .map((e) => `${e.tagName.toLowerCase()}.${String(e.className).trim().split(/\s+/).join('.')} → ${Math.round(e.getBoundingClientRect().right)}px`).slice(0, 12).join('; ')) : '';
+        if (width === 360) assert.equal(wide, false, `no sideways scroll at 360 px (${theme}): ${culprits}`);
         assert.deepEqual(s.errors.filter((e) => !/Content Security Policy/.test(e)), [], 'axe itself fetches cross-origin CSS, which the CSP blocks');
       } finally { await s.close(); }
     }
