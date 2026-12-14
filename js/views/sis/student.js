@@ -8,7 +8,7 @@ import { pageFrame } from './parts/frame.js';
 import { termIndicator, setTerm } from './parts/term.js';
 import { publicCall } from '../../lib/api.js';
 
-export const styles = ['scheduler', 'sis'];
+export const styles = ['scheduler', 'sis', 'sis-student'];
 
 const TABS = ['dashboard', 'gradebook', 'tutoring', 'profile'];
 const SOON = { dashboard: 'studentDashboard', gradebook: 'studentGradebook', tutoring: 'studentTutoring', profile: 'studentProfile' };

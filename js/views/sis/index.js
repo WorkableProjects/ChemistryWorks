@@ -24,7 +24,7 @@ import { pageFrame } from './parts/frame.js';
 import { PAGES, ALL_CLASSES_PAGES, NO_CLASS_PAGES, readRoute, buildSearch } from './route.js';
 import { termIndicator, setTerm } from './parts/term.js';
 
-export const styles = ['scheduler', 'sis'];
+export const styles = ['scheduler', 'sis', 'sis-edit', 'sis-setup', 'sis-assign', 'sis-profile', 'sis-notify'];
 
 const RAIL = [
   ['home', 'home'], ['gradebook', 'sheet'], ['assignments', 'layers'], ['tutoring', 'calendar'], ['students', 'users'], ['reports', 'file-text'], ['setup', 'settings'],
