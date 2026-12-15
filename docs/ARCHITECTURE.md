@@ -59,7 +59,7 @@ js/views/                   one module per top-level view, and shared view widge
   admin/hub/                class hub: index, assign, stream, tracker, data
 css/                        base.css, landing.css (always loaded) + one sheet per view or question type (qt-<type>.css)
 apps-script/Code.gs         the backend; appsscript.json holds scopes and advanced services
-data/tests/*.json           bundled tests (DEMOV3, DEMOV4A-C, DEMOV5); catalog.json lists them (npm run build:catalog)
+data/tests/                 ships with no tests since 9.1 (catalog.json is []); images used by question templates. The old demo tests (DEMOV3, DEMOV4A-C, DEMOV5) are test-only fixtures in test/fixtures/demo/
 changelog/                  release notes shown in Settings -> What's new
 scripts/                    serve.mjs, build-catalog.mjs, build-sw-list.mjs, stamp-version.mjs, validate-tests.mjs, ci-shard.mjs, ci-e2e.mjs, ci-timings.mjs (CI sharding)
 test/unit/*.test.mjs        unit tests (node --test); test/unit/helpers/ holds the Apps Script vm harness and fakes
@@ -140,7 +140,7 @@ Every type is registered through one registry (see TypeDef). Groups are the buil
 | Match & sort | `matching^`, `ordering^`, `fillblank`, `categorize^`, `dropdown` |
 | Diagrams & graphs | `hotspot^`, `imagechoice`, `particles`, `lewis^`, `structure^`, `orbital*`, `graph^`, `sketch*^` |
 
-Each type's fields, answer shape and key are shown by its fixture, `test/fixtures/types/<type>.json` (`question`, `correct`, `wrong`, optional `partial`), and by its definition's `normalize` and `validate`. `structure` is teacher graded per question when `studentCharges` is true. `data/tests/DEMOV5.json` has one question per newer type.
+Each type's fields, answer shape and key are shown by its fixture, `test/fixtures/types/<type>.json` (`question`, `correct`, `wrong`, optional `partial`), and by its definition's `normalize` and `validate`. `structure` is teacher graded per question when `studentCharges` is true. `test/fixtures/demo/DEMOV5.json` has one question per newer type.
 
 The ten types added in 8.1.0 follow the TypeDef contract (definition in `js/lib/qtypes/<t>.js`, widget in `js/views/qtypes/<t>.js`, editor in `js/views/admin/editors/<t>.js`, sheet `css/qt-<t>.css`):
 
@@ -334,7 +334,7 @@ The lab-notebook layer is scoped to `.runner` (light values; dark values from `:
 
 ## Bundled tests
 
-`data/tests/catalog.json` is the only list of bundled tests, built by `npm run build:catalog` from the test files (sorted by code). `validate-tests` reads it and fails when it is missing a test or out of date. `loadCatalog` asks for `data/tests/catalog.json` only and returns `[]` when it is missing.
+Since 9.1 the site ships no bundled tests: `data/tests/catalog.json` is `[]` and the Library's Bundled section is empty. It is still the only list of bundled tests, built by `npm run build:catalog` from the test files (sorted by code). `validate-tests` reads it and fails when it is missing a test or out of date. `loadCatalog` asks for `data/tests/catalog.json` only and returns `[]` when it is missing.
 
 ## Storage keys
 
@@ -611,6 +611,7 @@ Source of truth for Phases 1 to 10. Plan: `docs/v9-sis-plan.md`. Seed data: `tes
 | `SisItems` | `id`, `title`, `categoryId`, `pointsPossible`, `assignedAt`, `dueAt`, `source` (`manual`/`cw`), `cwKey`, `released`, `createdBy`, `createdAt` | No class column. Blank `categoryId` = needs category, counts nowhere. `cwKey` = ChemistryWorks test code the class assignments share. `pointsPossible` 0 = pure extra credit. `cw` rows are created by the adapter the first time it sees the test; their `pointsPossible` is read from the test (drawn count x points for a pool) and `released` stays true (per-score release is in `Submissions.Released At`) |
 | `SisScores` | `itemId`, `email`, `points`, `code` (`excused`/`missing`/blank), `comment`, `isOverride`, `reason`, `updatedBy`, `updatedAt` | Manual scores, and overrides on linked items. Linked scores are never copied. Key = `itemId` + `email` |
 | `SisNotes` | `id`, `email`, `note`, `by`, `at` | Staff only. Several notes per student; `id` added to the plan's column list so a note can be edited or deleted |
+| `SisEc` | `email`, `excluded`, `override`, `reason`, `updatedBy`, `updatedAt` | 9.1 extra credit: per-student exclude and manual override |
 | `SisAudit` | `time`, `by`, `action`, `target`, `old`, `new`, `reason` | Append-only. `target` is `itemId\|email` for scores. Every `sis*` write also goes to `Log` |
 
 Existing sheets read (never written): `Classes` (`Emails (JSON)` is the roster, `Period`), `Assignments` (`classId`, `testCode`, `opensAt`/`publishAt`, `dueAt`), `Submissions` (`Final Score`/`Score Achieved`, `Status`, `Released At`, `Late`, `Drawn Questions`, `Grades (JSON)`, `Detailed Responses (JSON)`, `Teacher Note`), `Tests` (`Test JSON`, `q.tags`), `Tags`, `Accommodations`, `Students` (name, picture), `Admins`, and Chem Scheduler `Slots`, `Bookings`, `Schedulers`.
@@ -743,6 +744,17 @@ New error codes: `weights_not_100`, `terms_invalid`, `bad_category`, `linked_ite
 - **Student replies are built per request** from the staff payload's cached source reads; the per-student result is never written to the cache.
 - `sisGetClass` with `sinceVersion` equal to the current stamp answers `{ unchanged: true, version }` without building anything.
 - Phase 3 measures real read time on the seeded 36-student class (`test/fixtures/sis/seed.json`) before the UI depends on it.
+
+### Extra credit (9.1)
+
+Engine: `js/lib/sis/ec.js` (`calcEC`, `ecResult`, `ecForStudent`, `finalWithEc`, `formatEc`), mirrored in `SisGrade.gs` (`sisCalcEc_`, `sisEcResult_`, `sisFinalWithEc_`); `test/unit/backend-sis-ec.test.mjs` checks every seeded student gives identical results. `EC = MIN(max, max × (1 ÷ R) × Σ [(Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold)])` over the first R EC items by due date (undated last).
+
+- **Config** `settings.ec = { enabled, required (R, 1–50, default 8), threshold (0–1, default 0.7), max (0–10, default 2), onReports }`, one for every class, stored as `SisGradebooks.ecJson`. Saved by `sisSaveEc { ec }` (staff, `sisBatch` write; error `bad_ec`).
+- **Which items:** every item with `pointsPossible > 0` unless `SisItems.ecSkip` is true. `ecSkip` is set by `sisSaveItem { item: { id, ecSkip } }`, allowed on linked items too (the Assignments edit dialog's **Counts toward extra credit**).
+- **Per item:** linked items read Tᵢ / Aᵢ from `Detailed Responses (JSON)` (score row fields `questionCount`, `answered`; a response without `answered` counts when it has an answer or earned points), only for EC items and only while EC is on. Manual items are one item, answered when scored. A score row with `pending` (ChemWorks `Needs grading`, no override) or any status other than `scored` does not qualify. Pᵢ and Aᵢ are clamped to Mᵢ and Tᵢ.
+- **Per student:** sheet `SisEc` (`email`, `excluded`, `override`, `reason`, `updatedBy`, `updatedAt`), written by `sisSaveEcStudent { email, excluded, override|null, reason }` (override 0–10 needs `reason`, else `reason_required`). Staff payload: `students[].ec` and `results[email].ec` (`{ enabled, required, threshold, max, qualifying, stillNeeded, eligibleCount, excluded, manual, ec, display, exact, items: [{ itemId, title, graded, status, completion, correct, qualifies }] }`) plus `results[email].final` (course grade + EC, exact). Excluded: `ec` null, `display` `—`, no `final`.
+- **Student copy** (`sisMyRecord`): `settings.ec` without anything per item, `classes[].ec` (own result, items limited to visible ones, never `reason`) and `results[classId].final`. Topic replies add `ec: { enabled, onReports }` and `students[].ec` / `final`.
+- **Display:** EC rounds half up to 2 decimals (`formatEc`); the final grade uses the normal truncating formatter and letter scale.
 
 ### Fixture reference (`test/fixtures/sis/seed.json`)
 

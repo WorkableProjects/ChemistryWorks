@@ -174,7 +174,7 @@ test('sampleDraw never throws and shows the answer', () => {
 
 test('demo test DEMOV4C: algorithmic questions draw per student and still validate', async () => {
   const { readFileSync } = await import('node:fs');
-  const demo = JSON.parse(readFileSync(new URL('../../data/tests/DEMOV4C.json', import.meta.url), 'utf8'));
+  const demo = JSON.parse(readFileSync(new URL('../fixtures/demo/DEMOV4C.json', import.meta.url), 'utf8'));
   const norm = normalizeTest(demo);
   assert.deepEqual(validateTest(norm).errors, []);
   for (const q of norm.questions) assert.deepEqual(errs(q), [], q.id);

@@ -40,7 +40,7 @@ test('the landing page requests at most three of its own stylesheets', { timeout
 test('the runner brings its own sheets and the sheet of each question type it shows', { timeout: 20000 }, async () => {
   const s = await newSession(env);
   try {
-    s.serveTest('DEMOV5', JSON.parse(fs.readFileSync('data/tests/DEMOV5.json', 'utf8')));
+    s.serveTest('DEMOV5', JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV5.json', 'utf8')));
     const sheets = recordSheets(s.page, new URL(env.url).origin);
     await s.page.goto(`${s.url}/?code=DEMOV5`);
     await signIn(s.page);

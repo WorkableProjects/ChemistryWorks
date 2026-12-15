@@ -12,7 +12,7 @@ after(async () => { await env.close(); });
 async function bootCase(path, { afterBoot, config } = {}) {
   const s = await newSession(env, { config });
   try {
-    s.serveTest('DEMOV5', JSON.parse(fs.readFileSync('data/tests/DEMOV5.json', 'utf8')));
+    s.serveTest('DEMOV5', JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV5.json', 'utf8')));
     await s.page.goto(s.url + path);
     await s.page.locator('.boot').waitFor({ state: 'detached', timeout: 5000 });
     if (afterBoot) await afterBoot(s);

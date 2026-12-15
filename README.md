@@ -86,7 +86,7 @@ sw.js, sw-list.js     Service worker: offline shell and automatic updates
 changelog/            Release notes shown in Settings → What's new
 js/                   JavaScript application modules
 css/                  Stylesheets
-data/tests/           Bundled test catalog and test data
+data/tests/           Bundled test catalog (empty since 9.1) and question images
 apps-script/Code.gs   Google Apps Script backend
 test/                 Unit and browser tests
 ```

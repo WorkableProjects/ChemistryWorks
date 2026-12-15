@@ -171,7 +171,7 @@ test('Save & next with "Graded by" filled saves once (no repeat loop) on the las
 
 test('multi-part answers show every part: question, student answer, key and part points', () => withSession(env, {}, async (s) => {
   const { page } = s;
-  s.serveTest('DEMOV4A', JSON.parse(readFileSync('data/tests/DEMOV4A.json', 'utf8')));
+  s.serveTest('DEMOV4A', JSON.parse(readFileSync('test/fixtures/demo/DEMOV4A.json', 'utf8')));
   await openGrader(s, row({ test_code: 'DEMOV4A', test_title: 'V4 demo', score_total: 3, responses: [
     { questionId: 'q1', type: 'multipart', questionText: 'Sodium reacts with water.', pointsPossible: 3, pointsEarned: 1, isCorrect: false, answered: true, needsGrading: false, manual: false,
       givenAnswer: { a: 'b', b: '4' }, givenAnswerText: '(a) Hydrogen; (b) 4 mol', correctAnswerText: '(a) Hydrogen; (b) 2 mol' },

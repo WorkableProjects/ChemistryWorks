@@ -10,7 +10,7 @@ const NOT = { result: 'success', submitted: false, blocking: false, attempts: 0,
 test('DEMOV3 runs and submits', async () => {
   const s = await newSession(env, {});
   s.onGas = (b) => (b.action === 'getStudentStatus' ? NOT : null);
-  s.serveTest('DEMOV3', JSON.parse(fs.readFileSync('data/tests/DEMOV3.json', 'utf8')));
+  s.serveTest('DEMOV3', JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV3.json', 'utf8')));
   try {
     await startTest(s, 'DEMOV3');
     await s.page.locator(tid('submit-btn')).first().click();
@@ -23,7 +23,7 @@ test('DEMOV3 runs and submits', async () => {
 test('single submission blocks', async () => {
   const s = await newSession(env, {});
   s.onGas = (b) => (b.action === 'getStudentStatus' ? { ...NOT, submitted: true, blocking: true, attempts: 1, latest: { submission_id: 'x', submitted_at: '2026-11-01T10:00:00Z', released: false } } : null);
-  s.serveTest('SINGLE1', { ...JSON.parse(fs.readFileSync('data/tests/DEMOV3.json', 'utf8')), code: 'SINGLE1', singleSubmission: true });
+  s.serveTest('SINGLE1', { ...JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV3.json', 'utf8')), code: 'SINGLE1', singleSubmission: true });
   try {
     await s.page.goto(s.url + '/');
     await signIn(s.page);
@@ -81,7 +81,7 @@ test('single submission: no Take again on released feedback, and a second attemp
   s.onGas = (b) => (b.action === 'getStudentStatus'
     ? (submitted ? { ...NOT, submitted: true, blocking: true, attempts: 1, latest: { submission_id: 'x', released: true }, feedback: RELEASED_FB } : NOT)
     : null);
-  s.serveTest('SINGLE2', { ...JSON.parse(fs.readFileSync('data/tests/DEMOV3.json', 'utf8')), code: 'SINGLE2', singleSubmission: true });
+  s.serveTest('SINGLE2', { ...JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV3.json', 'utf8')), code: 'SINGLE2', singleSubmission: true });
   try {
     await startTest(s, 'SINGLE2');
     submitted = true; // e.g. submitted from another tab / device meanwhile
@@ -99,7 +99,7 @@ test('single submission: no Take again on released feedback, and a second attemp
 test('single submission: device record blocks even when the server has no row yet', async () => {
   const s = await newSession(env, {});
   s.onGas = (b) => (b.action === 'getStudentStatus' ? NOT : null);
-  s.serveTest('SINGLE3', { ...JSON.parse(fs.readFileSync('data/tests/DEMOV3.json', 'utf8')), code: 'SINGLE3', singleSubmission: true });
+  s.serveTest('SINGLE3', { ...JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV3.json', 'utf8')), code: 'SINGLE3', singleSubmission: true });
   try {
     await startTest(s, 'SINGLE3');
     await s.page.locator(tid('submit-btn')).first().click();
@@ -119,7 +119,7 @@ test('single submission: Take again appears when the teacher allowed a retake', 
   s.onGas = (b) => (b.action === 'getStudentStatus'
     ? { ...NOT, submitted: true, blocking: false, attempts: 1, latest: { submission_id: 'x', released: true, retake_allowed: true }, feedback: RELEASED_FB }
     : null);
-  s.serveTest('SINGLE2', { ...JSON.parse(fs.readFileSync('data/tests/DEMOV3.json', 'utf8')), code: 'SINGLE2', singleSubmission: true });
+  s.serveTest('SINGLE2', { ...JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV3.json', 'utf8')), code: 'SINGLE2', singleSubmission: true });
   try {
     await s.page.goto(s.url + '/');
     await signIn(s.page);
