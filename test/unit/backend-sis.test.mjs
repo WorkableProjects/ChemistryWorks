@@ -40,7 +40,7 @@ test('SIS sheets are created on first use with the contract headers', () => {
     if (name === 'SisScores' || name === 'SisGradebooks' || name === 'SisAudit') g.ctx.getSheet_(name, g.run(head));
     assert.deepEqual(plain(g.sheets.get(name).rows[0]), plain(g.run(head)), name);
   }
-  assert.deepEqual(plain(g.run('SIS_ITEMS_HEADERS')), ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt', 'ecSkip']);
+  assert.deepEqual(plain(g.run('SIS_ITEMS_HEADERS')), ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt', 'ecSkip', 'classIds']);
 });
 
 test('upgrade on first use: a short older SisScores header row gets the missing columns', () => {

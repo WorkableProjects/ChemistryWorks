@@ -122,13 +122,16 @@ export async function mountProfile(root, ctx, email) {
     const exclude = h('input', { type: 'checkbox', id: `${uid}-ex`, checked: !!flags.excluded, dataset: { testid: 'sis-ec-exclude' } });
     const value = h('input', { class: 'cs-input cs-num sis-ec__num-input', type: 'number', id: `${uid}-ov`, min: '0', max: '10', step: '0.05', inputmode: 'decimal',
       value: flags.override === null || flags.override === undefined ? '' : String(flags.override), dataset: { testid: 'sis-ec-override' } });
+    const adjust = h('input', { class: 'cs-input cs-num sis-ec__num-input', type: 'number', id: `${uid}-adj`, min: '-10', max: '10', step: '0.05', inputmode: 'decimal',
+      value: flags.adjust ? String(flags.adjust) : '', dataset: { testid: 'sis-ec-adjust' } });
     const reason = h('input', { class: 'cs-input', type: 'text', id: `${uid}-why`, maxlength: '500', value: flags.reason || '', dataset: { testid: 'sis-ec-reason' } });
     const msg = h('p', { class: 'cs-meta', role: 'status', 'aria-live': 'polite', dataset: { testid: 'sis-ec-msg' } });
     const save = async (clear) => {
       const ov = clear || value.value.trim() === '' ? null : Number(value.value);
-      if (ov !== null && !reason.value.trim()) { msg.textContent = F.needReason; reason.focus(); return; }
+      const adj = clear || adjust.value.trim() === '' ? 0 : Number(adjust.value);
+      if ((ov !== null || adj !== 0) && !reason.value.trim()) { msg.textContent = F.needReason; reason.focus(); return; }
       msg.textContent = F.saving;
-      const r = await ctx.api('sisSaveEcStudent', { email, excluded: exclude.checked, override: ov, reason: ov === null ? '' : reason.value.trim() });
+      const r = await ctx.api('sisSaveEcStudent', { email, excluded: exclude.checked, override: ov, adjust: adj, reason: ov === null && adj === 0 ? '' : reason.value.trim() });
       if (!alive) return;
       if (r.result !== 'success') { msg.textContent = r.error === 'bad_ec' ? F.badValue : F.failed; return; }
       ctx.api.forget?.();
@@ -137,15 +140,16 @@ export async function mountProfile(root, ctx, email) {
     const controls = h('form', { class: 'sis-ec__controls', dataset: { testid: 'sis-ec-controls' }, on: { submit: (e) => { e.preventDefault(); save(false); } } },
       h('div', { class: 'sis-setup__switch' }, exclude, h('label', { for: `${uid}-ex` }, h('span', { class: 'sis-setup__switchlabel' }, F.exclude), h('span', { class: 'cs-meta' }, F.excludeHelp))),
       h('div', { class: 'sis-ec__field' }, h('label', { for: `${uid}-ov`, class: 'sis-setup__switchlabel' }, F.override), value, h('span', { class: 'cs-meta' }, F.overrideHelp)),
+      h('div', { class: 'sis-ec__field' }, h('label', { for: `${uid}-adj`, class: 'sis-setup__switchlabel' }, F.adjust), adjust, h('span', { class: 'cs-meta' }, F.adjustHelp)),
       h('div', { class: 'sis-ec__field' }, h('label', { for: `${uid}-why`, class: 'sis-setup__switchlabel' }, F.reason), reason),
       h('div', { class: 'sis-ec__btns' },
         h('button', { type: 'submit', class: 'cs-btn cs-btn--primary cs-btn--sm', dataset: { testid: 'sis-ec-save' } }, F.save),
-        flags.override !== null && flags.override !== undefined ? h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', dataset: { testid: 'sis-ec-clear' }, on: { click: () => save(true) } }, F.clear) : null),
+        (flags.override !== null && flags.override !== undefined) || flags.adjust ? h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', dataset: { testid: 'sis-ec-clear' }, on: { click: () => save(true) } }, F.clear) : null),
       msg);
     return h('section', { class: 'sis-profile__sec sis-profile__sec--ec', 'aria-labelledby': 'sis-prof-ec', dataset: { testid: 'sis-profile-ec' } },
       sectionTitle(F.title(c.name), 'sis-prof-ec'),
       ecHeadline(c.ec, { course: c.overall.empty ? null : c.overall, final: c.final }),
-      c.ec.manual && flags.reason ? h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-why' } }, F.reasonShown(flags.reason)) : null,
+      (c.ec.manual || c.ec.adjust) && flags.reason ? h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-why' } }, F.reasonShown(flags.reason)) : null,
       ecItemsTable(c.ec, { caption: `${EC.title}: ${c.name}` }),
       h('p', { class: 'cs-meta' }, ruleText(c.ec)),
       controls);

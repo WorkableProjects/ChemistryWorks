@@ -113,3 +113,11 @@ test('ecForStudent reads a staff merged record', () => {
   assert.equal(ecForStudent(rec, 'nobody@x').qualifying, 0);
   assert.deepEqual(ecForStudent({ settings: {} }, 'a@x'), { enabled: false });
 });
+
+test('adjustment: added on top of the earned EC, can go past the cap, never below 0', () => {
+  const up = ecResult(cfg, items, (id) => rows[id], { adjust: 1.5 });
+  assert.equal(up.earnedDisplay, '1.33%'); assert.equal(up.display, '2.83%'); assert.equal(up.adjust, 1.5);
+  assert.equal(ecResult(cfg, items, (id) => rows[id], { adjust: -5 }).ec, 0);
+  assert.equal(ecResult(cfg, items, (id) => rows[id], { override: 1, adjust: -0.25 }).display, '0.75%');
+  assert.equal(ecResult(cfg, items, (id) => rows[id], { excluded: true, adjust: 1 }).ec, null);
+});

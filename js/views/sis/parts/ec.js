@@ -9,8 +9,10 @@ export { EC, ratioText, ruleText, thresholdText, maxText };
 export function ecBadge(res) {
   if (!res || !res.enabled) return null;
   if (res.excluded) return h('span', { class: 'cs-tag sis-ec__badge sis-ec__badge--excluded', title: EC.excludedLong, dataset: { testid: 'sis-ec-excluded' } }, EC.excluded);
-  if (res.manual) return h('span', { class: 'cs-tag sis-ec__badge sis-ec__badge--manual', title: EC.manualLong, dataset: { testid: 'sis-ec-manual' } }, EC.manual);
-  return null;
+  const tags = [];
+  if (res.manual) tags.push(h('span', { class: 'cs-tag sis-ec__badge sis-ec__badge--manual', title: EC.manualLong, dataset: { testid: 'sis-ec-manual' } }, EC.manual));
+  if (res.adjust) tags.push(h('span', { class: 'cs-tag sis-ec__badge', dataset: { testid: 'sis-ec-adjusted' } }, EC.adjusted));
+  return tags.length ? h('span', { class: 'sis-ec__badges' }, ...tags) : null;
 }
 
 /** Headline: the EC value, "6 / 8", the badge, and the course + EC = final line. */
@@ -19,6 +21,7 @@ export function ecHeadline(res, { course = null, final = null } = {}) {
     h('p', { class: 'sis-ec__value' }, h('span', { class: 'sis-ec__num cs-num', dataset: { testid: 'sis-ec-value' } }, res.display), ' ', ecBadge(res)),
     h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-qualifying' } }, EC.qualifyingLong(res.qualifying, res.required)),
   ];
+  if (!res.excluded && res.adjust) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-adjust-line' } }, EC.adjustLine(res.earnedDisplay, res.adjust, res.display)));
   if (res.excluded) rows.push(h('p', { class: 'cs-meta' }, EC.excludedLong));
   else if (!res.manual) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-needed' } }, EC.stillNeeded(res.stillNeeded)));
   if (course && final) rows.push(h('p', { class: 'sis-ec__final', dataset: { testid: 'sis-ec-final' } }, EC.finalLine(course.display, res.display, final.display, final.letter)));

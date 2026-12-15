@@ -115,13 +115,16 @@ export function ecResult(ec, items, rowOf, student = {}) {
   const perItem = list.slice(0, cfg.required).map((a, i) => ({ itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, ...calc.perAssignment[i] }));
   const base = { enabled: true, required: cfg.required, threshold: cfg.threshold, max: cfg.max, qualifying: calc.qualifying, eligibleCount: list.length, items: perItem,
     stillNeeded: Math.max(0, cfg.required - calc.qualifying) };
-  if (student.excluded) return { ...base, excluded: true, manual: false, ec: null, exact: null, display: '—' };
+  if (student.excluded) return { ...base, excluded: true, manual: false, adjust: 0, earned: null, earnedDisplay: '—', ec: null, exact: null, display: '—' };
   const ov = student.override;
-  if (ov !== null && ov !== undefined && ov !== '' && Number.isFinite(Number(ov))) {
-    const exact = toRat(Number(ov));
-    return { ...base, excluded: false, manual: true, ec: Number(ov), exact, display: formatEc(exact) };
-  }
-  return { ...base, excluded: false, manual: false, ec: calc.ec, exact: calc.exact, display: formatEc(calc.exact) };
+  const manual = ov !== null && ov !== undefined && ov !== '' && Number.isFinite(Number(ov));
+  const earned = manual ? toRat(Number(ov)) : calc.exact;
+  // The teacher's +/- adjustment is added on top of what was earned (formula or manual), never below 0 and not capped.
+  const adj = Number.isFinite(Number(student.adjust)) ? Number(student.adjust) : 0;
+  let exact = earned;
+  if (adj !== 0) { const sum = ratAdd(earned, toRat(adj)); exact = sum.n < 0n ? rat(0n) : sum; }
+  return { ...base, excluded: false, manual, adjust: adj, earned: Number(earned.n) / Number(earned.d), earnedDisplay: formatEc(earned),
+    ec: Number(exact.n) / Number(exact.d), exact, display: formatEc(exact) };
 }
 
 /** Course grade + EC, added once as percentage points. null when either is missing. */

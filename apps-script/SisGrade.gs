@@ -278,11 +278,18 @@ function sisEcResult_(ec, items, rowOf, student) {
     stillNeeded: Math.max(0, cfg.required - calc.qualifying) };
   var plain = function (e) { return e ? { n: String(e.n), d: String(e.d) } : null; };
   var ov = student.override;
-  if (student.excluded) { out.excluded = true; out.manual = false; out.ec = null; out.display = '—'; out.exact = null; }
-  else if (ov !== null && ov !== undefined && ov !== '' && isFinite(Number(ov))) {
-    var ex = sisToRat_(Number(ov));
-    out.excluded = false; out.manual = true; out.ec = Number(ov); out.display = sisFormatEc_(ex); out.exact = plain(ex);
-  } else { out.excluded = false; out.manual = false; out.ec = calc.ec; out.display = sisFormatEc_(calc.exact); out.exact = plain(calc.exact); }
+  if (student.excluded) {
+    out.excluded = true; out.manual = false; out.adjust = 0; out.earned = null; out.earnedDisplay = '—'; out.ec = null; out.display = '—'; out.exact = null;
+    return out;
+  }
+  var manual = ov !== null && ov !== undefined && ov !== '' && isFinite(Number(ov));
+  var earned = manual ? sisToRat_(Number(ov)) : calc.exact;
+  // The teacher's +/- adjustment is added on top of what was earned (formula or manual), never below 0 and not capped.
+  var adj = isFinite(Number(student.adjust)) && student.adjust !== null && student.adjust !== '' ? Number(student.adjust) : 0;
+  var exact = earned;
+  if (adj !== 0) { var sum = sisRatAdd_(earned, sisToRat_(adj)); exact = sum.n < BigInt(0) ? sisRat_(0) : sum; }
+  out.excluded = false; out.manual = manual; out.adjust = adj; out.earned = Number(earned.n) / Number(earned.d); out.earnedDisplay = sisFormatEc_(earned);
+  out.ec = Number(exact.n) / Number(exact.d); out.display = sisFormatEc_(exact); out.exact = plain(exact);
   return out;
 }
 

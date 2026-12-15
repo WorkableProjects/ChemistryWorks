@@ -10,6 +10,8 @@ export const EC = Object.freeze({
   qualifying: (q, r) => `${q} / ${r}`,
   qualifyingLong: (q, r) => `${q} of ${r} required ${plural(r, 'assignment', 'assignments')} show real effort`,
   manual: 'Manual',
+  adjusted: 'Adjusted',
+  adjustLine: (earned, adj, total) => `Earned ${earned} ${adj < 0 ? '−' : '+'} ${String(Math.abs(adj))} teacher adjustment = ${total}`,
   manualLong: 'Set by the teacher (manual)',
   excluded: 'Excluded',
   excludedLong: "Excluded from extra credit. It isn't calculated for this student.",

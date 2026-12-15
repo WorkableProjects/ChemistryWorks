@@ -256,7 +256,7 @@ The existing triggers `pruneSheets` (daily), `publishDueClassroomWork` (hourly) 
 
 ### Upgrading to 9.1 (extra credit)
 
-The 9.1 site needs Apps Script **9.1.0**. Paste the new `Code.gs`, `Sis.gs` and `SisGrade.gs` (or run `npm run gas:push`), then **Deploy > Manage deployments > Edit > New version**. No new triggers or permissions. A new `ecJson` column on SisGradebooks, an `ecSkip` column on SisItems and a `SisEc` sheet are added by themselves on first use. Extra credit stays off until a teacher turns it on in ChemSIS **Setup**.
+The 9.1 site needs Apps Script **9.1.0**. Paste the new `Code.gs`, `Sis.gs` and `SisGrade.gs` (or run `npm run gas:push`), then **Deploy > Manage deployments > Edit > New version**. No new triggers or permissions. New columns (`ecJson` on SisGradebooks, `ecSkip` and `classIds` on SisItems) and a `SisEc` sheet are added by themselves on first use. Extra credit stays off until a teacher turns it on in ChemSIS **Setup**.
 
 **Rollback:** redeploy 9.0.0 and revert the site commit; the new column and sheet are ignored.
 

@@ -489,6 +489,7 @@ self.CW_SW = {
     "js/views/scheduler/workspace.js",
     "js/views/sis/api.js",
     "js/views/sis/assign/copy.js",
+    "js/views/sis/assign/import-dialog.js",
     "js/views/sis/assign/item-dialog.js",
     "js/views/sis/assign/model.js",
     "js/views/sis/assign/reason.js",

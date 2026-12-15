@@ -16,6 +16,7 @@ Open `?admin=true` and choose **ChemSIS**. The class picker is at the top, next 
 - **Assignments**:
   - Every ChemWorks assignment appears by itself as **Needs category** and counts toward nothing until you pick one. A category applies to every class.
   - **Add assignment** creates paper work.
+  - **Import from ChemWorks** brings in any published ChemWorks test, even one not assigned to a class, for the classes you pick.
   - **Link to ChemWorks** merges a hand-made assignment into a ChemWorks test and keeps the scores you typed.
   - **Score** opens one assignment for the whole class.
 - **Tutoring**: sessions and attendance. Mark attendance in Chem Scheduler (Present, Late, Absent, or **Mark all present**).
@@ -27,7 +28,7 @@ Open `?admin=true` and choose **ChemSIS**. The class picker is at the top, next 
   - The letter scale.
   - **This sheet is for**: Semester 1, Semester 2 or By date.
 
-**Extra credit (9.1):** turn on **Calculate extra credit** in **Setup**. Every assignment worth points counts automatically; to leave one out, edit it on **Assignments** and turn off **Counts toward extra credit**. Of the first R assignments by due date (default 8), each one where the student finished at least 70% **and** earned at least 70% of the points adds 2.00 ÷ R points (0.25), up to 2.00. R, the threshold and the cap are in Setup. A student's profile shows it, with **Exclude from extra credit** and a **Manual** amount (needs a reason). **Reports → Extra credit** prints a Progress or Final report; the Setup switch **Show extra credit status at the bottom of reports** adds it to the other reports. Extra credit is added once, as percentage points, on top of the course grade.
+**Extra credit (9.1):** turn on **Calculate extra credit** in **Setup**. Every assignment worth points counts automatically; to leave one out, edit it on **Assignments** and turn off **Counts toward extra credit**. Of the first R assignments by due date (default 8), each one where the student finished at least 70% **and** earned at least 70% of the points adds 2.00 ÷ R points (0.25), up to 2.00. R, the threshold and the cap are in Setup. A student's profile shows it, with **Exclude from extra credit**, a **Manual** amount, and **Add or take away extra credit** (+/− points on top of what was earned); the last two need a reason. **Reports → Extra credit** prints a Progress or Final report; the Setup switch **Show extra credit status at the bottom of reports** adds it to the other reports. Extra credit is added once, as percentage points, on top of the course grade.
 
 **New semester:** each semester has its own spreadsheet. After Dec 18, set up a copy for Semester 2 (see DEPLOYMENT.md, "Upgrading to 9.0"). It switches to Semester 2 by itself on Jan 11.
 

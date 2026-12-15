@@ -81,7 +81,11 @@ export function itemPayload(form, existing = null) {
   };
   if (existing) out.id = existing.id;
   // A linked (ChemWorks) item: only the category and the extra credit toggle are the teacher's to change.
-  if (existing && existing.source === 'cw') return { id: existing.id, categoryId: out.categoryId, ecSkip: out.ecSkip };
+  if (existing && existing.source === 'cw') {
+    const own = { id: existing.id, categoryId: out.categoryId, ecSkip: out.ecSkip };
+    // An imported test (no ChemWorks class assignment) keeps its own dates in ChemSIS.
+    return existing.classIds && existing.classIds.length ? { ...own, assignedAt: out.assignedAt, dueAt: out.dueAt } : own;
+  }
   return out;
 }
 

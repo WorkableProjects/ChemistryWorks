@@ -106,7 +106,7 @@ export function summaryRows(students, tagId) {
       points: m.any ? formatPoints(m.earned) : REPORT.dash, max: m.any ? formatPoints(m.possible) : REPORT.dash,
       percent: o.letter ? o.display : REPORT.dash, letter: o.letter || '', percentValue: o.letter ? o.percent : null,
       missing: t ? Number(t.missing) || 0 : 0,
-      ec: s.ec && s.ec.enabled ? s.ec.display + (s.ec.manual ? ' (manual)' : '') : REPORT.dash,
+      ec: s.ec && s.ec.enabled ? s.ec.display + (s.ec.manual ? ' (manual)' : s.ec.adjust ? ' (adjusted)' : '') : REPORT.dash,
     };
   }).sort(byName);
 }

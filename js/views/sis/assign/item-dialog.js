@@ -13,6 +13,7 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
   const cats = ((settings || ctx.settings || {}).categories || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
   const form = item ? formFor(item) : emptyForm();
   const linked = !!item && item.source === 'cw';
+  const imported = linked && Array.isArray(item.classIds) && item.classIds.length > 0;
   const ecOn = !!(((settings || ctx.settings || {}).ec || {}).enabled);
   const touched = new Set();
   let busy = false;
@@ -36,7 +37,7 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
   const ecHint = h('span', { class: 'field__hint', id: id('ec-hint') });
   const ecBox = h('input', { type: 'checkbox', role: 'switch', checked: form.ecCounts, 'aria-describedby': id('ec-hint'), dataset: { testid: 'sis-item-ec' }, on: { change: () => { form.ecCounts = ecBox.checked; } } });
   const paintEc = () => { const zero = !(Number(String(form.points).trim()) > 0); ecBox.disabled = zero; ecHint.textContent = zero ? D.ecCountsZero : D.ecCountsHint; };
-  if (linked) for (const el of [title, points, assigned, due, released]) el.disabled = true;
+  if (linked) for (const el of imported ? [title, points, released] : [title, points, assigned, due, released]) el.disabled = true;
 
   const field = (key, label, control, extra = []) => h('div', { class: 'field' }, h('label', { class: 'field__label', for: id(key) }, label), control, ...extra);
   const cancel = h('button', { type: 'button', class: 'btn btn--ghost', dataset: { testid: 'sis-item-cancel' }, on: { click: () => modal.close() } }, D.cancel);
@@ -50,7 +51,7 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
     errs.order,
     h('div', { class: 'field' }, h('label', { class: 'switch' }, released, h('span', {}, D.released)), h('span', { class: 'field__hint', id: id('released-hint') }, D.releasedHint)),
     ecOn ? h('div', { class: 'field', dataset: { testid: 'sis-item-ec-field' } }, h('label', { class: 'switch' }, ecBox, h('span', {}, D.ecCounts)), ecHint) : null,
-    linked ? h('p', { class: 'field__hint sis-itemdlg__note', dataset: { testid: 'sis-item-linkednote' } }, D.linkedNote) : null,
+    linked ? h('p', { class: 'field__hint sis-itemdlg__note', dataset: { testid: 'sis-item-linkednote' } }, imported ? D.importedNote : D.linkedNote) : null,
     item ? null : h('p', { class: 'field__hint sis-itemdlg__note', dataset: { testid: 'sis-item-linknote' } }, D.linkNote),
     formErr,
     h('div', { class: 'modal__actions' }, cancel, save));

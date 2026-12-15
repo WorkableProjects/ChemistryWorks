@@ -76,7 +76,7 @@ function summaryTable(p, { sortable, sort, ecOn = false }) {
 /** The student's current extra credit, at the bottom of their page. */
 function ecBoxHtml(ec) {
   if (!ec) return '';
-  const tag = ec.excluded ? EC.excluded : ec.manual ? EC.manual : '';
+  const tag = ec.excluded ? EC.excluded : [ec.manual && EC.manual, ec.adjust && EC.adjusted].filter(Boolean).join(', ');
   const fin = ec.final && !ec.excluded ? `<br>${esc(EC.final)}: ${esc(ec.final.display)} ${esc(ec.final.letter || '')}` : '';
   return `<div class="sis-report__ec" data-testid="sis-report-ec-box"><h3 class="sis-report__ectitle">${esc(EC.title)}</h3>`
     + `<p class="sis-report__notes"><strong>${esc(EC.creditEarned)}: ${esc(ec.display)}</strong>${tag ? ` <span class="sis-report__chip">${esc(tag)}</span>` : ''}`

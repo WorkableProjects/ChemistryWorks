@@ -83,6 +83,7 @@ test('Editing an assignment: Counts toward extra credit is on by default; turnin
     assert.equal(await dlg.locator(tid('sis-item-title')).isDisabled(), true);
     assert.equal(await dlg.locator(tid('sis-item-ec')).isChecked(), true, 'on by default');
     await shot(s, 'teacher-assignment-ec-toggle', dlg);
+    await s.page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running')); // the dialog fades in
     assert.deepEqual(await axe(s.page, 'item dialog'), []);
     await dlg.locator(tid('sis-item-ec')).uncheck();
     await dlg.locator(tid('sis-item-save')).click();
@@ -139,6 +140,12 @@ test('Staff profile: EC value, qualifying assignments, final grade; exclude and 
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-manual')}`).waitFor();
     assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '1.75%');
     assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-why')}`).textContent(), /Make-up packet/);
+    // a +/- adjustment on top of the manual value
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjust')}`).fill('0.5');
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-save')}`).click();
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjusted')}`).waitFor();
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '2.25%');
+    assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjust-line')}`).textContent(), /^Earned 1\.75% \+ 0\.5 teacher adjustment = 2\.25%$/);
     // exclude
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-exclude')}`).check();
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-save')}`).click();
@@ -231,6 +238,35 @@ test('Student profile: own extra credit with the assignments that counted and wh
     await s.page.goto(`${s.url}/?view=sis`);
     await s.page.locator(tid('sis-card-ec')).waitFor();
     assert.match(await s.page.locator(tid('sis-card-ec')).textContent(), /^Extra credit: /);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('Import from ChemWorks: a published test no class is assigned shows up and imports for the chosen class', async () => {
+  const g = makeSisGas();
+  const qs = Array.from({ length: 4 }, (_, i) => ({ id: `q${i + 1}`, type: 'mcq', text: 'Q', points: 2, options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correct: 'a' }));
+  g.ctx.getSheet_('Tests', g.run('TEST_HEADERS')).appendRow(['SCINOT', 'Scientific notation review', '2026-11-20', JSON.stringify({ code: 'SCINOT', title: 'Scientific notation review', questions: qs }), 'teacher@example.test']);
+  g.reset();
+  const s = await staffSession(g);
+  try {
+    await openAssignments(s);
+    await s.page.locator(tid('sis-assign-import')).click();
+    const dlg = s.page.locator(tid('sis-import-dialog'));
+    await dlg.locator(`${tid('sis-import-test')}[data-code="SCINOT"]`).waitFor();
+    assert.match(await dlg.locator(`${tid('sis-import-test')}[data-code="SCINOT"] + label`).textContent(), /Not in ChemSIS yet/);
+    assert.equal(await dlg.locator(`${tid('sis-import-class')}[data-class-id="${P2}"]`).isChecked(), true, 'the current class is chosen');
+    await dlg.locator(tid('sis-import-search')).fill('scientific');
+    await dlg.locator(`${tid('sis-import-test')}[data-code="SCINOT"]`).check();
+    await dlg.locator(tid('sis-import-category')).selectOption('cat_notebook');
+    await dlg.locator(tid('sis-import-due')).fill('2026-12-14');
+    await s.page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+    assert.deepEqual(await axe(s.page, 'import dialog'), []);
+    await dlg.locator(tid('sis-import-save')).click();
+    await dlg.waitFor({ state: 'detached' });
+    const item = g.staff({ action: 'sisGetClass', classId: P2 }).items.find((i) => i.cwKey === 'SCINOT');
+    assert.ok(item, 'imported into the class');
+    await s.page.locator(`${tid('sis-assign-row')}[data-item-id="${item.id}"]`).waitFor();
+    assert.match(await s.page.locator(`${tid('sis-assign-row')}[data-item-id="${item.id}"]`).textContent(), /Imported from ChemWorks/);
     assert.deepEqual(clean(s.errors), []);
   } finally { await s.close(); }
 });

@@ -11,6 +11,7 @@ import { shortDay } from '../route.js';
 import { ASSIGN } from '../assign/copy.js';
 import { sortItems, filterItems, needsCategoryCount, releaseState, scoredCounts, categoryPlan, undoGroups, categoryNameOf } from '../assign/model.js';
 import { openItemDialog, openDeleteItem, openLinkItem } from '../assign/item-dialog.js';
+import { openImportDialog } from '../assign/import-dialog.js';
 import { mountScoring } from '../assign/scoring.js';
 import { fetchClassFresh } from '../assign/save.js';
 
@@ -60,6 +61,8 @@ export async function mount(root, ctx) {
   // ----- actions -----
   const openAdd = () => openItemDialog(ctx, { settings: rec.settings, onDone: () => load({ quiet: true }) });
   const addButton = h('button', { type: 'button', class: 'cs-btn cs-btn--primary', dataset: { testid: 'sis-assign-add' }, on: { click: openAdd } }, icon('plus', { size: 16 }), A.add);
+  const openImport = () => openImportDialog(ctx, { classId: cls, settings: rec && rec.settings, onDone: () => load({ quiet: true }) });
+  const importButton = h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', dataset: { testid: 'sis-assign-import' }, on: { click: openImport } }, icon('download', { size: 16 }), A.import.button);
 
   async function applyCategory(ids, categoryId, { many = false } = {}) {
     const plan = categoryPlan(items(), ids, categoryId);
@@ -108,11 +111,15 @@ export async function mount(root, ctx) {
 
   // ----- pieces -----
   const sourceGlyph = (it) => icon(it.source === 'cw' ? 'layers' : 'pen', { size: 16 });
+  // Title on its own line; a quieter line under it with where it came from and any chips (Not released, No extra credit).
   const titleCell = (it) => h('span', { class: 'sis-assign__title' }, sourceGlyph(it),
-    h('span', { class: 'sis-assign__name' }, it.title, it.released === false ? h('span', { class: 'cs-tag sis-chip' }, P.notReleased) : null,
-      it.ecSkip === true && rec.settings && rec.settings.ec && rec.settings.ec.enabled ? h('span', { class: 'cs-tag sis-chip', dataset: { testid: 'sis-assign-noec' } }, P.noEc) : null),
-    h('span', { class: 'cs-meta', title: it.source === 'cw' ? A.linkedLine : '' }, it.source === 'cw' ? P.linked : P.manual));
-  const pointsText = (it) => (Number(it.pointsPossible) > 0 ? String(it.pointsPossible) : P.extraCredit);
+    h('span', { class: 'sis-assign__name' }, it.title),
+    h('span', { class: 'sis-assign__sub' },
+      h('span', { class: 'cs-meta', title: it.source === 'cw' ? A.linkedLine : '' }, it.source === 'cw' ? (it.classIds && it.classIds.length ? A.importedLine : P.linked) : P.manual),
+      it.released === false ? h('span', { class: 'cs-tag sis-chip' }, P.notReleased) : null,
+      it.ecSkip === true && rec.settings && rec.settings.ec && rec.settings.ec.enabled ? h('span', { class: 'cs-tag sis-chip', dataset: { testid: 'sis-assign-noec' } }, P.noEc) : null));
+  const pointsLabel = (it) => (Number(it.pointsPossible) > 0 ? String(it.pointsPossible) : P.extraCredit);
+  const pointsText = (it) => (Number(it.pointsPossible) > 0 ? pointsLabel(it) : h('span', { class: 'sis-assign__ec' }, P.extraCredit));
   const dueText = (it) => (it.dueAt ? shortDay(it.dueAt) : P.noDue);
   const countsCell = (c) => h('span', { class: 'sis-assign__counts', dataset: { testid: 'sis-assign-counts' } }, h('span', { class: 'sr-only' }, P.countsLabel(c)),
     ...['scored', 'missing', 'notturnedin', 'excused'].map((k) => h('span', { class: 'sis-assign__count', 'aria-hidden': 'true', dataset: { kind: k, n: String(c[k]) } }, h('span', { class: 'cs-num' }, String(c[k])), ' ', P.counts[k])));
@@ -137,7 +144,7 @@ export async function mount(root, ctx) {
     const editBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.editFor(it.title), title: A.edit, dataset: { testid: 'sis-assign-edit', itemId: it.id },
       on: { click: () => { refocus = `edit:${it.id}`; openItemDialog(ctx, { item: it, settings: rec.settings, onDone: () => load({ quiet: true }) }); } } }, icon('pencil', { size: 16 }));
     // ChemWorks items can be edited too while extra credit is on (category and Counts toward extra credit only).
-    if (it.source === 'cw' && rec.settings && rec.settings.ec && rec.settings.ec.enabled) out.push(editBtn);
+    if (it.source === 'cw' && ((rec.settings && rec.settings.ec && rec.settings.ec.enabled) || (it.classIds && it.classIds.length))) out.push(editBtn);
     if (it.source !== 'cw') {
       out.push(
         editBtn,
@@ -146,7 +153,8 @@ export async function mount(root, ctx) {
         h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.removeFor(it.title), title: A.remove, dataset: { testid: 'sis-assign-delete', itemId: it.id },
           on: { click: () => openDeleteItem(ctx, { item: it, scores: c.scored + c.excused + c.unreleased, onDone: () => load({ quiet: true }) }) } }, icon('trash', { size: 16 })));
     }
-    return h('span', { class: 'sis-assign__actions' }, ...out);
+    // Score and Grade in bulk side by side; the small icon buttons (edit, link, delete) on their own line under them.
+    return h('span', { class: 'sis-assign__actions' }, h('span', { class: 'sis-assign__main' }, ...out.slice(0, 2)), out.length > 2 ? h('span', { class: 'sis-assign__icons' }, ...out.slice(2)) : null);
   };
 
   // ----- filter bar -----
@@ -224,7 +232,7 @@ export async function mount(root, ctx) {
         h('td', {}, actionBtns(it, { c }))))));
     const cards = h('ul', { class: 'sis-cards sis-assign__cards', dataset: { testid: 'sis-assign-cards' } }, ...rows.map(({ it, c }) => h('li', { class: 'cs-card sis-assigncard', dataset: { itemId: it.id } },
       titleCell(it),
-      h('div', { class: 'cs-meta' }, A.cardMeta(it.categoryId ? catName(it.categoryId) : P.needsCategory, dueText(it), pointsText(it))),
+      h('div', { class: 'cs-meta' }, A.cardMeta(it.categoryId ? catName(it.categoryId) : P.needsCategory, dueText(it), pointsLabel(it))),
       categorySelect(it),
       h('div', { class: 'cs-meta' }, `${A.scored(c.scored, c.total)} · ${rel(it, c)}`),
       countsCell(c), actionBtns(it, { c }))));
@@ -245,7 +253,7 @@ export async function mount(root, ctx) {
   function paint() {
     const all = items();
     ctx.setNeedsCategory(needsCategoryCount(all));
-    ctx.setHeader({ meta: P.meta(all.length), actions: [addButton] });
+    ctx.setHeader({ meta: P.meta(all.length), actions: [importButton, addButton] });
     if (!all.length) {
       results.replaceChildren(); bar.hidden = true; paintBulkbar();
       ctx.setStatus('empty', { title: P.empty.title, body: P.empty.body, action: { label: A.add, onClick: openAdd } });

@@ -13,13 +13,13 @@
 var SIS_GRADEBOOK_SHEET = 'SisGradebooks';
 var SIS_GRADEBOOK_HEADERS = ['id', 'categoriesJson', 'termsJson', 'term', 'missingZero', 'updatedBy', 'updatedAt', 'ecJson'];
 var SIS_ITEMS_SHEET = 'SisItems';
-var SIS_ITEMS_HEADERS = ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt', 'ecSkip'];
+var SIS_ITEMS_HEADERS = ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt', 'ecSkip', 'classIds'];
 var SIS_SCORES_SHEET = 'SisScores';
 var SIS_SCORES_HEADERS = ['itemId', 'email', 'points', 'code', 'comment', 'isOverride', 'reason', 'updatedBy', 'updatedAt'];
 var SIS_NOTES_SHEET = 'SisNotes';
 var SIS_NOTES_HEADERS = ['id', 'email', 'note', 'by', 'at'];
 var SIS_EC_SHEET = 'SisEc';
-var SIS_EC_HEADERS = ['email', 'excluded', 'override', 'reason', 'updatedBy', 'updatedAt'];
+var SIS_EC_HEADERS = ['email', 'excluded', 'override', 'reason', 'updatedBy', 'updatedAt', 'adjust'];
 var SIS_AUDIT_SHEET = 'SisAudit';
 var SIS_AUDIT_HEADERS = ['time', 'by', 'action', 'target', 'old', 'new', 'reason'];
 
@@ -33,7 +33,7 @@ var SIS_MAX_COMMENT = 500;
 var SIS_MAX_TOPICS = 10;
 var SIS_BATCH_MAX = 50;
 var SIS_STUDENT_ACTIONS_ = { sisMyRecord: 1, sisMyTopicReport: 1 };
-var SIS_WRITE_ACTIONS_ = { sisSaveGradebook: 1, sisSaveItem: 1, sisDeleteItem: 1, sisSaveScores: 1, sisRevertScore: 1, sisSaveNote: 1, sisSaveEc: 1, sisSaveEcStudent: 1 };
+var SIS_WRITE_ACTIONS_ = { sisSaveGradebook: 1, sisSaveItem: 1, sisDeleteItem: 1, sisSaveScores: 1, sisRevertScore: 1, sisSaveNote: 1, sisSaveEc: 1, sisSaveEcStudent: 1, sisImportTests: 1 };
 var SIS_ATT_MAP_ = { attended: 'present', present: 'present', late: 'late', no_show: 'absent', absent: 'absent' };
 var SIS_DEFAULT_SETTINGS_ = {
   categories: [
@@ -274,19 +274,28 @@ function sisInActiveTerm_(settings, dueAt) {
 function sisItemFromRow_(o) {
   return { _row: o._row, id: String(o.id), title: String(o.title || ''), categoryId: String(o.categoryId || ''), pointsPossible: num_(o.pointsPossible, 0),
     assignedAt: sisTime_(o.assignedAt), dueAt: sisTime_(o.dueAt), source: String(o.source) === 'cw' ? 'cw' : 'manual', cwKey: normalizeCode_(o.cwKey),
-    released: sisBool_(o.released, true), createdBy: String(o.createdBy || ''), createdAt: sisTime_(o.createdAt), ecSkip: sisBool_(o.ecSkip, false) };
+    released: sisBool_(o.released, true), createdBy: String(o.createdBy || ''), createdAt: sisTime_(o.createdAt), ecSkip: sisBool_(o.ecSkip, false),
+    classIds: (parseJson_(o.classIds, []) || []).map(String).filter(Boolean) };
 }
 function sisItemsAll_() {
   return sisRead_(SIS_ITEMS_SHEET, SIS_ITEMS_HEADERS).filter(function (r) { return String(r.id) !== ''; }).map(sisItemFromRow_);
 }
 function sisWriteItem_(it) {
   sisWrite_(SIS_ITEMS_SHEET, SIS_ITEMS_HEADERS, { _row: it._row, id: text_(it.id), title: text_(it.title), categoryId: text_(it.categoryId), pointsPossible: it.pointsPossible,
-    assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source, cwKey: text_(it.cwKey), released: it.released !== false, createdBy: text_(it.createdBy), createdAt: it.createdAt, ecSkip: it.ecSkip === true ? true : '' });
+    assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source, cwKey: text_(it.cwKey), released: it.released !== false, createdBy: text_(it.createdBy), createdAt: it.createdAt, ecSkip: it.ecSkip === true ? true : '',
+    classIds: it.classIds && it.classIds.length ? JSON.stringify(it.classIds) : '' });
 }
 // Contract item shape.
 function sisItemOut_(it) {
   return { id: it.id, title: it.title, categoryId: it.categoryId, pointsPossible: it.pointsPossible, assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source,
-    cwKey: it.cwKey, released: it.released, createdBy: it.createdBy, createdAt: it.createdAt, ecSkip: it.ecSkip === true };
+    cwKey: it.cwKey, released: it.released, createdBy: it.createdBy, createdAt: it.createdAt, ecSkip: it.ecSkip === true, classIds: (it.classIds || []).slice() };
+}
+
+// A ChemWorks test brought into ChemSIS without a class assignment (sisImportTests) stands in for one: the item's classIds say which
+// classes see it, and its own assignedAt / dueAt are the dates. A real Assignments row for the class wins.
+function sisImportedAssignment_(it, classId) {
+  if (it.source !== 'cw' || !it.classIds || it.classIds.indexOf(classId) < 0) return null;
+  return { id: 'imp_' + it.id, classId: classId, testCode: it.cwKey, title: it.title, opensAt: it.assignedAt || '', dueAt: it.dueAt || '', lateAllowed: true, publishAt: '', createdAt: it.createdAt, imported: true };
 }
 
 // Points a ChemistryWorks test is worth: the questions' points, a pooled section counting the questions drawn (draw x points).
@@ -494,13 +503,13 @@ function sisEcStudents_() {
   sisRead_(SIS_EC_SHEET, SIS_EC_HEADERS).forEach(function (r) {
     var e = normEmail_(r.email);
     if (!e) return;
-    out[e] = { _row: r._row, excluded: sisBool_(r.excluded, false), override: sisNum_(r.override), reason: String(r.reason || ''), updatedBy: String(r.updatedBy || ''), updatedAt: sisTime_(r.updatedAt) };
+    out[e] = { _row: r._row, excluded: sisBool_(r.excluded, false), override: sisNum_(r.override), adjust: sisNum_(r.adjust) || 0, reason: String(r.reason || ''), updatedBy: String(r.updatedBy || ''), updatedAt: sisTime_(r.updatedAt) };
   });
   return out;
 }
 function sisEcStudentOut_(o) {
   o = o || {};
-  return { excluded: !!o.excluded, override: o.override === undefined ? null : o.override, reason: o.reason || '', updatedBy: o.updatedBy || '', updatedAt: o.updatedAt || '' };
+  return { excluded: !!o.excluded, override: o.override === undefined ? null : o.override, adjust: Number(o.adjust) || 0, reason: o.reason || '', updatedBy: o.updatedBy || '', updatedAt: o.updatedAt || '' };
 }
 
 // Grade engine input for one student from their score rows (see SisGrade.gs). A held-back score removes its item for that student only.
@@ -551,7 +560,7 @@ function sisClassItems_(cls, settings, itemsAll, today) {
   itemsAll.forEach(function (it) {
     var o = sisItemOut_(it);
     if (it.source === 'cw') {
-      var a = byCode[it.cwKey];
+      var a = byCode[it.cwKey] || sisImportedAssignment_(it, cls.id);
       if (!a) return;
       if (!(it.cwKey in tests)) tests[it.cwKey] = readTest_(it.cwKey);
       var pts = sisTestPoints_(tests[it.cwKey]);
@@ -719,7 +728,7 @@ function sisProjectStudent_(payload, email) {
 // The student's copy of their EC result: numbers as computed for staff, assignments limited to ones the student can see.
 function sisEcStudentView_(ec, visible) {
   if (!ec || !ec.enabled) return { enabled: false };
-  var out = sisPick_(ec, ['enabled', 'required', 'threshold', 'max', 'qualifying', 'stillNeeded', 'excluded', 'manual', 'ec', 'display', 'exact']);
+  var out = sisPick_(ec, ['enabled', 'required', 'threshold', 'max', 'qualifying', 'stillNeeded', 'excluded', 'manual', 'adjust', 'earned', 'earnedDisplay', 'ec', 'display', 'exact']);
   out.items = (ec.items || []).filter(function (i) { return visible[i.itemId]; }).map(function (i) { return sisPick_(i, ['itemId', 'title', 'graded', 'status', 'completion', 'correct', 'qualifies']); });
   return out;
 }
@@ -755,12 +764,14 @@ function sisGetItems_() {
     var o = sisItemOut_(it);
     if (it.source === 'cw') {
       var cs = perCode[it.cwKey] || {}, ids = Object.keys(cs);
+      var extra = (it.classIds || []).filter(function (c) { return !cs[c]; });
       if (!(it.cwKey in tests)) tests[it.cwKey] = readTest_(it.cwKey);
       var pts = sisTestPoints_(tests[it.cwKey]);
       if (pts !== null) o.pointsPossible = pts;
       if (ids.length) { var a = cs[ids[0]]; o.assignedAt = a.opensAt || a.publishAt || a.createdAt || o.assignedAt; o.dueAt = a.dueAt || o.dueAt; }
       o.released = true;
-      o.classCount = ids.length;
+      o.classCount = ids.length + extra.length;
+      o.imported = extra.length > 0;
     } else o.classCount = classes.length;
     o.needsCategory = !o.categoryId;
     return o;
@@ -1210,8 +1221,9 @@ function sisSaveItem_(body, auth) {
       var changed = false;
       if (inp.title !== undefined && String(inp.title) !== existing.title) changed = true;
       if (inp.pointsPossible !== undefined && sisNum_(inp.pointsPossible) !== existing.pointsPossible) changed = true;
-      if (inp.assignedAt !== undefined && String(inp.assignedAt || '') !== existing.assignedAt) changed = true;
-      if (inp.dueAt !== undefined && String(inp.dueAt || '') !== existing.dueAt) changed = true;
+      var imported = existing.classIds && existing.classIds.length; // an imported test's dates are ChemSIS's own
+      if (!imported && inp.assignedAt !== undefined && String(inp.assignedAt || '') !== existing.assignedAt) changed = true;
+      if (!imported && inp.dueAt !== undefined && String(inp.dueAt || '') !== existing.dueAt) changed = true;
       if (inp.released !== undefined && sisBool_(inp.released, true) !== existing.released) changed = true;
       if (changed) return sisErr_('linked_item');
     }
@@ -1219,6 +1231,17 @@ function sisSaveItem_(body, auth) {
     var before = { categoryId: it.categoryId, title: it.title, pointsPossible: it.pointsPossible, dueAt: it.dueAt, released: it.released, ecSkip: it.ecSkip === true };
     if (cat1 !== undefined) it.categoryId = cat1;
     if (inp.ecSkip !== undefined) it.ecSkip = sisBool_(inp.ecSkip, false); // "Counts toward extra credit" unchecked; allowed on linked items too
+    if (existing && existing.source === 'cw' && existing.classIds && existing.classIds.length) {
+      if (inp.assignedAt !== undefined) { var ia = cleanWhen_(inp.assignedAt); if (!ia.ok) return sisErr_('bad_request'); it.assignedAt = ia.value; }
+      if (inp.dueAt !== undefined) { var idue = cleanWhen_(inp.dueAt); if (!idue.ok) return sisErr_('bad_request'); it.dueAt = idue.value; }
+      if (Array.isArray(inp.classIds)) {
+        var okIds = {};
+        classesCached_().forEach(function (c) { okIds[c.id] = true; });
+        var ids = inp.classIds.map(String).filter(function (c, i, a) { return okIds[c] && a.indexOf(c) === i; });
+        if (!ids.length) return sisErr_('bad_request');
+        it.classIds = ids;
+      }
+    }
     if (!existing || existing.source !== 'cw') {
       if (inp.title !== undefined || !existing) {
         var title = String(inp.title == null ? '' : inp.title).trim().slice(0, 160);
@@ -1507,20 +1530,92 @@ function sisSaveEcStudent_(body, auth) {
   var excluded = body.excluded === true;
   var ov = body.override === null || body.override === undefined || body.override === '' ? null : sisNum_(body.override);
   if (body.override !== null && body.override !== undefined && body.override !== '' && (ov === null || ov < 0 || ov > 10)) return sisErr_('bad_ec');
+  var adjRaw = body.adjust;
+  var adj = adjRaw === null || adjRaw === undefined || adjRaw === '' ? 0 : sisNum_(adjRaw);
+  if (adj === null || adj < -10 || adj > 10) return sisErr_('bad_ec');
   var reason = String(body.reason || '').trim().slice(0, SIS_MAX_COMMENT);
-  if (ov !== null && !reason) return sisErr_('reason_required');
+  if ((ov !== null || adj !== 0) && !reason) return sisErr_('reason_required');
+  var keepReason = ov !== null || adj !== 0;
   if (!classesOfEmail_(email).length) return sisErr_('not_in_class');
   return withLock_(function () {
     var all = sisEcStudents_();
     var cur = all[email] || null;
-    var row = { _row: cur ? cur._row : undefined, email: email, excluded: excluded, override: ov === null ? '' : ov, reason: ov === null ? '' : reason,
+    var row = { _row: cur ? cur._row : undefined, email: email, excluded: excluded, override: ov === null ? '' : ov, adjust: adj === 0 ? '' : adj, reason: keepReason ? reason : '',
       updatedBy: text_(sisBy_(auth)), updatedAt: new Date() };
     sisWrite_(SIS_EC_SHEET, SIS_EC_HEADERS, row);
-    var d = function (o) { return o ? (o.excluded ? 'excluded' : 'included') + (o.override !== null && o.override !== undefined && o.override !== '' ? ', manual ' + o.override : '') : 'included'; };
-    sisAudit_(auth, 'sisSaveEcStudent', email, d(cur), d({ excluded: excluded, override: ov }), ov === null ? '' : reason);
-    appendLog_(auth, 'sisSaveEcStudent', email, d({ excluded: excluded, override: ov }));
+    var d = function (o) { return o ? (o.excluded ? 'excluded' : 'included') + (o.override !== null && o.override !== undefined && o.override !== '' ? ', manual ' + o.override : '') + (o.adjust ? ', adjust ' + (o.adjust > 0 ? '+' : '') + o.adjust : '') : 'included'; };
+    var now = { excluded: excluded, override: ov, adjust: adj };
+    sisAudit_(auth, 'sisSaveEcStudent', email, d(cur), d(now), keepReason ? reason : '');
+    appendLog_(auth, 'sisSaveEcStudent', email, d(now));
     var ver = sisBump_();
-    return { result: 'success', ec: sisEcStudentOut_({ excluded: excluded, override: ov, reason: ov === null ? '' : reason, updatedBy: row.updatedBy, updatedAt: sisTime_(row.updatedAt) }), version: ver };
+    return { result: 'success', ec: sisEcStudentOut_({ excluded: excluded, override: ov, adjust: adj, reason: keepReason ? reason : '', updatedBy: row.updatedBy, updatedAt: sisTime_(row.updatedAt) }), version: ver };
+  });
+}
+
+// Every published ChemWorks test, for the Assignments page's "Import from ChemWorks": { tests: [{ code, title, points, questions,
+// updatedAt, itemId, classIds (classes that see it in ChemSIS), assignedClassIds (classes with a ChemWorks assignment) }] }.
+function sisCwTests_() {
+  sisPrepare_();
+  var byCode = {};
+  sisItemsAll_().forEach(function (it) { if (it.source === 'cw') byCode[it.cwKey] = it; });
+  var asg = {};
+  assignmentsCached_().forEach(function (a) { var c = normalizeCode_(a.testCode); (asg[c] = asg[c] || {})[a.classId] = true; });
+  var out = [];
+  readCols_(getSheet_(TESTS_SHEET, TEST_HEADERS), ['Code', 'Title', 'Updated At', 'Test JSON']).forEach(function (r) {
+    var code = normalizeCode_(r.Code);
+    if (!code) return;
+    var test = parseJson_(r['Test JSON'], null);
+    var it = byCode[code] || null;
+    var assigned = Object.keys(asg[code] || {});
+    var ids = assigned.concat(((it && it.classIds) || []).filter(function (c) { return assigned.indexOf(c) < 0; }));
+    out.push({ code: code, title: String(r.Title || (test && test.title) || code), points: sisTestPoints_(test), questions: test && Array.isArray(test.questions) ? test.questions.length : 0,
+      updatedAt: sisTime_(r['Updated At']), itemId: it ? it.id : '', classIds: ids, assignedClassIds: assigned });
+  });
+  out.sort(function (a, b) { return a.title.localeCompare(b.title); });
+  return { result: 'success', tests: out, version: sisVersion_() };
+}
+
+// Bring ChemWorks tests into ChemSIS for some classes, assigned in ChemWorks or not: { codes: [code], classIds: [classId],
+// categoryId?, assignedAt?, dueAt? }. A test already in ChemSIS gains the classes (its scores are never copied: they stay live).
+function sisImportTests_(body, auth) {
+  var codes = (Array.isArray(body.codes) ? body.codes : []).map(normalizeCode_).filter(function (c, i, a) { return c && a.indexOf(c) === i; });
+  if (!codes.length || codes.length > 100) return sisErr_('bad_request');
+  var okIds = {};
+  classesCached_().forEach(function (c) { okIds[c.id] = true; });
+  var classIds = (Array.isArray(body.classIds) ? body.classIds : []).map(String).filter(function (c, i, a) { return okIds[c] && a.indexOf(c) === i; });
+  if (!classIds.length) return sisErr_('bad_request');
+  var cat = body.categoryId === undefined || body.categoryId === null ? '' : String(body.categoryId);
+  if (cat && !sisSettings_().categories.some(function (c) { return c.id === cat; })) return sisErr_('bad_category');
+  var aAt = cleanWhen_(body.assignedAt || ''), dAt = cleanWhen_(body.dueAt || '');
+  if (!aAt.ok || !dAt.ok) return sisErr_('bad_request');
+  sisSyncItems_();
+  return withLock_(function () {
+    var byCode = {};
+    sisItemsAll_().forEach(function (it) { if (it.source === 'cw') byCode[it.cwKey] = it; });
+    var out = [], now = new Date();
+    for (var i = 0; i < codes.length; i++) {
+      var code = codes[i], test = readTest_(code);
+      if (!test) return sisErr_('not_found', { code: code });
+      var it = byCode[code];
+      if (it) {
+        var before = (it.classIds || []).slice();
+        it.classIds = before.concat(classIds.filter(function (c) { return before.indexOf(c) < 0; }));
+        if (cat && !it.categoryId) it.categoryId = cat;
+        if (dAt.value && !it.dueAt) it.dueAt = dAt.value;
+        if (aAt.value && !it.assignedAt) it.assignedAt = aAt.value;
+        sisWriteItem_(it);
+        sisAudit_(auth, 'sisImportTests', it.id, JSON.stringify(before), JSON.stringify(it.classIds), '');
+      } else {
+        var pts = sisTestPoints_(test);
+        it = { id: newId_('it'), title: String(test.title || code).slice(0, 160), categoryId: cat, pointsPossible: pts === null ? 0 : pts, assignedAt: aAt.value, dueAt: dAt.value,
+          source: 'cw', cwKey: code, released: true, createdBy: sisBy_(auth), createdAt: now, ecSkip: false, classIds: classIds.slice() };
+        sisWriteItem_(it);
+        sisAudit_(auth, 'sisImportTests', it.id, '', JSON.stringify(it.classIds), 'created');
+      }
+      out.push(sisItemOut_(it));
+    }
+    appendLog_(auth, 'sisImportTests', 'items', codes.length + ' tests -> ' + classIds.length + ' classes');
+    return { result: 'success', items: out, version: sisBump_() };
   });
 }
 
@@ -1534,6 +1629,7 @@ function sisWriteDispatch_(body, auth) {
     case 'sisSaveNote': return sisSaveNote_(body, auth);
     case 'sisSaveEc': return sisSaveEc_(body, auth);
     case 'sisSaveEcStudent': return sisSaveEcStudent_(body, auth);
+    case 'sisImportTests': return sisImportTests_(body, auth);
   }
   return sisErr_('unknown_action');
 }
@@ -1561,6 +1657,8 @@ function apiPublic_sisRevertScore(body) { return sisStaff_(body, function (a) { 
 function apiPublic_sisSaveNote(body) { return sisStaff_(body, function (a) { return sisSaveNote_(body, a); }); }
 function apiPublic_sisSaveEc(body) { return sisStaff_(body, function (a) { return sisSaveEc_(body, a); }); }
 function apiPublic_sisSaveEcStudent(body) { return sisStaff_(body, function (a) { return sisSaveEcStudent_(body, a); }); }
+function apiPublic_sisCwTests(body) { return sisStaff_(body, function () { return sisCwTests_(); }); }
+function apiPublic_sisImportTests(body) { return sisStaff_(body, function (a) { return sisImportTests_(body, a); }); }
 function apiPublic_sisBatch(body) { return sisStaff_(body, function (a) { return sisBatch_(body, a); }); }
 
 // ---------------------------------------------------------------------------

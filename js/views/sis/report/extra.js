@@ -86,7 +86,7 @@ export function ecRows(rec) {
     let course = null;
     try { const g = computeGrade(engineInput(rec, s.email)); course = g.empty ? null : g; } catch { course = null; }
     const fin = course ? finalWithEc(course.exact, res) : null;
-    const note = res.excluded ? EC.excluded : res.manual ? EC.manual : '';
+    const note = res.excluded ? EC.excluded : [res.manual && EC.manual, res.adjust && `${EC.adjusted} ${res.adjust > 0 ? '+' : '−'}${String(Math.abs(res.adjust))}`].filter(Boolean).join(', ');
     return { name: s.name || s.email, email: s.email, res, ec: res.ec, ecText: res.display, qualifying: EC.qualifying(res.qualifying, res.required),
       stillNeeded: res.excluded || res.manual ? REPORT.dash : String(res.stillNeeded), note,
       course: course ? `${course.display} ${course.letter}` : REPORT.dash, final: fin ? `${fin.display} ${fin.letter}` : REPORT.dash,
@@ -149,7 +149,7 @@ function ecBodyHtml(sec, report) {
   const head = cols.map(([k, cl]) => `<th scope="col"${cl ? ` class="${cl}"` : ''}>${esc(C.cols[k])}</th>`).join('');
   const cell = (r, k) => ({ student: r.name, qualifying: r.qualifying, credit: r.ecText, needed: r.stillNeeded, course: r.course, final: r.final, note: r.note })[k];
   const body = sec.rows.length ? sec.rows.map((r) => `<tr data-email="${esc(r.email)}">${cols.map(([k, cl], i) => (i === 0 ? `<th scope="row" class="sis-report__name">${esc(r.name)}</th>`
-    : `<td${cl ? ` class="${cl}"` : ''}>${esc(dashed(cell(r, k)))}</td>`)).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}">${esc(C.none)}</td></tr>`;
+    : `<td${cl ? ` class="${cl}"` : ''}>${esc(k === 'note' ? cell(r, k) : dashed(cell(r, k)))}</td>`)).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}">${esc(C.none)}</td></tr>`;
   return `<p class="sis-report__lede">${esc(fin ? C.leadFinal : C.leadProgress)}</p>`
     + `<table class="sis-report__table sis-report__table--summary" data-testid="sis-report-ec" data-mode="${esc(report.ecMode)}"><caption class="sr-only">${esc(C.title)}</caption>`
     + '<colgroup><col style="width:30%"><col style="width:13%"><col style="width:14%"><col style="width:14%"><col style="width:16%"><col style="width:13%"></colgroup>'
@@ -198,13 +198,14 @@ function bodyHtml0(sec, report) {
   const c = C.cols;
   const ecCol = sec.ecColumn ? `<th scope="col" class="num">${esc(REPORTS.ec.cols.credit)}</th>` : '';
   const head = [['student', ''], ['grade', ''], ['present', 'num'], ['late', 'num'], ['absent', 'num'], ['cancelled', 'num']].map(([k, cl]) => `<th scope="col"${cl ? ` class="${cl}"` : ''}>${esc(c[k])}</th>`).join('') + ecCol;
-  const ecCell = (r) => (sec.ecColumn ? `<td class="num">${esc(r.ec)}${r.ecNote ? ` <span class="sis-report__chip">${esc(r.ecNote)}</span>` : ''}</td>` : '');
+  const ecCell = (r) => (sec.ecColumn ? `<td class="num">${esc(r.ec)}${r.ecNote ? `<br><span class="sis-report__chip">${esc(r.ecNote)}</span>` : ''}</td>` : '');
   const body = sec.rows.length ? sec.rows.map((r) => `<tr data-email="${esc(r.email)}"><th scope="row" class="sis-report__name">${esc(r.name)}</th><td>${esc(r.grade)}</td>`
     + `<td class="num">${esc(r.present)}</td><td class="num">${esc(r.late)}</td><td class="num">${esc(r.absent)}</td><td class="num">${esc(r.cancelled)}</td>${ecCell(r)}</tr>`).join('')
     : `<tr><td colspan="${sec.ecColumn ? 7 : 6}">${esc(C.none)}</td></tr>`;
   return `<p class="sis-report__lede">${esc(C.note)}</p>`
     + `<table class="sis-report__table sis-report__table--summary" data-testid="sis-report-tutoring"><caption class="sr-only">${esc(C.title)}</caption>`
-    + '<colgroup><col style="width:34%"><col style="width:22%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup>'
+    + (sec.ecColumn ? '<colgroup><col style="width:27%"><col style="width:17%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:11%"><col style="width:19%"></colgroup>'
+      : '<colgroup><col style="width:34%"><col style="width:22%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup>')
     + `<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 

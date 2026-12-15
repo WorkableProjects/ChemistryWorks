@@ -7,17 +7,21 @@
 .sis-assign__results { display: grid; gap: var(--space-4); min-width: 0; }
 .sis-assign__sel { width: 44px; text-align: center; padding-left: var(--space-3); padding-right: var(--space-2); }
 .sis-assign__sel input { width: 20px; height: 20px; margin: 0; accent-color: var(--cs-primary); cursor: pointer; }
-.sis-assign__cat { min-width: 168px; max-width: 220px; }
+.sis-assign__cat { min-width: 168px; max-width: 240px; }
 .sis-assign__cat.is-unset { border-style: dashed; }
 .sis-assign__cat[aria-busy="true"] { opacity: 0.6; cursor: progress; }
-.sis-assign__table td { vertical-align: middle; }
+.sis-assign__table td { vertical-align: middle; padding-top: var(--space-4); padding-bottom: var(--space-4); }
+.sis-assign__table th, .sis-assign__table td { padding-left: var(--space-3); padding-right: var(--space-3); }
+.sis-assign__table td:nth-child(5), .sis-assign__table td:nth-child(7) { white-space: nowrap; }
+.sis-assign__table td:first-child + td { min-width: 240px; }
 /* Keep short values on one line so the title column gets the room: due date, scored count, category picker, action buttons. */
 .sis-assign__table td:nth-child(4), .sis-assign__table td:nth-child(6) { white-space: nowrap; }
-.sis-assign__table .sis-assign__cat { width: 168px; }
+.sis-assign__table .sis-assign__cat { width: 210px; }
 .sis-assign__table .sis-assign__actions .cs-btn { white-space: nowrap; }
-.sis-assign__table td:first-child + td { min-width: 180px; }
 .sis-assign__table td:nth-child(3) .sis-chip { margin-left: var(--space-2); }
-.sis-assign__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.sis-assign__actions { display: grid; justify-items: start; gap: var(--space-2); }
+.sis-assign__main { display: flex; flex-wrap: nowrap; gap: var(--space-2); }
+.sis-assign__icons { display: flex; gap: var(--space-1); }
 .sis-assign__icon { width: 32px; padding: 0; }
 .sis-assign__none { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); color: var(--cs-text-2); text-align: center; }
 .sis-assign__none p { margin: 0; }
@@ -114,3 +118,15 @@ tr[aria-busy="true"] { opacity: 0.7; }
   .sis-tut__card-wrap { display: none; }
   .sis-tut__cards { display: grid; }
 }
+
+/* import from ChemWorks (9.1) */
+.sis-import { display: grid; gap: var(--space-4); color: var(--text); }
+.sis-import__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm, 8px); }
+.sis-import__row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.sis-import__row + .sis-import__row { border-top: 1px solid var(--border); }
+.sis-import__row input, .sis-import__check input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--primary); }
+.sis-import__label { display: grid; gap: 2px; cursor: pointer; }
+.sis-import__title { font-weight: var(--fw-medium); }
+.sis-import__classes { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.sis-import__check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.sis-import__list > li.cs-meta { padding: var(--space-3); }
