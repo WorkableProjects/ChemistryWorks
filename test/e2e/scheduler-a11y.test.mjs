@@ -12,6 +12,8 @@ after(async () => { await env.close(); });
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 async function axe(page, label) {
+  // Screens fade in (csa-enter uses --cs-slow, 320 ms): mid-fade text has a lighter blended colour, so wait until nothing is animating.
+  await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
   await page.evaluate(AXE);
   const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'] })).violations
     .map((x) => `${x.id}: ${x.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`));
