@@ -48,11 +48,8 @@
 .sis-mygb__layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .sis-mygb__totals { min-width: 0; }
 .sis-mygb__items { min-width: 0; }
-@media (min-width: 1280px) {
-  .sis-mygb__layout { grid-template-columns: minmax(0, 1fr) 360px; }
-  .sis-mygb__items { grid-column: 1; grid-row: 1; }
-  .sis-mygb__totals { grid-column: 2; grid-row: 1; position: sticky; top: var(--space-4); }
-}
+/* Totals sits above the list at every width: the student page is too narrow for the items table (about 860px) and Totals (about 580px) side by side. */
+
 
 /* what-if band (10.2) */
 .sis-wi-band { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2) var(--space-3); border: 1px solid var(--primary-line); border-radius: var(--radius-control); background: var(--sis-whatif); color: var(--primary-ink); }

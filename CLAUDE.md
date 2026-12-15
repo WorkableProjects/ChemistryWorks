@@ -35,6 +35,15 @@ When you bump the version, do all of these in the same change:
 - `npm start` — local server on http://localhost:3000 (`?admin=true`, code `chemadmin`)
 - `npm test` — unit tests; `npm run test:e2e` — Playwright browser tests
 
+## Screenshot Suite
+
+When asked for "Screenshot Suite" (ChemSIS screenshots), run `npm run screenshots:sis` (`scripts/sis-screenshots.mjs`). It uses the seed fixture (made-up students, "now" 2026-12-12) at 2x and writes to `docs/screenshots/chemsis-<version>/`:
+
+- `teacher/`: grading (gradebook, inspector with an override reason), mass-grading (Assignments, Grade in bulk dialog), Students list and a student profile.
+- `student/`: dashboard grade, Gradebook details, one crop per assignment in `student/assignments/`, and Profile.
+
+Add new screens to the script rather than taking one-off shots. Look at every image before sharing it.
+
 ## Pull requests
 
 New PRs are posted to Discord (title plus the start of the body), so make them descriptive:

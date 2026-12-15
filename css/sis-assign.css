@@ -11,6 +11,11 @@
 .sis-assign__cat.is-unset { border-style: dashed; }
 .sis-assign__cat[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .sis-assign__table td { vertical-align: middle; }
+/* Keep short values on one line so the title column gets the room: due date, scored count, category picker, action buttons. */
+.sis-assign__table td:nth-child(4), .sis-assign__table td:nth-child(6) { white-space: nowrap; }
+.sis-assign__table .sis-assign__cat { width: 168px; }
+.sis-assign__table .sis-assign__actions .cs-btn { white-space: nowrap; }
+.sis-assign__table td:first-child + td { min-width: 180px; }
 .sis-assign__table td:nth-child(3) .sis-chip { margin-left: var(--space-2); }
 .sis-assign__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .sis-assign__icon { width: 32px; padding: 0; }

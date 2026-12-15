@@ -596,4 +596,7 @@
 
 /* 200 % zoom on a 1366 px screen is a 683 px viewport: the tablet layout. Long words (very long student names, item titles) wrap. */
 .sis-shell, .sis-student { overflow-wrap: anywhere; }
+/* In tables "anywhere" shrinks each column's minimum to one letter, so auto layout squeezes text columns letter by letter.
+   break-word still wraps a word too long for its line but keeps whole words when sizing columns. */
+.sis-shell table, .sis-student table, .sis-assign__name { overflow-wrap: break-word; }
 .sis-grid__table { overflow-wrap: normal; }
