@@ -110,6 +110,8 @@
   .sis-totals__heading { display: block; padding-top: var(--space-1); }
   .sis-totals tfoot th, .sis-totals tfoot td { border-top: 0; }
   .sis-totals tfoot tr { border-top: 2px solid var(--border-strong); }
+  /* Cells are flex rows here: let long category names wrap inside the card. */
+  .sis-totals__name, .sis-totals__cat { min-width: 0; overflow-wrap: anywhere; }
 }
 @media print {
   .sis-totals .grade { background: none !important; color: inherit !important; border: 0 !important; }
