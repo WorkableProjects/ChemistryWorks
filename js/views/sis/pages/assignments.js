@@ -109,7 +109,8 @@ export async function mount(root, ctx) {
   // ----- pieces -----
   const sourceGlyph = (it) => icon(it.source === 'cw' ? 'layers' : 'pen', { size: 16 });
   const titleCell = (it) => h('span', { class: 'sis-assign__title' }, sourceGlyph(it),
-    h('span', { class: 'sis-assign__name' }, it.title, it.released === false ? h('span', { class: 'cs-tag sis-chip' }, P.notReleased) : null),
+    h('span', { class: 'sis-assign__name' }, it.title, it.released === false ? h('span', { class: 'cs-tag sis-chip' }, P.notReleased) : null,
+      it.ecSkip === true && rec.settings && rec.settings.ec && rec.settings.ec.enabled ? h('span', { class: 'cs-tag sis-chip', dataset: { testid: 'sis-assign-noec' } }, P.noEc) : null),
     h('span', { class: 'cs-meta', title: it.source === 'cw' ? A.linkedLine : '' }, it.source === 'cw' ? P.linked : P.manual));
   const pointsText = (it) => (Number(it.pointsPossible) > 0 ? String(it.pointsPossible) : P.extraCredit);
   const dueText = (it) => (it.dueAt ? shortDay(it.dueAt) : P.noDue);
@@ -133,10 +134,13 @@ export async function mount(root, ctx) {
       h('button', { type: 'button', class: 'cs-btn cs-btn--secondary cs-btn--sm', 'aria-label': BULK.actionFor(it.title), dataset: { testid: 'sis-bulk-open', itemId: it.id },
         on: { click: () => { refocus = it.id; openBulkGrade({ ...ctx, classId: cls }, { itemId: it.id, rec, onDone: (fresh) => { if (!alive) return; rec = fresh; paint(); } }); } } }, icon('check', { size: 16 }), BULK.action),
     ];
+    const editBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.editFor(it.title), title: A.edit, dataset: { testid: 'sis-assign-edit', itemId: it.id },
+      on: { click: () => { refocus = `edit:${it.id}`; openItemDialog(ctx, { item: it, settings: rec.settings, onDone: () => load({ quiet: true }) }); } } }, icon('pencil', { size: 16 }));
+    // ChemWorks items can be edited too while extra credit is on (category and Counts toward extra credit only).
+    if (it.source === 'cw' && rec.settings && rec.settings.ec && rec.settings.ec.enabled) out.push(editBtn);
     if (it.source !== 'cw') {
       out.push(
-        h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.editFor(it.title), title: A.edit, dataset: { testid: 'sis-assign-edit', itemId: it.id },
-          on: { click: () => { refocus = `edit:${it.id}`; openItemDialog(ctx, { item: it, settings: rec.settings, onDone: () => load({ quiet: true }) }); } } }, icon('pencil', { size: 16 })),
+        editBtn,
         h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.linkFor(it.title), title: A.linkTo, dataset: { testid: 'sis-assign-link', itemId: it.id },
           on: { click: () => openLinkItem(ctx, { item: it, linked: (rec.items || []).filter((x) => x.source === 'cw').map((x) => ({ id: x.id, title: x.title, cwKey: x.cwKey })), onDone: () => load({ quiet: true }) }) } }, icon('link', { size: 16 })),
         h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-assign__icon', 'aria-label': A.removeFor(it.title), title: A.remove, dataset: { testid: 'sis-assign-delete', itemId: it.id },

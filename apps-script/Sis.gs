@@ -13,7 +13,7 @@
 var SIS_GRADEBOOK_SHEET = 'SisGradebooks';
 var SIS_GRADEBOOK_HEADERS = ['id', 'categoriesJson', 'termsJson', 'term', 'missingZero', 'updatedBy', 'updatedAt', 'ecJson'];
 var SIS_ITEMS_SHEET = 'SisItems';
-var SIS_ITEMS_HEADERS = ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt'];
+var SIS_ITEMS_HEADERS = ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt', 'ecSkip'];
 var SIS_SCORES_SHEET = 'SisScores';
 var SIS_SCORES_HEADERS = ['itemId', 'email', 'points', 'code', 'comment', 'isOverride', 'reason', 'updatedBy', 'updatedAt'];
 var SIS_NOTES_SHEET = 'SisNotes';
@@ -274,19 +274,19 @@ function sisInActiveTerm_(settings, dueAt) {
 function sisItemFromRow_(o) {
   return { _row: o._row, id: String(o.id), title: String(o.title || ''), categoryId: String(o.categoryId || ''), pointsPossible: num_(o.pointsPossible, 0),
     assignedAt: sisTime_(o.assignedAt), dueAt: sisTime_(o.dueAt), source: String(o.source) === 'cw' ? 'cw' : 'manual', cwKey: normalizeCode_(o.cwKey),
-    released: sisBool_(o.released, true), createdBy: String(o.createdBy || ''), createdAt: sisTime_(o.createdAt) };
+    released: sisBool_(o.released, true), createdBy: String(o.createdBy || ''), createdAt: sisTime_(o.createdAt), ecSkip: sisBool_(o.ecSkip, false) };
 }
 function sisItemsAll_() {
   return sisRead_(SIS_ITEMS_SHEET, SIS_ITEMS_HEADERS).filter(function (r) { return String(r.id) !== ''; }).map(sisItemFromRow_);
 }
 function sisWriteItem_(it) {
   sisWrite_(SIS_ITEMS_SHEET, SIS_ITEMS_HEADERS, { _row: it._row, id: text_(it.id), title: text_(it.title), categoryId: text_(it.categoryId), pointsPossible: it.pointsPossible,
-    assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source, cwKey: text_(it.cwKey), released: it.released !== false, createdBy: text_(it.createdBy), createdAt: it.createdAt });
+    assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source, cwKey: text_(it.cwKey), released: it.released !== false, createdBy: text_(it.createdBy), createdAt: it.createdAt, ecSkip: it.ecSkip === true ? true : '' });
 }
 // Contract item shape.
 function sisItemOut_(it) {
   return { id: it.id, title: it.title, categoryId: it.categoryId, pointsPossible: it.pointsPossible, assignedAt: it.assignedAt, dueAt: it.dueAt, source: it.source,
-    cwKey: it.cwKey, released: it.released, createdBy: it.createdBy, createdAt: it.createdAt };
+    cwKey: it.cwKey, released: it.released, createdBy: it.createdBy, createdAt: it.createdAt, ecSkip: it.ecSkip === true };
 }
 
 // Points a ChemistryWorks test is worth: the questions' points, a pooled section counting the questions drawn (draw x points).
@@ -585,7 +585,7 @@ function sisBuildClass_(classId) {
   var subs = codes.length ? sisSubmissions_(codes, roster, false) : {};
   var ec = settings.ec || sisNormalizeEc_(null);
   var ecCodes = [];
-  if (ec.enabled) items.forEach(function (it) { if (it.source === 'cw' && ec.eligible.indexOf(it.id) >= 0 && ecCodes.indexOf(it.cwKey) < 0) ecCodes.push(it.cwKey); });
+  if (ec.enabled) items.forEach(function (it) { if (it.source === 'cw' && sisEcEligible_(it) && ecCodes.indexOf(it.cwKey) < 0) ecCodes.push(it.cwKey); });
   var c = { today: today, nowMs: nowMs, subs: subs, atts: codes.length ? attemptMap_('', '') : {}, scoreMap: sisScoresMap_(),
     ecSubs: ecCodes.length ? sisSubmissions_(ecCodes, roster, true) : null };
   var ecStudents = ec.enabled ? sisEcStudents_() : {};
@@ -1216,8 +1216,9 @@ function sisSaveItem_(body, auth) {
       if (changed) return sisErr_('linked_item');
     }
     var it = existing || { id: newId_('it'), source: 'manual', cwKey: '', createdBy: sisBy_(auth), createdAt: new Date(), released: true, categoryId: '', pointsPossible: 0, assignedAt: '', dueAt: '', title: '' };
-    var before = { categoryId: it.categoryId, title: it.title, pointsPossible: it.pointsPossible, dueAt: it.dueAt, released: it.released };
+    var before = { categoryId: it.categoryId, title: it.title, pointsPossible: it.pointsPossible, dueAt: it.dueAt, released: it.released, ecSkip: it.ecSkip === true };
     if (cat1 !== undefined) it.categoryId = cat1;
+    if (inp.ecSkip !== undefined) it.ecSkip = sisBool_(inp.ecSkip, false); // "Counts toward extra credit" unchecked; allowed on linked items too
     if (!existing || existing.source !== 'cw') {
       if (inp.title !== undefined || !existing) {
         var title = String(inp.title == null ? '' : inp.title).trim().slice(0, 160);
@@ -1234,7 +1235,7 @@ function sisSaveItem_(body, auth) {
       if (inp.released !== undefined) it.released = sisBool_(inp.released, true);
     }
     sisWriteItem_(it);
-    sisAudit_(auth, 'sisSaveItem', it.id, existing ? JSON.stringify(before) : '', JSON.stringify({ categoryId: it.categoryId, title: it.title, pointsPossible: it.pointsPossible, dueAt: it.dueAt, released: it.released }), existing ? '' : 'created');
+    sisAudit_(auth, 'sisSaveItem', it.id, existing ? JSON.stringify(before) : '', JSON.stringify({ categoryId: it.categoryId, title: it.title, pointsPossible: it.pointsPossible, dueAt: it.dueAt, released: it.released, ecSkip: it.ecSkip === true }), existing ? '' : 'created');
     appendLog_(auth, 'sisSaveItem', it.id, it.title);
     return { result: 'success', item: sisItemOut_(it), version: sisBump_() };
   });
@@ -1474,8 +1475,8 @@ function sisBatch_(body, auth) {
   });
   return { result: 'success', results: results };
 }
-// Extra credit settings: { ec: { enabled, required, threshold, max, eligible: [itemId], onReports } }. One config for every class
-// (like the categories); stored as ecJson on the SisGradebooks main row.
+// Extra credit settings: { ec: { enabled, required, threshold, max, onReports } }. One config for every class (like the categories);
+// stored as ecJson on the SisGradebooks main row. Which assignments count is per item (SisItems.ecSkip, set when editing an assignment).
 function sisSaveEc_(body, auth) {
   var e = body.ec;
   if (!e || typeof e !== 'object') return sisErr_('bad_request');
@@ -1483,11 +1484,7 @@ function sisSaveEc_(body, auth) {
   if (req === null || req !== Math.floor(req) || req < 1 || req > 50) return sisErr_('bad_ec');
   if (th === null || th <= 0 || th > 1) return sisErr_('bad_ec');
   if (mx === null || mx <= 0 || mx > 10) return sisErr_('bad_ec');
-  if (e.eligible !== undefined && (!Array.isArray(e.eligible) || e.eligible.length > 200)) return sisErr_('bad_ec');
-  var known = {};
-  sisItemsAll_().forEach(function (it) { known[it.id] = true; });
-  var eligible = (e.eligible || []).map(String).filter(function (id, i, a) { return known[id] && a.indexOf(id) === i; });
-  var cfg = { enabled: e.enabled === true, required: req, threshold: th, max: mx, eligible: eligible, onReports: e.onReports !== false };
+  var cfg = { enabled: e.enabled === true, required: req, threshold: th, max: mx, onReports: e.onReports !== false };
   return withLock_(function () {
     var old = sisSettings_();
     var rows = sisRead_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS).filter(function (r) { return String(r.id) === 'main'; });
@@ -1495,7 +1492,7 @@ function sisSaveEc_(body, auth) {
     row.ecJson = JSON.stringify(cfg);
     row.updatedBy = text_(sisBy_(auth)); row.updatedAt = new Date();
     sisWrite_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS, row);
-    var desc = function (c) { return (c.enabled ? 'on' : 'off') + ', R ' + c.required + ', ' + c.threshold + ', max ' + c.max + ', ' + c.eligible.length + ' eligible'; };
+    var desc = function (c) { return (c.enabled ? 'on' : 'off') + ', R ' + c.required + ', ' + c.threshold + ', max ' + c.max; };
     sisAudit_(auth, 'sisSaveEc', 'extra credit', desc(old.ec), desc(cfg), '');
     appendLog_(auth, 'sisSaveEc', 'extra credit', desc(cfg));
     var ver = sisBump_();

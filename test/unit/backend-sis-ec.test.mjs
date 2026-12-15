@@ -9,8 +9,7 @@ import { computeGrade } from '../../js/lib/sis/grade.js';
 import { engineInput } from '../../js/views/sis/profile/model.js';
 
 const P2 = CLASS_IDS[0];
-const ELIGIBLE = ['it_atoms', 'it_unit1', 'it_molar', 'it_lab1', 'it_cer1', 'it_moles', 'it_lab2', 'it_unit2', 'it_gas', 'it_bond'];
-const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, eligible: ELIGIBLE, onReports: true };
+const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true };
 const enable = (g, ec = ON) => g.staff({ action: 'sisSaveEc', ec });
 
 test('EC is off by default and adds nothing to the record', () => {
@@ -26,9 +25,9 @@ test('sisSaveEc validates and stores the config; tutors may save, viewers may no
   assert.equal(enable(g, { ...ON, threshold: 1.5 }).error, 'bad_ec');
   assert.equal(enable(g, { ...ON, max: 0 }).error, 'bad_ec');
   assert.equal(g.staff({ action: 'sisSaveEc' }).error, 'bad_request');
-  const r = enable(g, { ...ON, eligible: [...ELIGIBLE, 'nope', 'it_atoms'] });
+  const r = enable(g);
   assert.equal(r.result, 'success');
-  assert.deepEqual(r.settings.ec.eligible, ELIGIBLE, 'unknown and repeated ids dropped');
+  assert.deepEqual(r.settings.ec, ON);
   assert.equal(g.as(TUTOR, { action: 'sisSaveEc', ec: ON }).result, 'success');
   assert.equal(g.as('viewer@example.test', { action: 'sisSaveEc', ec: ON }).error, 'forbidden');
   // saving the gradebook keeps the EC config
@@ -55,6 +54,23 @@ test('every seeded student: backend EC and final grade equal js/lib/sis/ec.js on
   }
   assert.equal(n, 72);
   assert.ok(some > 10, 'the fixture gives a spread of partial EC');
+});
+
+test('every assignment counts by default; unchecking Counts toward extra credit (ecSkip) on an assignment, linked or manual, leaves it out', () => {
+  const g = makeSisGas();
+  enable(g, { ...ON, required: 50 });
+  const before = g.staff({ action: 'sisGetClass', classId: P2 });
+  const n0 = before.results[before.students[0].email].ec.eligibleCount;
+  assert.equal(n0, before.items.filter((i) => i.pointsPossible > 0).length, 'every assignment worth points');
+  assert.equal(g.staff({ action: 'sisSaveItem', item: { id: 'it_atoms', ecSkip: true } }).result, 'success', 'allowed on a linked item');
+  assert.equal(g.staff({ action: 'sisSaveItem', item: { id: 'it_lab1', ecSkip: true } }).result, 'success');
+  const after = g.staff({ action: 'sisGetClass', classId: P2 });
+  const ec = after.results[after.students[0].email].ec;
+  assert.equal(ec.eligibleCount, n0 - 2);
+  assert.ok(!ec.items.some((i) => i.itemId === 'it_atoms' || i.itemId === 'it_lab1'));
+  assert.equal(after.items.find((i) => i.id === 'it_atoms').ecSkip, true);
+  assert.equal(g.staff({ action: 'sisSaveItem', item: { id: 'it_atoms', ecSkip: false } }).result, 'success');
+  assert.equal(g.staff({ action: 'sisGetClass', classId: P2 }).results[after.students[0].email].ec.eligibleCount, n0 - 1);
 });
 
 test('a linked score has questionCount / answered; a pending (needs grading) score does not qualify', () => {

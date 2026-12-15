@@ -3,13 +3,14 @@
 //
 //   EC = MIN( max , max × (1 ÷ R) × Σᵢ₌₁ᴿ [ (Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold) ] )
 //
-// For each of the first R EC-eligible assignments: did the student finish at least `threshold` of it (Completion %) AND earn at least
+// Every assignment worth points counts automatically, unless the teacher unchecks "Counts toward extra credit" when editing it
+// (item.ecSkip). For each of the first R of them, by due date: did the student finish at least `threshold` of it (Completion %) AND earn at least
 // `threshold` of the points (Correct %)? Each yes-and-yes is worth max ÷ R percentage points. Defaults: R 8, threshold 0.70, max 2.0.
 // Full precision is kept (exact rationals); only formatEc rounds, to 2 decimals, for display.
 import { rat, ratAdd, toRat, formatPercent, letterFor } from './scale.js';
 import { ymd } from './terms.js';
 
-export const EC_DEFAULTS = Object.freeze({ enabled: false, required: 8, threshold: 0.7, max: 2, eligible: Object.freeze([]), onReports: true });
+export const EC_DEFAULTS = Object.freeze({ enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true });
 const EPS = 1e-9; // a ratio that is exactly the threshold (7 of 10 at 0.70) qualifies; 69.9% does not
 
 const num = (v, d) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : d; };
@@ -20,14 +21,11 @@ export function normalizeEc(raw) {
   const required = Math.floor(num(r.required, EC_DEFAULTS.required));
   const threshold = num(r.threshold, EC_DEFAULTS.threshold);
   const max = num(r.max, EC_DEFAULTS.max);
-  const seen = new Set();
-  const eligible = (Array.isArray(r.eligible) ? r.eligible : []).map(String).filter((id) => id && !seen.has(id) && seen.add(id));
   return {
     enabled: r.enabled === true,
     required: required >= 1 && required <= 50 ? required : EC_DEFAULTS.required,
     threshold: threshold > 0 && threshold <= 1 ? threshold : EC_DEFAULTS.threshold,
     max: max > 0 && max <= 10 ? max : EC_DEFAULTS.max,
-    eligible,
     onReports: r.onReports !== false,
   };
 }
@@ -89,13 +87,16 @@ export function ecAssignment(item, row) {
   };
 }
 
-/** The eligible items of a class in the order EC reads them: due date (undated last), then the teacher's list order. */
-export function eligibleItems(items, ec) {
-  const order = new Map(ec.eligible.map((id, i) => [id, i]));
-  return (items || []).filter((it) => order.has(it.id)).sort((a, b) => {
-    const x = ymd(a.dueAt) || '9', y = ymd(b.dueAt) || '9';
-    return x < y ? -1 : x > y ? 1 : order.get(a.id) - order.get(b.id);
-  });
+/** Does an item count toward EC? Every assignment worth points does, unless the teacher unchecked it (ecSkip). */
+export const ecEligible = (it) => !!it && Number(it.pointsPossible) > 0 && it.ecSkip !== true;
+
+/** The EC items of a class in the order EC reads them: due date (undated last), then the items' own order. */
+export function eligibleItems(items) {
+  const list = (items || []).map((it, i) => ({ it, i })).filter((x) => ecEligible(x.it));
+  return list.sort((a, b) => {
+    const x = ymd(a.it.dueAt) || '9', y = ymd(b.it.dueAt) || '9';
+    return x < y ? -1 : x > y ? 1 : a.i - b.i;
+  }).map((x) => x.it);
 }
 
 /**
@@ -109,7 +110,7 @@ export function eligibleItems(items, ec) {
 export function ecResult(ec, items, rowOf, student = {}) {
   const cfg = normalizeEc(ec);
   if (!cfg.enabled) return { enabled: false };
-  const list = eligibleItems(items, cfg).map((it) => ecAssignment(it, rowOf(it.id) || null));
+  const list = eligibleItems(items).map((it) => ecAssignment(it, rowOf(it.id) || null));
   const calc = calcEC(list, cfg);
   const perItem = list.slice(0, cfg.required).map((a, i) => ({ itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, ...calc.perAssignment[i] }));
   const base = { enabled: true, required: cfg.required, threshold: cfg.threshold, max: cfg.max, qualifying: calc.qualifying, eligibleCount: list.length, items: perItem,

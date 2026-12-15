@@ -189,7 +189,7 @@ function sisComputeGrade_(input) {
 //   EC = MIN( max , max × (1 ÷ R) × Σᵢ₌₁ᴿ [ (Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold) ] )
 // ---------------------------------------------------------------------------
 
-var SIS_EC_DEFAULTS_ = { enabled: false, required: 8, threshold: 0.7, max: 2, eligible: [], onReports: true };
+var SIS_EC_DEFAULTS_ = { enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true };
 var SIS_EC_EPS_ = 1e-9;
 
 function sisEcNum_(v, d) { var n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : d; }
@@ -197,14 +197,11 @@ function sisEcNum_(v, d) { var n = typeof v === 'number' ? v : parseFloat(v); re
 function sisNormalizeEc_(raw) {
   var r = raw && typeof raw === 'object' ? raw : {}, D = SIS_EC_DEFAULTS_;
   var required = Math.floor(sisEcNum_(r.required, D.required)), threshold = sisEcNum_(r.threshold, D.threshold), max = sisEcNum_(r.max, D.max);
-  var seen = {}, eligible = [];
-  (Array.isArray(r.eligible) ? r.eligible : []).forEach(function (x) { var id = String(x); if (id && !seen[id]) { seen[id] = true; eligible.push(id); } });
   return {
     enabled: r.enabled === true,
     required: required >= 1 && required <= 50 ? required : D.required,
     threshold: threshold > 0 && threshold <= 1 ? threshold : D.threshold,
     max: max > 0 && max <= 10 ? max : D.max,
-    eligible: eligible,
     onReports: r.onReports !== false
   };
 }
@@ -255,14 +252,15 @@ function sisEcAssignment_(item, row) {
   };
 }
 
-function sisEligibleItems_(items, ec) {
-  var order = {};
-  ec.eligible.forEach(function (id, i) { order[id] = i; });
-  var has = function (id) { return Object.prototype.hasOwnProperty.call(order, id); };
-  return (items || []).filter(function (it) { return has(it.id); }).sort(function (a, b) {
-    var x = sisYmd_(a.dueAt) || '9', y = sisYmd_(b.dueAt) || '9';
-    return x < y ? -1 : x > y ? 1 : order[a.id] - order[b.id];
-  });
+// Every assignment worth points counts toward EC unless the teacher unchecked it (item.ecSkip).
+function sisEcEligible_(it) { return !!it && Number(it.pointsPossible) > 0 && it.ecSkip !== true; }
+function sisEligibleItems_(items) {
+  var list = [];
+  (items || []).forEach(function (it, i) { if (sisEcEligible_(it)) list.push({ it: it, i: i }); });
+  return list.sort(function (a, b) {
+    var x = sisYmd_(a.it.dueAt) || '9', y = sisYmd_(b.it.dueAt) || '9';
+    return x < y ? -1 : x > y ? 1 : a.i - b.i;
+  }).map(function (x) { return x.it; });
 }
 
 // Plain JSON result (exact as strings), the same shape js/lib/sis/ec.js ecPlain(ecResult(...)) gives.
@@ -270,7 +268,7 @@ function sisEcResult_(ec, items, rowOf, student) {
   var cfg = sisNormalizeEc_(ec);
   student = student || {};
   if (!cfg.enabled) return { enabled: false };
-  var list = sisEligibleItems_(items, cfg).map(function (it) { return sisEcAssignment_(it, rowOf(it.id) || null); });
+  var list = sisEligibleItems_(items).map(function (it) { return sisEcAssignment_(it, rowOf(it.id) || null); });
   var calc = sisCalcEc_(list, cfg);
   var perItem = list.slice(0, cfg.required).map(function (a, i) {
     var p = calc.perAssignment[i];

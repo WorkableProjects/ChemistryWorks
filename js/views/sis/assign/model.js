@@ -41,12 +41,12 @@ export function scoredCounts(rec, itemId) {
 }
 
 // ----- manual item form -----
-export const emptyForm = () => ({ title: '', categoryId: '', points: '', assignedAt: '', dueAt: '', released: true });
+export const emptyForm = () => ({ title: '', categoryId: '', points: '', assignedAt: '', dueAt: '', released: true, ecCounts: true });
 
 /** Form values for an existing manual item. Dates become YYYY-MM-DD for the date inputs. */
 export function formFor(item) {
   if (!item) return emptyForm();
-  return { title: item.title || '', categoryId: item.categoryId || '', points: item.pointsPossible == null ? '' : String(item.pointsPossible), assignedAt: ymd(item.assignedAt) || '', dueAt: ymd(item.dueAt) || '', released: item.released !== false };
+  return { title: item.title || '', categoryId: item.categoryId || '', points: item.pointsPossible == null ? '' : String(item.pointsPossible), assignedAt: ymd(item.assignedAt) || '', dueAt: ymd(item.dueAt) || '', released: item.released !== false, ecCounts: item.ecSkip !== true };
 }
 
 const POINTS_RE = /^\d+(\.\d{1,2})?$|^\.\d{1,2}$/;
@@ -77,8 +77,11 @@ export function itemPayload(form, existing = null) {
     assignedAt: keep('assignedAt', form.assignedAt || ''),
     dueAt: keep('dueAt', form.dueAt || ''),
     released: !!form.released,
+    ecSkip: form.ecCounts === false,
   };
   if (existing) out.id = existing.id;
+  // A linked (ChemWorks) item: only the category and the extra credit toggle are the teacher's to change.
+  if (existing && existing.source === 'cw') return { id: existing.id, categoryId: out.categoryId, ecSkip: out.ecSkip };
   return out;
 }
 

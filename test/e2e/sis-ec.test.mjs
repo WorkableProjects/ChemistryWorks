@@ -17,8 +17,7 @@ const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe
 const NOW = new Date('2026-12-12T12:00:00-08:00');
 const P2 = 'cl_fx0002';
 const ADA = 'student01.p2@example.test';
-const ELIGIBLE = ['it_atoms', 'it_unit1', 'it_molar', 'it_lab1', 'it_cer1', 'it_moles', 'it_lab2', 'it_unit2', 'it_gas', 'it_bond'];
-const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, eligible: ELIGIBLE, onReports: true };
+const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true };
 const SHOTS = process.env.EC_SHOTS || ''; // a folder: save screenshots there for a person to look at
 
 async function staffSession(g = makeSisGas()) {
@@ -32,6 +31,13 @@ async function staffSession(g = makeSisGas()) {
 // Screenshots and print emulation make Chromium fetch print web fonts the CSP refuses; that is not an app error.
 const clean = (errors) => errors.filter((e) => !/fonts\.googleapis\.com|cdnjs\.cloudflare\.com/.test(e));
 const ready = (s) => s.page.waitForSelector('[data-testid="sis-frame"][data-state="ready"]');
+const openAssignments = async (s) => {
+  await s.page.goto(`${s.url}/?admin=true&app=sis&page=assignments&class=${P2}`);
+  await s.page.locator(tid('sis-assign-table')).waitFor({ state: 'attached' });
+  const needs = s.page.locator(tid('sis-assign-needs'));
+  if ((await needs.getAttribute('aria-pressed')) === 'true') await needs.click(); // the "Needs category" filter starts on
+};
+const editOf = (s, id) => s.page.locator(`${tid('sis-assign-row')}[data-item-id="${id}"] ${tid('sis-assign-edit')}`);
 const shot = async (s, name, loc) => { if (SHOTS) await (loc || s.page).screenshot({ path: `${SHOTS}/${name}.png`, ...(loc ? {} : { fullPage: true }) }); };
 async function axe(page, label) {
   await page.evaluate(AXE);
@@ -40,7 +46,7 @@ async function axe(page, label) {
   return v.map((x) => `${label}: ${x}`);
 }
 
-test('Setup: turn extra credit on, set R / threshold / cap, pick eligible assignments, save', async () => {
+test('Setup: turn extra credit on, set R / threshold / cap, save', async () => {
   const s = await staffSession();
   try {
     await s.page.goto(`${s.url}/?admin=true&app=sis&page=setup`);
@@ -52,15 +58,59 @@ test('Setup: turn extra credit on, set R / threshold / cap, pick eligible assign
     assert.equal(await card.locator(tid('sis-ec-required')).inputValue(), '8');
     assert.equal(await card.locator(tid('sis-ec-threshold')).inputValue(), '70');
     assert.equal(await card.locator(tid('sis-ec-max')).inputValue(), '2');
-    for (const id of ELIGIBLE) await card.locator(`${tid('sis-ec-eligible-item')}[data-item-id="${id}"]`).check();
-    assert.match(await card.locator(tid('sis-ec-count')).textContent(), /10 chosen\. Only the first 8 by due date count\./);
+    assert.match(await card.locator(tid('sis-ec-which')).textContent(), /^Every assignment worth points counts automatically\./);
     assert.deepEqual(await axe(s.page, 'setup'), []);
     await shot(s, 'teacher-setup-ec', card);
     await card.locator(tid('sis-ec-save')).click();
     await card.locator(tid('sis-ec-status')).filter({ hasText: 'Extra credit saved.' }).waitFor();
     const saved = s.sis.calls.find((c) => c.action === 'sisSaveEc');
-    assert.deepEqual(saved.ec, { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true, eligible: ELIGIBLE });
+    assert.deepEqual(saved.ec, { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true });
     assert.equal(s.sis.g.staff({ action: 'sisGetSettings' }).settings.ec.enabled, true);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('Editing an assignment: Counts toward extra credit is on by default; turning it off leaves the assignment out (ChemWorks items too)', async () => {
+  const g = makeSisGas();
+  g.staff({ action: 'sisSaveEc', ec: ON });
+  const s = await staffSession(g);
+  try {
+    await openAssignments(s);
+    // a ChemWorks item: title, points and dates locked; the toggle can change
+    await editOf(s, 'it_atoms').click();
+    const dlg = s.page.locator(tid('sis-item-dialog'));
+    await dlg.waitFor();
+    assert.equal(await dlg.locator(tid('sis-item-title')).isDisabled(), true);
+    assert.equal(await dlg.locator(tid('sis-item-ec')).isChecked(), true, 'on by default');
+    await shot(s, 'teacher-assignment-ec-toggle', dlg);
+    assert.deepEqual(await axe(s.page, 'item dialog'), []);
+    await dlg.locator(tid('sis-item-ec')).uncheck();
+    await dlg.locator(tid('sis-item-save')).click();
+    await s.page.locator(`${tid('sis-assign-row')}[data-item-id="it_atoms"] ${tid('sis-assign-noec')}`).waitFor();
+    assert.deepEqual(s.sis.calls.filter((c) => c.action === 'sisSaveItem').map((c) => c.item), [{ id: 'it_atoms', categoryId: 'cat_quizzes', ecSkip: true }]);
+    const rec = g.staff({ action: 'sisGetClass', classId: P2 });
+    assert.equal(rec.items.find((i) => i.id === 'it_atoms').ecSkip, true);
+    assert.ok(!rec.results[ADA].ec.items.some((i) => i.itemId === 'it_atoms'));
+    // a hand-made item
+    await editOf(s, 'it_lab1').click();
+    await dlg.waitFor();
+    assert.equal(await dlg.locator(tid('sis-item-title')).isDisabled(), false);
+    await dlg.locator(tid('sis-item-ec')).uncheck();
+    await dlg.locator(tid('sis-item-save')).click();
+    await s.page.locator(`${tid('sis-assign-row')}[data-item-id="it_lab1"] ${tid('sis-assign-noec')}`).waitFor();
+    assert.equal(g.staff({ action: 'sisGetClass', classId: P2 }).items.find((i) => i.id === 'it_lab1').ecSkip, true);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('EC off: the assignment dialog has no extra credit toggle and ChemWorks items have no edit button', async () => {
+  const s = await staffSession();
+  try {
+    await openAssignments(s);
+    assert.equal(await editOf(s, 'it_atoms').count(), 0);
+    await editOf(s, 'it_lab1').click();
+    await s.page.locator(tid('sis-item-dialog')).waitFor();
+    assert.equal(await s.page.locator(tid('sis-item-ec-field')).count(), 0);
     assert.deepEqual(clean(s.errors), []);
   } finally { await s.close(); }
 });

@@ -56,26 +56,27 @@ test('full precision internally, 2 decimals for display', () => {
 });
 
 test('normalizeEc fills defaults and rejects bad values', () => {
-  assert.deepEqual(normalizeEc(null), { enabled: false, required: 8, threshold: 0.7, max: 2, eligible: [], onReports: true });
-  const c = normalizeEc({ enabled: true, required: 0, threshold: 5, max: -1, eligible: ['a', 'a', 'b', ''], onReports: false });
-  assert.deepEqual(c, { enabled: true, required: 8, threshold: 0.7, max: 2, eligible: ['a', 'b'], onReports: false });
+  assert.deepEqual(normalizeEc(null), { enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true });
+  const c = normalizeEc({ enabled: true, required: 0, threshold: 5, max: -1, onReports: false });
+  assert.deepEqual(c, { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: false });
 });
 
 const items = [
   { id: 'i3', title: 'Three', source: 'manual', pointsPossible: 10, dueAt: '2026-10-03T23:59:00-07:00' },
   { id: 'i1', title: 'One', source: 'cw', pointsPossible: 10, dueAt: '2026-10-01T23:59:00-07:00' },
   { id: 'i2', title: 'Two', source: 'cw', pointsPossible: 10, dueAt: '' },
-  { id: 'i4', title: 'Not eligible', source: 'manual', pointsPossible: 10, dueAt: '2026-09-01' },
+  { id: 'i4', title: 'Unchecked by the teacher', source: 'manual', pointsPossible: 10, dueAt: '2026-09-01', ecSkip: true },
+  { id: 'i5', title: 'Worth 0 points', source: 'manual', pointsPossible: 0, dueAt: '2026-09-02' },
 ];
 const rows = {
   i1: { status: 'scored', points: 8, questionCount: 10, answered: 9 },
   i2: { status: 'scored', points: 9, questionCount: 10, answered: 10, pending: true },
   i3: { status: 'scored', points: 7 },
 };
-const cfg = { enabled: true, required: 3, threshold: 0.7, max: 2, eligible: ['i2', 'i3', 'i1'] };
+const cfg = { enabled: true, required: 3, threshold: 0.7, max: 2 };
 
-test('eligible items are read by due date (undated last); manual items count as one item', () => {
-  assert.deepEqual(eligibleItems(items, normalizeEc(cfg)).map((i) => i.id), ['i1', 'i3', 'i2']);
+test('every assignment worth points counts unless unchecked; read by due date (undated last); manual items count as one item', () => {
+  assert.deepEqual(eligibleItems(items).map((i) => i.id), ['i1', 'i3', 'i2']);
   const r = ecResult(cfg, items, (id) => rows[id]);
   assert.deepEqual(r.items.map((i) => [i.itemId, i.qualifies]), [['i1', true], ['i3', true], ['i2', false]]); // i2 still waiting for grading
   assert.equal(r.qualifying, 2); assert.equal(r.stillNeeded, 1); assert.equal(r.display, '1.33%');
