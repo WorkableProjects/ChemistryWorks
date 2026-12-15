@@ -24,8 +24,13 @@
   .sis-profile__sec--missing { order: 2; }
 }
 @media (min-width: 1280px) {
+  /* The class summary table (7 columns) spans both columns; the side cards sit beside the sections under it. */
   .sis-profile__grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: start; }
-  .sis-profile__main, .sis-profile__aside { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+  .sis-profile__aside { display: grid; gap: var(--space-4); min-width: 0; align-content: start; grid-column: 2; grid-row: 2 / span 3; }
+  .sis-profile__sec--summary { grid-column: 1 / -1; grid-row: 1; }
+  .sis-profile__sec--missing { grid-column: 1; grid-row: 2; }
+  .sis-profile__sec--totals { grid-column: 1; grid-row: 3; }
+  .sis-profile__sec--recent { grid-column: 1; grid-row: 4; }
 }
 .sis-profile__overall { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .sis-profile__cls { font-weight: var(--fw-medium); text-align: left; }
@@ -54,11 +59,12 @@
 
 /* sis-strip: last 5 tutoring sessions, neutral tiles */
 .sis-strip { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.sis-strip__tile { box-sizing: border-box; display: grid; align-content: center; justify-items: center; gap: 2px; width: 56px; min-height: 56px; padding: 2px; border-radius: var(--radius-xs); background: var(--bg-sunken); color: var(--text); text-align: center; }
+.sis-strip__tile { box-sizing: border-box; display: grid; align-content: center; justify-items: center; gap: 2px; min-width: 56px; min-height: 56px; padding: 2px; border-radius: var(--radius-xs); background: var(--bg-sunken); color: var(--text); text-align: center; }
 .sis-strip__tile--empty { background: none; border: 1px dashed var(--border-strong); color: var(--text-muted); }
 .sis-strip__date { font-family: var(--font-mono); font-size: var(--fs-xs); }
 .sis-strip__status { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); line-height: 1.1; }
-.sis-strip--compact .sis-strip__tile { width: 48px; min-height: 44px; }
+.sis-strip--compact .sis-strip__tile { min-width: 48px; min-height: 44px; padding: 2px 4px; }
+.sis-strip__date, .sis-strip__status { white-space: nowrap; }
 
 /* notes */
 .sis-notes { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }

@@ -92,7 +92,7 @@ export async function mountProfile(root, ctx, email) {
         h('td', {}, missingCell(c.missing.length)), h('td', {}, att(c)), h('td', { class: 'cs-meta' }, updated(c))))));
     const cards = h('ul', { class: 'sis-cards sis-profile__cards', dataset: { testid: 'sis-profile-summary-cards' } }, ...prof.classes.map((c) => h('li', { class: 'cs-card' },
       h('p', { class: 'sis-profile__cardtitle' }, `${HOME.periodLabel(c.period)} · ${c.name}`), overall(c), spark(c.trend), missingCell(c.missing.length), att(c), h('p', { class: 'cs-meta' }, updated(c)))));
-    return h('section', { class: 'sis-profile__sec sis-profile__sec--summary', 'aria-labelledby': 'sis-prof-summary' }, sectionTitle(PROFILE.summary.title, 'sis-prof-summary'), table, cards);
+    return h('section', { class: 'sis-profile__sec sis-profile__sec--summary', 'aria-labelledby': 'sis-prof-summary' }, sectionTitle(PROFILE.summary.title, 'sis-prof-summary'), h('div', { class: 'sis-profile__scroll sis-profile__table', tabindex: '0', role: 'region', 'aria-label': `${PROFILE.summary.title} table` }, table), cards);
   }
 
   function missingNode() {
