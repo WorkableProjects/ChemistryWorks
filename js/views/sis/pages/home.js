@@ -16,7 +16,7 @@ export function rankAttention(items) {
 }
 
 export async function mount(root, ctx) {
-  let alive = true, version = null, busy = false, timer = 0;
+  let alive = true, version = null, busy = false, timer = 0, seq = 0;
   const wrap = h('div', { class: 'sis-home', dataset: { testid: 'sis-home' } });
   root.replaceChildren(wrap);
 
@@ -27,12 +27,15 @@ export async function mount(root, ctx) {
   const classHref = (id) => buildSearch({ page: 'gradebook', classId: id });
   const studentHref = (email, classId) => buildSearch({ page: 'students', classId, extra: { student: email } });
 
+  // Every load supersedes the one before it: a class change while a load is still running (for example right after Try again) must
+  // load the new class, not be dropped, and the older load's late reply must not paint over it.
   async function load({ quiet = false } = {}) {
-    if (busy) return;
+    const mine = ++seq;
+    const current = () => alive && mine === seq;
     busy = true;
     if (!quiet) ctx.setStatus('loading');
     const home = await ctx.api('sisHome');
-    if (!alive) return;
+    if (!current()) return;
     if (home.result !== 'success') { busy = false; return fail(home); }
     version = home.version;
     ctx.setNeedsCategory(Number(home.needsCategoryCount) || 0);
@@ -40,7 +43,7 @@ export async function mount(root, ctx) {
     const attn = (home.attention || []).filter((a) => !ctx.classId || a.classId === ctx.classId);
     const ids = [...new Set(attn.map((a) => a.classId))];
     const recs = await Promise.all(ids.map((id) => ctx.api('sisGetClass', { classId: id })));
-    if (!alive) return;
+    if (!current()) return;
     busy = false;
     const byClass = new Map();
     ids.forEach((id, i) => { if (recs[i].result === 'success') byClass.set(id, recs[i]); });
