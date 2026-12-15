@@ -3,7 +3,7 @@
 // Data: sisGetClass per class (staff). Nothing is written.
 import { h, icon, toast } from '../../../ui.js';
 import { REPORT, REPORTS } from './copy.js';
-import { buildExtra, extraTable, extraFilename } from './extra.js';
+import { buildExtra, extraTable, extraFilename, EC_MODES } from './extra.js';
 import { reportHtml } from './markup.js';
 import { toCsv } from './csv.js';
 import { printReport, downloadText } from './output.js';
@@ -14,18 +14,30 @@ export async function mountExtra(root, ctx, kind) {
   const C = REPORTS[kind];
   const classes = ctx.classes || [];
   let current = null; // { report }
+  let ecMode = EC_MODES.includes(ctx.params && ctx.params.ecmode) ? ctx.params.ecmode : 'progress'; // Extra credit: Progress or Final report
 
   const scope = h('p', { class: 'cs-meta', dataset: { testid: 'sis-rpt-scope' } });
   const reason = h('p', { class: 'cs-meta sis-rpt__reason', id: 'sis-rpt-reason', dataset: { testid: 'sis-rpt-reason' } });
   const printBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--primary', 'aria-describedby': 'sis-rpt-reason', disabled: true, dataset: { testid: 'sis-rpt-print' }, on: { click: onPrint } }, icon('printer', { size: 16 }), T.print);
   const csvBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', 'aria-describedby': 'sis-rpt-reason', disabled: true, dataset: { testid: 'sis-rpt-csv' }, on: { click: onCsv } }, icon('download', { size: 16 }), T.csv);
   const builder = h('section', { class: 'cs-card sis-rpt__builder', 'aria-labelledby': 'sis-rpt-h' },
-    h('h2', { class: 'sis-rpt__title', id: 'sis-rpt-h' }, C.name), h('p', { class: 'cs-meta' }, C.help), scope,
+    h('h2', { class: 'sis-rpt__title', id: 'sis-rpt-h' }, C.name), h('p', { class: 'cs-meta' }, C.help), scope, kind === 'ec' ? modePicker() : null,
     h('div', { class: 'sis-rpt__actions' }, printBtn, csvBtn), reason);
   const summary = h('p', { class: 'cs-meta sis-rpt__summary', role: 'status', dataset: { testid: 'sis-rpt-summary' } });
   const paper = h('div', { class: 'sis-rpt__paper', tabindex: '0', role: 'region', 'aria-label': T.pagesLabel, dataset: { testid: 'sis-rpt-preview' } });
   const preview = h('section', { class: 'sis-rpt__preview', 'aria-labelledby': 'sis-rpt-ph' }, h('h2', { class: 'sr-only', id: 'sis-rpt-ph' }, T.previewTitle), summary, paper);
   root.replaceChildren(h('div', { class: 'sis-reports', dataset: { testid: 'sis-reports', report: kind } }, builder, preview));
+
+  function modePicker() {
+    const name = 'sis-rpt-ecmode';
+    return h('fieldset', { class: 'sis-rpt__mode', dataset: { testid: 'sis-rpt-ecmode' } }, h('legend', { class: 'sis-rpt__legend' }, C.modeLegend),
+      h('div', { class: 'sis-setup__radios' }, ...EC_MODES.map((m) => {
+        const id = `${name}-${m}`;
+        const input = h('input', { type: 'radio', name, id, value: m, checked: ecMode === m, dataset: { testid: `sis-rpt-ecmode-${m}` },
+          on: { change: () => { ecMode = m; const u = new URL(location.href); u.searchParams.set('ecmode', m); history.replaceState(history.state, '', u); load(); } } });
+        return h('label', { class: 'sis-setup__radio', for: id }, input, h('span', {}, C.modes[m]));
+      })));
+  }
 
   const ids = () => (ctx.classId ? [ctx.classId] : classes.map((c) => c.id));
   const nameOf = () => (ctx.classId ? (classes.find((c) => c.id === ctx.classId) || {}).name || '' : REPORTS.allClasses);
@@ -51,7 +63,7 @@ export async function mountExtra(root, ctx, kind) {
       if (bad && bad.error === 'forbidden') return ctx.setStatus('denied');
       return ctx.setStatus(bad && bad.offline ? 'offline' : 'error', { retry: load });
     }
-    const report = buildExtra(kind, replies, { allClasses: !ctx.classId });
+    const report = buildExtra(kind, replies, { allClasses: !ctx.classId, ecMode });
     current = { report };
     paper.innerHTML = reportHtml(report);
     paper.setAttribute('aria-busy', 'false');

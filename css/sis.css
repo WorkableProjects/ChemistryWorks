@@ -600,3 +600,19 @@
    break-word still wraps a word too long for its line but keeps whole words when sizing columns. */
 .sis-shell table, .sis-student table, .sis-assign__name { overflow-wrap: break-word; }
 .sis-grid__table { overflow-wrap: normal; }
+
+/* extra credit (9.1): shared pieces (profiles) and the report blocks */
+.sis-ec__head { display: grid; gap: var(--space-1); }
+.sis-ec__value { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.sis-ec__num { font-family: var(--font-display); font-size: var(--fs-xl, 1.5rem); font-weight: var(--fw-strong); color: var(--text); }
+.sis-ec__final { margin: 0; font-weight: var(--fw-medium); }
+.sis-ec__badge--manual { border-style: dashed; }
+.sis-ec__table td[data-qualifies="true"] { font-weight: var(--fw-strong); }
+.sis-ec__controls { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.sis-ec__field { display: grid; gap: var(--space-1); max-width: 28rem; }
+.sis-ec__num-input { max-width: 9rem; }
+.sis-ec__btns { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.sis-report__ec { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 0.5pt solid var(--print-ink); break-inside: avoid; }
+.sis-report__ectitle { margin: 0 0 var(--space-1); font-family: var(--font-display); font-size: 11pt; font-weight: var(--fw-strong); }
+.sis-rpt__mode { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.sis-rpt__legend { font-weight: var(--fw-strong); padding: 0; margin-bottom: var(--space-1); }

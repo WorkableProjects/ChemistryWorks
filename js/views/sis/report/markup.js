@@ -5,6 +5,7 @@ import { escapeHtml as esc } from '../../../lib/html.js';
 import { REPORT } from './copy.js';
 import { sortSummary } from './model.js';
 import { extraHtml } from './extra.js';
+import { EC } from '../parts/ec-copy.js';
 
 const LOGO = 'assets/brand/sis/sis-lockup-mono.svg';
 
@@ -55,7 +56,7 @@ function totalsTable(t) {
     + `<colgroup><col style="width:36%"><col style="width:13%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:16%"></colgroup><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-function summaryTable(p, { sortable, sort }) {
+function summaryTable(p, { sortable, sort, ecOn = false }) {
   const c = REPORT.summary.cols;
   const rows = sortable ? sortSummary(p.rows, sort.key, sort.dir) : p.rows;
   // Student, Perc and Missing sort; Points, Max and Mark are plain headings.
@@ -65,11 +66,21 @@ function summaryTable(p, { sortable, sort }) {
     return `<th scope="col"${cls ? ` class="${cls}"` : ''}${active ? ` aria-sort="${sort.dir === 'desc' ? 'descending' : 'ascending'}"` : ''}>${inner}</th>`;
   };
   const body = rows.length ? rows.map((r) => `<tr data-email="${esc(r.email)}"><th scope="row" class="sis-report__name">${esc(r.name)}</th><td class="num">${esc(r.points)}</td><td class="num">${esc(r.max)}</td>`
-    + `<td class="num">${esc(r.percent)}</td><td class="num">${esc(r.letter || REPORT.dash)}</td><td class="num">${r.missing ? `<strong>${r.missing}</strong>` : '0'}</td></tr>`).join('')
-    : `<tr><td colspan="6">${esc(REPORT.summary.none)}</td></tr>`;
+    + `<td class="num">${esc(r.percent)}</td><td class="num">${esc(r.letter || REPORT.dash)}</td><td class="num">${r.missing ? `<strong>${r.missing}</strong>` : '0'}</td>${ecOn ? `<td class="num">${esc(r.ec)}</td>` : ''}</tr>`).join('')
+    : `<tr><td colspan="${ecOn ? 7 : 6}">${esc(REPORT.summary.none)}</td></tr>`;
   return `<table class="sis-report__table sis-report__table--summary" data-testid="sis-report-summary"><caption class="sr-only">${esc(REPORT.summary.caption(p.topic.name))}</caption>`
     + '<colgroup><col style="width:44%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:12%"></colgroup>'
-    + `<thead><tr>${th('name', c.student)}${th('points', c.points, 'num', false)}${th('max', c.max, 'num', false)}${th('percent', c.percent, 'num')}${th('mark', c.mark, 'num', false)}${th('missing', c.missing, 'num')}</tr></thead><tbody>${body}</tbody></table>`;
+    + `<thead><tr>${th('name', c.student)}${th('points', c.points, 'num', false)}${th('max', c.max, 'num', false)}${th('percent', c.percent, 'num')}${th('mark', c.mark, 'num', false)}${th('missing', c.missing, 'num')}${ecOn ? `<th scope="col" class="num">${esc(EC.title)}</th>` : ''}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+/** The student's current extra credit, at the bottom of their page. */
+function ecBoxHtml(ec) {
+  if (!ec) return '';
+  const tag = ec.excluded ? EC.excluded : ec.manual ? EC.manual : '';
+  const fin = ec.final && !ec.excluded ? `<br>${esc(EC.final)}: ${esc(ec.final.display)} ${esc(ec.final.letter || '')}` : '';
+  return `<div class="sis-report__ec" data-testid="sis-report-ec-box"><h3 class="sis-report__ectitle">${esc(EC.title)}</h3>`
+    + `<p class="sis-report__notes"><strong>${esc(EC.creditEarned)}: ${esc(ec.display)}</strong>${tag ? ` <span class="sis-report__chip">${esc(tag)}</span>` : ''}`
+    + ` · ${esc(EC.qualifyingCol)}: ${esc(EC.qualifying(ec.qualifying, ec.required))}${fin}</p></div>`;
 }
 
 function pageHtml(p, i, total, report, opts) {
@@ -83,9 +94,9 @@ function pageHtml(p, i, total, report, opts) {
     : `<p class="sis-report__who"><strong>${esc(p.student.name)}</strong><br><span class="sis-report__email">${esc(p.student.email)}</span></p>`;
   const notes = !isSummary ? [p.notes.subset && REPORT.noteSubset, p.notes.partly && REPORT.notePartly].filter(Boolean) : [];
   const body = isSummary
-    ? summaryTable(p, opts)
+    ? summaryTable(p, { ...opts, ecOn: report.ecOn })
     : p.empty ? `<p class="sis-report__empty">${esc(REPORT.empty)}</p>`
-      : `${rowsTable(p)}${notes.length ? `<p class="sis-report__notes">${notes.map(esc).join('<br>')}</p>` : ''}${totalsTable(p.totals)}`;
+      : `${rowsTable(p)}${notes.length ? `<p class="sis-report__notes">${notes.map(esc).join('<br>')}</p>` : ''}${totalsTable(p.totals)}${ecBoxHtml(p.ec)}`;
   return `${i ? `<div class="sis-report__guide" aria-hidden="true"><span>Page ${i + 1}</span></div>` : ''}`
     + `<section class="sis-report__page" data-testid="sis-report-page" data-kind="${p.kind}" data-topic="${esc(p.topic.tagId)}"${isSummary ? '' : ` data-email="${esc(p.student.email)}"`} aria-label="${esc(REPORT.pageLabel(title, who))}">`
     + `<div class="sis-report__sheet"><header class="sis-report__head"><div class="sis-report__headin">`

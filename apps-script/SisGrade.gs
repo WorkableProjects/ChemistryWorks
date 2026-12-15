@@ -183,3 +183,115 @@ function sisComputeGrade_(input) {
     activeWeight: Number(weights) / 100, categories: cats, items: rows
   };
 }
+
+// ---------------------------------------------------------------------------
+// Effort-based extra credit: mirror of js/lib/sis/ec.js (test/unit/backend-sis-ec-parity.test.mjs keeps them identical).
+//   EC = MIN( max , max × (1 ÷ R) × Σᵢ₌₁ᴿ [ (Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold) ] )
+// ---------------------------------------------------------------------------
+
+var SIS_EC_DEFAULTS_ = { enabled: false, required: 8, threshold: 0.7, max: 2, eligible: [], onReports: true };
+var SIS_EC_EPS_ = 1e-9;
+
+function sisEcNum_(v, d) { var n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : d; }
+
+function sisNormalizeEc_(raw) {
+  var r = raw && typeof raw === 'object' ? raw : {}, D = SIS_EC_DEFAULTS_;
+  var required = Math.floor(sisEcNum_(r.required, D.required)), threshold = sisEcNum_(r.threshold, D.threshold), max = sisEcNum_(r.max, D.max);
+  var seen = {}, eligible = [];
+  (Array.isArray(r.eligible) ? r.eligible : []).forEach(function (x) { var id = String(x); if (id && !seen[id]) { seen[id] = true; eligible.push(id); } });
+  return {
+    enabled: r.enabled === true,
+    required: required >= 1 && required <= 50 ? required : D.required,
+    threshold: threshold > 0 && threshold <= 1 ? threshold : D.threshold,
+    max: max > 0 && max <= 10 ? max : D.max,
+    eligible: eligible,
+    onReports: r.onReports !== false
+  };
+}
+
+function sisEcExact_(qualifying, required, max) {
+  var m = sisToRat_(max);
+  var v = sisRat_(m.n * BigInt(qualifying), m.d * BigInt(required));
+  return v.n * m.d > m.n * v.d ? m : v;
+}
+
+function sisCalcEc_(assignments, opts) {
+  opts = opts || {};
+  var required = Math.max(1, Math.floor(sisEcNum_(opts.required, SIS_EC_DEFAULTS_.required)));
+  var threshold = sisEcNum_(opts.threshold, SIS_EC_DEFAULTS_.threshold), max = sisEcNum_(opts.max, SIS_EC_DEFAULTS_.max);
+  var qualifying = 0;
+  var per = (assignments || []).slice(0, required).map(function (a) {
+    var T = sisEcNum_(a && a.items, 0), M = sisEcNum_(a && a.maxPoints, 0);
+    var A = Math.min(Math.max(sisEcNum_(a && a.answered, 0), 0), T);
+    var P = Math.min(Math.max(sisEcNum_(a && a.points, 0), 0), M);
+    var completion = T > 0 ? A / T : null, correct = M > 0 ? P / M : null;
+    var q = !!(a && a.graded) && completion !== null && correct !== null && completion >= threshold - SIS_EC_EPS_ && correct >= threshold - SIS_EC_EPS_;
+    if (q) qualifying++;
+    return { completion: completion, correct: correct, qualifies: q };
+  });
+  var exact = sisEcExact_(qualifying, required, max);
+  return { ec: Number(exact.n) / Number(exact.d), exact: exact, qualifying: qualifying, required: required, perAssignment: per };
+}
+
+function sisFormatEc_(x) {
+  if (x === null || x === undefined) return '—';
+  var r = sisToRat_(x), two = BigInt(2), hund = BigInt(100);
+  var h = (r.n * BigInt(200) + r.d) / (two * r.d);
+  var f = String(h % hund);
+  while (f.length < 2) f = '0' + f;
+  return String(h / hund) + '.' + f + '%';
+}
+
+function sisEcAssignment_(item, row) {
+  var scored = !!row && row.status === 'scored', cw = item.source === 'cw';
+  return {
+    itemId: item.id, title: item.title,
+    items: cw ? sisEcNum_(row && row.questionCount, 0) : 1,
+    answered: cw ? sisEcNum_(row && row.answered, 0) : (scored ? 1 : 0),
+    points: scored ? sisEcNum_(row.points, 0) : 0,
+    maxPoints: sisEcNum_(item.pointsPossible, 0),
+    graded: scored && !(row && row.pending),
+    status: !row ? 'notTurnedIn' : scored && row.pending ? 'pending' : String(row.status || 'notTurnedIn')
+  };
+}
+
+function sisEligibleItems_(items, ec) {
+  var order = {};
+  ec.eligible.forEach(function (id, i) { order[id] = i; });
+  var has = function (id) { return Object.prototype.hasOwnProperty.call(order, id); };
+  return (items || []).filter(function (it) { return has(it.id); }).sort(function (a, b) {
+    var x = sisYmd_(a.dueAt) || '9', y = sisYmd_(b.dueAt) || '9';
+    return x < y ? -1 : x > y ? 1 : order[a.id] - order[b.id];
+  });
+}
+
+// Plain JSON result (exact as strings), the same shape js/lib/sis/ec.js ecPlain(ecResult(...)) gives.
+function sisEcResult_(ec, items, rowOf, student) {
+  var cfg = sisNormalizeEc_(ec);
+  student = student || {};
+  if (!cfg.enabled) return { enabled: false };
+  var list = sisEligibleItems_(items, cfg).map(function (it) { return sisEcAssignment_(it, rowOf(it.id) || null); });
+  var calc = sisCalcEc_(list, cfg);
+  var perItem = list.slice(0, cfg.required).map(function (a, i) {
+    var p = calc.perAssignment[i];
+    return { itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, completion: p.completion, correct: p.correct, qualifies: p.qualifies };
+  });
+  var out = { enabled: true, required: cfg.required, threshold: cfg.threshold, max: cfg.max, qualifying: calc.qualifying, eligibleCount: list.length, items: perItem,
+    stillNeeded: Math.max(0, cfg.required - calc.qualifying) };
+  var plain = function (e) { return e ? { n: String(e.n), d: String(e.d) } : null; };
+  var ov = student.override;
+  if (student.excluded) { out.excluded = true; out.manual = false; out.ec = null; out.display = '—'; out.exact = null; }
+  else if (ov !== null && ov !== undefined && ov !== '' && isFinite(Number(ov))) {
+    var ex = sisToRat_(Number(ov));
+    out.excluded = false; out.manual = true; out.ec = Number(ov); out.display = sisFormatEc_(ex); out.exact = plain(ex);
+  } else { out.excluded = false; out.manual = false; out.ec = calc.ec; out.display = sisFormatEc_(calc.exact); out.exact = plain(calc.exact); }
+  return out;
+}
+
+// Course grade + EC (percentage points, added once). overallExact / ecRes.exact are { n, d } (strings or BigInt).
+function sisFinalWithEc_(overallExact, ecRes) {
+  if (!overallExact || !ecRes || !ecRes.enabled || !ecRes.exact) return null;
+  var a = sisRat_(overallExact.n, overallExact.d), b = sisRat_(ecRes.exact.n, ecRes.exact.d);
+  var e = sisRatAdd_(a, b);
+  return { exact: { n: String(e.n), d: String(e.d) }, percent: Number(e.n) / Number(e.d), display: sisFormatPercent_(e), letter: sisLetterFor_(e) };
+}

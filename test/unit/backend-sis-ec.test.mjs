@@ -1,0 +1,130 @@
+// Extra credit on the backend (apps-script/Sis.gs + SisGrade.gs) against the seeded harness: settings, per-student flags, the merged
+// record, the student projection, topic reports, and parity with js/lib/sis/ec.js for every seeded student.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeSisGas, F, CLASS_IDS, TUTOR } from './helpers/sis-seed.mjs';
+import { plain } from './helpers/gas.mjs';
+import { ecForStudent, ecPlain, finalWithEc, calcEC, formatEc } from '../../js/lib/sis/ec.js';
+import { computeGrade } from '../../js/lib/sis/grade.js';
+import { engineInput } from '../../js/views/sis/profile/model.js';
+
+const P2 = CLASS_IDS[0];
+const ELIGIBLE = ['it_atoms', 'it_unit1', 'it_molar', 'it_lab1', 'it_cer1', 'it_moles', 'it_lab2', 'it_unit2', 'it_gas', 'it_bond'];
+const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, eligible: ELIGIBLE, onReports: true };
+const enable = (g, ec = ON) => g.staff({ action: 'sisSaveEc', ec });
+
+test('EC is off by default and adds nothing to the record', () => {
+  const g = makeSisGas();
+  const r = g.staff({ action: 'sisGetClass', classId: P2 });
+  assert.equal(r.settings.ec.enabled, false);
+  for (const s of r.students) assert.equal(r.results[s.email].ec, undefined);
+});
+
+test('sisSaveEc validates and stores the config; tutors may save, viewers may not', () => {
+  const g = makeSisGas();
+  assert.equal(enable(g, { ...ON, required: 0 }).error, 'bad_ec');
+  assert.equal(enable(g, { ...ON, threshold: 1.5 }).error, 'bad_ec');
+  assert.equal(enable(g, { ...ON, max: 0 }).error, 'bad_ec');
+  assert.equal(g.staff({ action: 'sisSaveEc' }).error, 'bad_request');
+  const r = enable(g, { ...ON, eligible: [...ELIGIBLE, 'nope', 'it_atoms'] });
+  assert.equal(r.result, 'success');
+  assert.deepEqual(r.settings.ec.eligible, ELIGIBLE, 'unknown and repeated ids dropped');
+  assert.equal(g.as(TUTOR, { action: 'sisSaveEc', ec: ON }).result, 'success');
+  assert.equal(g.as('viewer@example.test', { action: 'sisSaveEc', ec: ON }).error, 'forbidden');
+  // saving the gradebook keeps the EC config
+  const st = g.staff({ action: 'sisGetSettings' }).settings;
+  assert.equal(g.staff({ action: 'sisSaveGradebook', categories: st.categories, missingZero: true }).result, 'success');
+  assert.equal(g.staff({ action: 'sisGetSettings' }).settings.ec.enabled, true);
+});
+
+test('every seeded student: backend EC and final grade equal js/lib/sis/ec.js on the same record', () => {
+  const g = makeSisGas();
+  enable(g);
+  let n = 0, some = 0;
+  for (const id of CLASS_IDS) {
+    const rec = g.staff({ action: 'sisGetClass', classId: id });
+    for (const s of rec.students) {
+      const js = ecForStudent(rec, s.email);
+      assert.deepEqual(plain(rec.results[s.email].ec), plain(ecPlain(js)), s.email);
+      const fin = finalWithEc(computeGrade(engineInput(rec, s.email)).exact, js);
+      const gs = rec.results[s.email].final;
+      assert.deepEqual(gs ? { display: gs.display, letter: gs.letter } : null, fin ? { display: fin.display, letter: fin.letter } : null, `${s.email} final`);
+      if (js.qualifying > 0 && js.qualifying < 8) some++;
+      n++;
+    }
+  }
+  assert.equal(n, 72);
+  assert.ok(some > 10, 'the fixture gives a spread of partial EC');
+});
+
+test('a linked score has questionCount / answered; a pending (needs grading) score does not qualify', () => {
+  const g = makeSisGas();
+  enable(g);
+  const rec = g.staff({ action: 'sisGetClass', classId: P2 });
+  const row = rec.scores.find((r) => r.itemId === 'it_atoms' && r.cwPoints !== null);
+  assert.ok(row.questionCount > 0 && row.answered <= row.questionCount);
+  const manual = rec.scores.find((r) => r.itemId === 'it_lab1');
+  assert.equal(manual.questionCount, null);
+});
+
+test('exclude and manual override per student; the override needs a reason and is labeled manual', () => {
+  const g = makeSisGas();
+  enable(g);
+  const [a, b] = F.staff[P2].students.map((s) => s.email);
+  assert.equal(g.staff({ action: 'sisSaveEcStudent', email: a, override: 1.25 }).error, 'reason_required');
+  assert.equal(g.staff({ action: 'sisSaveEcStudent', email: a, override: 11, reason: 'x' }).error, 'bad_ec');
+  assert.equal(g.staff({ action: 'sisSaveEcStudent', email: 'nobody@example.test', excluded: true }).error, 'not_in_class');
+  assert.equal(g.staff({ action: 'sisSaveEcStudent', email: a, override: 1.25, reason: 'Make-up work' }).result, 'success');
+  assert.equal(g.staff({ action: 'sisSaveEcStudent', email: b, excluded: true }).result, 'success');
+  const rec = g.staff({ action: 'sisGetClass', classId: P2 });
+  assert.deepEqual({ ...rec.students.find((s) => s.email === a).ec, updatedAt: '' }, { excluded: false, override: 1.25, reason: 'Make-up work', updatedBy: 'ADMIN_KEY', updatedAt: '' });
+  assert.equal(rec.results[a].ec.manual, true); assert.equal(rec.results[a].ec.display, '1.25%');
+  assert.equal(rec.results[b].ec.excluded, true); assert.equal(rec.results[b].ec.ec, null); assert.equal(rec.results[b].final, null);
+  // clearing
+  assert.equal(g.staff({ action: 'sisSaveEcStudent', email: a, override: null }).result, 'success');
+  assert.equal(g.staff({ action: 'sisGetClass', classId: P2 }).results[a].ec.manual, false);
+  const audit = g.ctx.sisRead_('SisAudit', g.ctx.SIS_AUDIT_HEADERS).filter((r) => r.action === 'sisSaveEcStudent');
+  assert.equal(audit.length, 3);
+});
+
+test('student record: own EC only, no reason, no eligible list, no other students', () => {
+  const g = makeSisGas();
+  enable(g);
+  const email = Object.keys(F.student)[0];
+  g.staff({ action: 'sisSaveEcStudent', email, override: 0.5, reason: 'SECRET-REASON' });
+  const r = g.as(email, { action: 'sisMyRecord' });
+  const c = r.classes[0];
+  assert.equal(c.settings.ec.enabled, true);
+  assert.equal(c.settings.ec.eligible, undefined);
+  assert.equal(c.ec.manual, true); assert.equal(c.ec.display, '0.50%');
+  assert.ok(r.results[c.class.id].final);
+  assert.ok(!JSON.stringify(r).includes('SECRET-REASON'));
+  const visible = new Set(c.items.map((i) => i.id));
+  for (const it of c.ec.items) assert.ok(visible.has(it.itemId), 'only items the student can see');
+});
+
+test('topic reports carry the EC status and the onReports switch', () => {
+  const g = makeSisGas();
+  enable(g, { ...ON, onReports: false });
+  const tag = F.tags[0].id;
+  const r = g.staff({ action: 'sisTopicReport', classId: P2, tagIds: [tag] });
+  assert.deepEqual(r.ec, { enabled: true, onReports: false });
+  assert.ok(r.students.every((s) => s.ec && s.ec.enabled));
+  const email = Object.keys(F.student)[0];
+  const mine = g.as(email, { action: 'sisMyTopicReport' });
+  if (mine.result === 'success') { assert.equal(mine.students[0].ec.enabled, true); assert.equal(mine.students[0].ec.reason, undefined); }
+});
+
+test('SisGrade.gs calcEC and formatEc match the JS engine on the spec cases', () => {
+  const g = makeSisGas();
+  const good = { items: 10, answered: 10, points: 10, maxPoints: 10, graded: true };
+  const bad = { items: 10, answered: 9, points: 6, maxPoints: 10, graded: true };
+  const cases = [Array(8).fill(good), [...Array(6).fill(good), bad, bad], [bad], [{ items: 10, answered: 7, points: 7, maxPoints: 10, graded: true }],
+    [{ items: 0, answered: 0, points: 0, maxPoints: 0, graded: true }], Array(10).fill(good), [{ ...good, graded: false }], [{ items: 10, answered: 20, points: 30, maxPoints: 10, graded: true }]];
+  for (const c of cases) for (const opts of [{ required: 8, threshold: 0.7, max: 2 }, { required: 3, threshold: 0.7, max: 2 }]) {
+    const js = calcEC(c, opts), gs = g.ctx.sisCalcEc_(c, opts);
+    assert.deepEqual({ ec: gs.ec, q: gs.qualifying, per: plain(gs.perAssignment) }, { ec: js.ec, q: js.qualifying, per: js.perAssignment });
+    assert.equal(g.ctx.sisFormatEc_(gs.exact), formatEc(js.exact));
+  }
+});
+

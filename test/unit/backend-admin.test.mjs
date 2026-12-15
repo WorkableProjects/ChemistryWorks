@@ -82,9 +82,9 @@ function login(email, name = email) { tokens[`tok-${name}`] = goodToken(email); 
 
 beforeEach(() => loadScript());
 
-test('version is 9.0.0 and ping reports it', () => {
-  assert.equal(vm.runInContext('VERSION', ctx), '9.0.0');
-  assert.equal(JSON.parse(ctx.doGet({ parameter: { action: 'ping' } }).getContent()).version, '9.0.0');
+test('version is 9.1.0 and ping reports it', () => {
+  assert.equal(vm.runInContext('VERSION', ctx), '9.1.0');
+  assert.equal(JSON.parse(ctx.doGet({ parameter: { action: 'ping' } }).getContent()).version, '9.1.0');
 });
 
 test('requireAdmin_: key path', () => {

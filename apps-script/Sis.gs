@@ -11,13 +11,15 @@
 // hand-off notes (sisBumpFor_ / sisBumpForCs_ / sisBump_ from Code.gs), on every ChemistryWorks / Chem Scheduler write ChemSIS reads.
 
 var SIS_GRADEBOOK_SHEET = 'SisGradebooks';
-var SIS_GRADEBOOK_HEADERS = ['id', 'categoriesJson', 'termsJson', 'term', 'missingZero', 'updatedBy', 'updatedAt'];
+var SIS_GRADEBOOK_HEADERS = ['id', 'categoriesJson', 'termsJson', 'term', 'missingZero', 'updatedBy', 'updatedAt', 'ecJson'];
 var SIS_ITEMS_SHEET = 'SisItems';
 var SIS_ITEMS_HEADERS = ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt'];
 var SIS_SCORES_SHEET = 'SisScores';
 var SIS_SCORES_HEADERS = ['itemId', 'email', 'points', 'code', 'comment', 'isOverride', 'reason', 'updatedBy', 'updatedAt'];
 var SIS_NOTES_SHEET = 'SisNotes';
 var SIS_NOTES_HEADERS = ['id', 'email', 'note', 'by', 'at'];
+var SIS_EC_SHEET = 'SisEc';
+var SIS_EC_HEADERS = ['email', 'excluded', 'override', 'reason', 'updatedBy', 'updatedAt'];
 var SIS_AUDIT_SHEET = 'SisAudit';
 var SIS_AUDIT_HEADERS = ['time', 'by', 'action', 'target', 'old', 'new', 'reason'];
 
@@ -31,7 +33,7 @@ var SIS_MAX_COMMENT = 500;
 var SIS_MAX_TOPICS = 10;
 var SIS_BATCH_MAX = 50;
 var SIS_STUDENT_ACTIONS_ = { sisMyRecord: 1, sisMyTopicReport: 1 };
-var SIS_WRITE_ACTIONS_ = { sisSaveGradebook: 1, sisSaveItem: 1, sisDeleteItem: 1, sisSaveScores: 1, sisRevertScore: 1, sisSaveNote: 1 };
+var SIS_WRITE_ACTIONS_ = { sisSaveGradebook: 1, sisSaveItem: 1, sisDeleteItem: 1, sisSaveScores: 1, sisRevertScore: 1, sisSaveNote: 1, sisSaveEc: 1, sisSaveEcStudent: 1 };
 var SIS_ATT_MAP_ = { attended: 'present', present: 'present', late: 'late', no_show: 'absent', absent: 'absent' };
 var SIS_DEFAULT_SETTINGS_ = {
   categories: [
@@ -245,7 +247,7 @@ function sisSettings_() {
   var rows = sisRead_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS).filter(function (r) { return String(r.id) === 'main'; });
   var r = rows[0];
   var d = SIS_DEFAULT_SETTINGS_;
-  if (!r) return { categories: JSON.parse(JSON.stringify(d.categories)), terms: sisDefaultTerms_(), term: '', missingZero: true, updatedBy: '', updatedAt: '' };
+  if (!r) return { categories: JSON.parse(JSON.stringify(d.categories)), terms: sisDefaultTerms_(), term: '', missingZero: true, updatedBy: '', updatedAt: '', ec: sisNormalizeEc_(null) };
   var cats = sisCleanCategories_(parseJson_(r.categoriesJson, null));
   var ts = parseJson_(r.termsJson, null);
   var term = String(r.term || '').toLowerCase();
@@ -253,7 +255,8 @@ function sisSettings_() {
     categories: cats.length ? cats : JSON.parse(JSON.stringify(d.categories)),
     terms: Array.isArray(ts) && ts.length ? ts.map(function (t) { return { id: String(t.id), label: String(t.label || ''), start: String(t.start), end: String(t.end) }; }) : sisDefaultTerms_(),
     term: term === 's1' || term === 's2' ? term : '',
-    missingZero: sisBool_(r.missingZero, true), updatedBy: String(r.updatedBy || ''), updatedAt: sisTime_(r.updatedAt)
+    missingZero: sisBool_(r.missingZero, true), updatedBy: String(r.updatedBy || ''), updatedAt: sisTime_(r.updatedAt),
+    ec: sisNormalizeEc_(parseJson_(r.ecJson, null))
   };
 }
 // The grading period this sheet shows: { id, label, start, end, status: 'upcoming'|'current'|'ended', daysLeft }.
@@ -427,7 +430,7 @@ function sisScoreRow_(item, assignment, email, c) {
   var srow = c.scoreMap[item.id + '|' + email] || null;
   var cw = item.source === 'cw';
   var r = { itemId: item.id, email: email, status: 'notTurnedIn', points: null, code: '', comment: '', cwStatus: '', cwPoints: null, released: true, isOverride: false,
-    reason: '', submittedAt: '', late: false, updatedBy: '', updatedAt: '' };
+    reason: '', submittedAt: '', late: false, updatedBy: '', updatedAt: '', pending: false, questionCount: null, answered: null };
   var dueDay = sisDay_(item.dueAt);
   if (cw && assignment) {
     var key = email + '|' + assignment.testCode;
@@ -439,7 +442,9 @@ function sisScoreRow_(item, assignment, email, c) {
       var extDay = sisDayOfMs_(st.dueAt);
       if (extDay > dueDay) dueDay = extDay; // an extension moves the day a blank row becomes missing
     }
-    if (sub) { r.cwPoints = sub.points; r.released = sub.released; r.submittedAt = sub.at; r.late = !!(st.late || sub.late); r.updatedAt = sub.at; }
+    if (sub) { r.cwPoints = sub.points; r.released = sub.released; r.submittedAt = sub.at; r.late = !!(st.late || sub.late); r.updatedAt = sub.at; r.pending = sub.status === STATUS_NEEDS_GRADING; }
+    var ecSub = c.ecSubs ? c.ecSubs[key] : null;
+    if (ecSub) { var cnt = sisEcCounts_(ecSub); r.questionCount = cnt.questionCount; r.answered = cnt.answered; }
   } else if (!cw) r.released = item.released !== false;
   var code = srow ? String(srow.code || '') : '';
   if (code !== 'excused' && code !== 'missing') code = '';
@@ -450,6 +455,7 @@ function sisScoreRow_(item, assignment, email, c) {
     var ov = !!srow && sisBool_(srow.isOverride, false) && sisNum_(srow.points) !== null;
     points = ov ? sisNum_(srow.points) : r.cwPoints;
     r.isOverride = ov; r.reason = ov ? String(srow.reason || '') : '';
+    if (ov) r.pending = false; // a teacher override is a grade
   } else if (srow) points = sisNum_(srow.points);
   if (srow) {
     r.updatedBy = String(srow.updatedBy || '');
@@ -467,7 +473,34 @@ function sisScoreRow_(item, assignment, email, c) {
 }
 function sisScoreOut_(r) {
   return { itemId: r.itemId, email: r.email, status: r.status, points: r.points, code: r.code, comment: r.comment, cwStatus: r.cwStatus, cwPoints: r.cwPoints,
-    released: r.released, isOverride: r.isOverride, reason: r.reason, submittedAt: r.submittedAt, late: r.late, updatedBy: r.updatedBy, updatedAt: r.updatedAt };
+    released: r.released, isOverride: r.isOverride, reason: r.reason, submittedAt: r.submittedAt, late: r.late, updatedBy: r.updatedBy, updatedAt: r.updatedAt,
+    pending: r.pending, questionCount: r.questionCount, answered: r.answered };
+}
+
+// Extra credit: questions on the student's test (Tᵢ) and how many they answered (Aᵢ), from Detailed Responses (JSON).
+// A response with no `answered` flag (older rows) counts as answered when it has an answer or earned points.
+function sisEcCounts_(sub) {
+  var list = Array.isArray(sub.responses) ? sub.responses.filter(function (r) { return r && r.questionId !== undefined && r.questionId !== null; }) : [];
+  var answered = 0;
+  list.forEach(function (r) {
+    var a = r.answered === true || (r.answered === undefined && ((r.givenAnswer !== undefined && r.givenAnswer !== null && r.givenAnswer !== '') || (sisNum_(r.pointsEarned) || 0) > 0));
+    if (a) answered++;
+  });
+  return { questionCount: list.length, answered: answered };
+}
+// Per-student EC flags (SisEc sheet): email -> { excluded, override, reason, updatedBy, updatedAt, _row }.
+function sisEcStudents_() {
+  var out = {};
+  sisRead_(SIS_EC_SHEET, SIS_EC_HEADERS).forEach(function (r) {
+    var e = normEmail_(r.email);
+    if (!e) return;
+    out[e] = { _row: r._row, excluded: sisBool_(r.excluded, false), override: sisNum_(r.override), reason: String(r.reason || ''), updatedBy: String(r.updatedBy || ''), updatedAt: sisTime_(r.updatedAt) };
+  });
+  return out;
+}
+function sisEcStudentOut_(o) {
+  o = o || {};
+  return { excluded: !!o.excluded, override: o.override === undefined ? null : o.override, reason: o.reason || '', updatedBy: o.updatedBy || '', updatedAt: o.updatedAt || '' };
 }
 
 // Grade engine input for one student from their score rows (see SisGrade.gs). A held-back score removes its item for that student only.
@@ -550,7 +583,12 @@ function sisBuildClass_(classId) {
   items = items.filter(function (i) { return sisInActiveTerm_(settings, i.dueAt); });
   var codes = ci.assignments.map(function (a) { return a.testCode; });
   var subs = codes.length ? sisSubmissions_(codes, roster, false) : {};
-  var c = { today: today, nowMs: nowMs, subs: subs, atts: codes.length ? attemptMap_('', '') : {}, scoreMap: sisScoresMap_() };
+  var ec = settings.ec || sisNormalizeEc_(null);
+  var ecCodes = [];
+  if (ec.enabled) items.forEach(function (it) { if (it.source === 'cw' && ec.eligible.indexOf(it.id) >= 0 && ecCodes.indexOf(it.cwKey) < 0) ecCodes.push(it.cwKey); });
+  var c = { today: today, nowMs: nowMs, subs: subs, atts: codes.length ? attemptMap_('', '') : {}, scoreMap: sisScoresMap_(),
+    ecSubs: ecCodes.length ? sisSubmissions_(ecCodes, roster, true) : null };
+  var ecStudents = ec.enabled ? sisEcStudents_() : {};
   var bk = sisBookingList_(cls.id, seen, roster);
 
   var students = [], scores = [], results = {}, bookings = [], totals = {}, usedSlots = {};
@@ -564,11 +602,19 @@ function sisBuildClass_(classId) {
     var b0 = (bookingsBy[email] || [])[0];
     students.push({ email: email, name: sinfo.name || (b0 && b0.name) || email.split('@')[0], picture: sinfo.picture || '',
       accommodations: accs.filter(function (a) { return a.email === email; }).map(sisAccommodationOut_),
-      notes: noteRows.filter(function (n) { return normEmail_(n.email) === email; }).map(sisNoteOut_) });
+      notes: noteRows.filter(function (n) { return normEmail_(n.email) === email; }).map(sisNoteOut_), ec: sisEcStudentOut_(ecStudents[email]) });
     var rows = items.map(function (it) { return sisScoreRow_(it, ci.byItem[it.id] || null, email, c); });
     rows.forEach(function (r) { scores.push(sisScoreOut_(r)); });
     var g = sisComputeGrade_(sisEngineInput_(items, rows, settings, today));
     results[email] = sisResultOf_(g, rows, settings.categories);
+    if (ec.enabled) {
+      var rowBy = {};
+      rows.forEach(function (r) { rowBy[r.itemId] = r; });
+      var er = sisEcResult_(ec, items, function (id) { return rowBy[id]; }, ecStudents[email] || {});
+      results[email].ec = er;
+      results[email].final = sisFinalWithEc_(g.exact, er);
+      results[email].overall.exact = g.exact;
+    }
     var t = { present: 0, late: 0, absent: 0, cancelled: 0 };
     (bookingsBy[email] || []).slice().sort(function (x, y) { return x._start < y._start ? -1 : x._start > y._start ? 1 : 0; }).forEach(function (b) {
       if (b.status === 'cancelled') t.cancelled++; else if (b.attendance) t[b.attendance]++;
@@ -651,7 +697,8 @@ function sisProjectStudent_(payload, email) {
   var cls = {
     class: sisPick_(payload.class, ['id', 'name', 'period']),
     settings: { categories: payload.settings.categories.map(function (c) { return sisPick_(c, ['id', 'group', 'name', 'weight', 'order']); }),
-      terms: payload.settings.terms.map(function (t) { return sisPick_(t, ['id', 'label', 'start', 'end']); }), term: payload.settings.term, missingZero: payload.settings.missingZero },
+      terms: payload.settings.terms.map(function (t) { return sisPick_(t, ['id', 'label', 'start', 'end']); }), term: payload.settings.term, missingZero: payload.settings.missingZero,
+      ec: sisPick_(payload.settings.ec || sisNormalizeEc_(null), ['enabled', 'required', 'threshold', 'max', 'onReports']) },
     items: payload.items.filter(function (i) { return visible[i.id]; }).map(function (i) { return sisPick_(i, ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source']); }),
     scores: mine.map(function (r) { return sisPick_(r, ['itemId', 'status', 'points', 'code', 'comment', 'submittedAt', 'late', 'updatedAt']); }),
     accommodations: (student.accommodations || []).map(function (a) { return sisPick_(a, ['testCode', 'extraTime', 'extraAttempts', 'reducedChoices', 'readAloud', 'extensionUntil']); }),
@@ -662,8 +709,19 @@ function sisProjectStudent_(payload, email) {
     term: payload.term
   };
   var res = payload.results[email] || null;
+  var ecRes = res && res.ec ? sisEcStudentView_(res.ec, visible) : null;
   if (res) res = { overall: sisPick_(res.overall, ['percent', 'letter', 'display']), categories: res.categories.map(function (c) { return sisPick_(c, ['id', 'counted', 'earned', 'possible', 'active', 'percent', 'display', 'letter']); }), missing: res.missing };
+  if (res && ecRes) { res.ec = ecRes; res.final = payload.results[email].final ? sisPick_(payload.results[email].final, ['percent', 'letter', 'display']) : null; }
+  cls.ec = ecRes || { enabled: false };
   return { cls: cls, result: res, student: student };
+}
+
+// The student's copy of their EC result: numbers as computed for staff, assignments limited to ones the student can see.
+function sisEcStudentView_(ec, visible) {
+  if (!ec || !ec.enabled) return { enabled: false };
+  var out = sisPick_(ec, ['enabled', 'required', 'threshold', 'max', 'qualifying', 'stillNeeded', 'excluded', 'manual', 'ec', 'display', 'exact']);
+  out.items = (ec.items || []).filter(function (i) { return visible[i.itemId]; }).map(function (i) { return sisPick_(i, ['itemId', 'title', 'graded', 'status', 'completion', 'correct', 'qualifies']); });
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -936,9 +994,14 @@ function sisBuildTopic_(classId, tagIds) {
         categories: g.categories.map(function (c) { return { id: c.id, counted: c.counted, earned: c.earned, possible: c.possible, active: c.active, percent: c.percent, display: c.display, letter: c.letter }; }),
         missing: used.filter(function (r) { return r.status === 'missing' && r.counts && r.max !== null; }).length };
     });
-    return { email: s.email, name: s.name, rows: rows, totals: totals };
+    var res = cp.results[s.email] || {};
+    var st = { email: s.email, name: s.name, rows: rows, totals: totals };
+    if (res.ec) { st.ec = res.ec; st.final = res.final ? sisPick_(res.final, ['percent', 'letter', 'display']) : null; }
+    return st;
   });
-  return { result: 'success', version: sisVersion_(), generatedAt: new Date().toISOString(), class: cp.class, term: cp.term, topics: topics, students: students };
+  var ecCfg = cp.settings.ec || sisNormalizeEc_(null);
+  return { result: 'success', version: sisVersion_(), generatedAt: new Date().toISOString(), class: cp.class, term: cp.term, topics: topics, students: students,
+    ec: { enabled: ecCfg.enabled, onReports: ecCfg.onReports } };
 }
 
 function sisTopicPayload_(classId, tagIds) {
@@ -1036,8 +1099,14 @@ function sisMyTopicReport_(body, who) {
     var t = s.totals[tid];
     totals[tid] = { overall: sisPick_(t.overall, ['percent', 'letter', 'display']), categories: t.categories.map(function (c) { return sisPick_(c, ['id', 'counted', 'earned', 'possible', 'active', 'percent', 'display', 'letter']); }), missing: t.missing };
   }
+  var me = { email: email, name: s.name, rows: rows, totals: totals };
+  var ecCfg = p.ec || { enabled: false, onReports: true };
+  if (ecCfg.enabled) {
+    var pr = sisProjectStudent_(sisClassPayload_(cls.id), email).result;
+    if (pr && pr.ec) { me.ec = pr.ec; me.final = pr.final || null; }
+  }
   return { result: 'success', version: p.version, generatedAt: p.generatedAt, class: sisPick_(p.class, ['id', 'name', 'period']), term: p.term,
-    topics: p.topics.map(function (t) { return sisPick_(t, ['tagId', 'name', 'color', 'description']); }), students: [{ email: email, name: s.name, rows: rows, totals: totals }] };
+    topics: p.topics.map(function (t) { return sisPick_(t, ['tagId', 'name', 'color', 'description']); }), students: [me], ec: { enabled: !!ecCfg.enabled, onReports: ecCfg.onReports !== false } };
 }
 
 // ---------------------------------------------------------------------------
@@ -1405,6 +1474,59 @@ function sisBatch_(body, auth) {
   });
   return { result: 'success', results: results };
 }
+// Extra credit settings: { ec: { enabled, required, threshold, max, eligible: [itemId], onReports } }. One config for every class
+// (like the categories); stored as ecJson on the SisGradebooks main row.
+function sisSaveEc_(body, auth) {
+  var e = body.ec;
+  if (!e || typeof e !== 'object') return sisErr_('bad_request');
+  var req = sisNum_(e.required), th = sisNum_(e.threshold), mx = sisNum_(e.max);
+  if (req === null || req !== Math.floor(req) || req < 1 || req > 50) return sisErr_('bad_ec');
+  if (th === null || th <= 0 || th > 1) return sisErr_('bad_ec');
+  if (mx === null || mx <= 0 || mx > 10) return sisErr_('bad_ec');
+  if (e.eligible !== undefined && (!Array.isArray(e.eligible) || e.eligible.length > 200)) return sisErr_('bad_ec');
+  var known = {};
+  sisItemsAll_().forEach(function (it) { known[it.id] = true; });
+  var eligible = (e.eligible || []).map(String).filter(function (id, i, a) { return known[id] && a.indexOf(id) === i; });
+  var cfg = { enabled: e.enabled === true, required: req, threshold: th, max: mx, eligible: eligible, onReports: e.onReports !== false };
+  return withLock_(function () {
+    var old = sisSettings_();
+    var rows = sisRead_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS).filter(function (r) { return String(r.id) === 'main'; });
+    var row = rows[0] || { id: 'main', categoriesJson: JSON.stringify(old.categories), termsJson: JSON.stringify(old.terms), term: old.term, missingZero: old.missingZero };
+    row.ecJson = JSON.stringify(cfg);
+    row.updatedBy = text_(sisBy_(auth)); row.updatedAt = new Date();
+    sisWrite_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS, row);
+    var desc = function (c) { return (c.enabled ? 'on' : 'off') + ', R ' + c.required + ', ' + c.threshold + ', max ' + c.max + ', ' + c.eligible.length + ' eligible'; };
+    sisAudit_(auth, 'sisSaveEc', 'extra credit', desc(old.ec), desc(cfg), '');
+    appendLog_(auth, 'sisSaveEc', 'extra credit', desc(cfg));
+    var ver = sisBump_();
+    return { result: 'success', settings: sisSettings_(), version: ver };
+  });
+}
+
+// One student's EC flags: { email, excluded, override (number, or null to clear), reason }. A manual override needs a reason.
+function sisSaveEcStudent_(body, auth) {
+  var email = normEmail_(body.email);
+  if (!email || !sisEmailOk_(email)) return sisErr_('bad_request');
+  var excluded = body.excluded === true;
+  var ov = body.override === null || body.override === undefined || body.override === '' ? null : sisNum_(body.override);
+  if (body.override !== null && body.override !== undefined && body.override !== '' && (ov === null || ov < 0 || ov > 10)) return sisErr_('bad_ec');
+  var reason = String(body.reason || '').trim().slice(0, SIS_MAX_COMMENT);
+  if (ov !== null && !reason) return sisErr_('reason_required');
+  if (!classesOfEmail_(email).length) return sisErr_('not_in_class');
+  return withLock_(function () {
+    var all = sisEcStudents_();
+    var cur = all[email] || null;
+    var row = { _row: cur ? cur._row : undefined, email: email, excluded: excluded, override: ov === null ? '' : ov, reason: ov === null ? '' : reason,
+      updatedBy: text_(sisBy_(auth)), updatedAt: new Date() };
+    sisWrite_(SIS_EC_SHEET, SIS_EC_HEADERS, row);
+    var d = function (o) { return o ? (o.excluded ? 'excluded' : 'included') + (o.override !== null && o.override !== undefined && o.override !== '' ? ', manual ' + o.override : '') : 'included'; };
+    sisAudit_(auth, 'sisSaveEcStudent', email, d(cur), d({ excluded: excluded, override: ov }), ov === null ? '' : reason);
+    appendLog_(auth, 'sisSaveEcStudent', email, d({ excluded: excluded, override: ov }));
+    var ver = sisBump_();
+    return { result: 'success', ec: sisEcStudentOut_({ excluded: excluded, override: ov, reason: ov === null ? '' : reason, updatedBy: row.updatedBy, updatedAt: sisTime_(row.updatedAt) }), version: ver };
+  });
+}
+
 function sisWriteDispatch_(body, auth) {
   switch (body.action) {
     case 'sisSaveGradebook': return sisSaveGradebook_(body, auth);
@@ -1413,6 +1535,8 @@ function sisWriteDispatch_(body, auth) {
     case 'sisSaveScores': return sisSaveScores_(body, auth);
     case 'sisRevertScore': return sisRevertScore_(body, auth);
     case 'sisSaveNote': return sisSaveNote_(body, auth);
+    case 'sisSaveEc': return sisSaveEc_(body, auth);
+    case 'sisSaveEcStudent': return sisSaveEcStudent_(body, auth);
   }
   return sisErr_('unknown_action');
 }
@@ -1438,6 +1562,8 @@ function apiPublic_sisDeleteItem(body) { return sisStaff_(body, function (a) { r
 function apiPublic_sisSaveScores(body) { return sisStaff_(body, function (a) { return sisSaveScores_(body, a); }); }
 function apiPublic_sisRevertScore(body) { return sisStaff_(body, function (a) { return sisRevertScore_(body, a); }); }
 function apiPublic_sisSaveNote(body) { return sisStaff_(body, function (a) { return sisSaveNote_(body, a); }); }
+function apiPublic_sisSaveEc(body) { return sisStaff_(body, function (a) { return sisSaveEc_(body, a); }); }
+function apiPublic_sisSaveEcStudent(body) { return sisStaff_(body, function (a) { return sisSaveEcStudent_(body, a); }); }
 function apiPublic_sisBatch(body) { return sisStaff_(body, function (a) { return sisBatch_(body, a); }); }
 
 // ---------------------------------------------------------------------------

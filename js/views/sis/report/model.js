@@ -106,6 +106,7 @@ export function summaryRows(students, tagId) {
       points: m.any ? formatPoints(m.earned) : REPORT.dash, max: m.any ? formatPoints(m.possible) : REPORT.dash,
       percent: o.letter ? o.display : REPORT.dash, letter: o.letter || '', percentValue: o.letter ? o.percent : null,
       missing: t ? Number(t.missing) || 0 : 0,
+      ec: s.ec && s.ec.enabled ? s.ec.display + (s.ec.manual ? ' (manual)' : '') : REPORT.dash,
     };
   }).sort(byName);
 }
@@ -141,6 +142,8 @@ export function buildReport(reply, { scope = 'student', categories = [], audienc
     generatedAt: reply.generatedAt || '',
   };
   const pages = [];
+  // "Show extra credit status at the bottom of reports" (Setup): each student page ends with the student's current EC.
+  const ecOn = !!(reply.ec && reply.ec.enabled && reply.ec.onReports);
   const pageFor = (topic, s) => {
     const rows = (s.rows || []).filter((r) => r.tagId === topic.tagId).map((r, i) => rowModel(r, i + 1, { categories, audience }));
     return {
@@ -148,6 +151,7 @@ export function buildReport(reply, { scope = 'student', categories = [], audienc
       totals: totalsModel((s.totals || {})[topic.tagId], categories),
       notes: { subset: rows.some((r) => r.subsetMissing), partly: rows.some((r) => r.partlyGraded) },
       empty: rows.length === 0,
+      ec: ecOn && s.ec && s.ec.enabled ? { ...s.ec, final: s.final || null } : null,
     };
   };
   if (scope === 'class') {
@@ -159,7 +163,7 @@ export function buildReport(reply, { scope = 'student', categories = [], audienc
   } else {
     for (const t of topics) for (const s of students.slice(0, 1)) pages.push(pageFor(t, s));
   }
-  return { scope, audience, header, topics, pages, students: students.map((s) => ({ name: s.name || s.email, email: s.email })) };
+  return { scope, audience, header, topics, pages, ecOn, students: students.map((s) => ({ name: s.name || s.email, email: s.email })) };
 }
 
 /** The numbers the report shows for one student and topic, as plain values: used by tests to compare with the grade engine. */

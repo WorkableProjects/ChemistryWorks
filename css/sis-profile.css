@@ -16,6 +16,7 @@
 .sis-profile__sec--missing { order: 1; }
 .sis-profile__sec--summary { order: 2; }
 .sis-profile__sec--totals { order: 3; }
+.sis-profile__sec--ec { order: 4; }
 .sis-profile__sec--recent { order: 4; }
 .sis-profile__sec--acc { order: 5; }
 .sis-notes { order: 6; }
@@ -26,11 +27,12 @@
 @media (min-width: 1280px) {
   /* The class summary table (7 columns) spans both columns; the side cards sit beside the sections under it. */
   .sis-profile__grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: start; }
-  .sis-profile__aside { display: grid; gap: var(--space-4); min-width: 0; align-content: start; grid-column: 2; grid-row: 2 / span 3; }
+  .sis-profile__aside { display: grid; gap: var(--space-4); min-width: 0; align-content: start; grid-column: 2; grid-row: 2 / span 4; }
   .sis-profile__sec--summary { grid-column: 1 / -1; grid-row: 1; }
   .sis-profile__sec--missing { grid-column: 1; grid-row: 2; }
   .sis-profile__sec--totals { grid-column: 1; grid-row: 3; }
-  .sis-profile__sec--recent { grid-column: 1; grid-row: 4; }
+  .sis-profile__sec--ec { grid-column: 1; grid-row: 4; }
+  .sis-profile__sec--recent { grid-column: 1; grid-row: 5; }
 }
 .sis-profile__overall { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .sis-profile__cls { font-weight: var(--fw-medium); text-align: left; }

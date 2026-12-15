@@ -1,0 +1,186 @@
+// ChemSIS 9.1: effort-based extra credit, on the real Apps Script code in the vm harness (seed fixture, "now" 2026-12-12).
+// Setup turns it on and picks the EC-eligible assignments; the staff profile shows it with exclude / manual override; the Extra credit
+// report has Progress and Final versions; reports end with the EC status when that setting is on; the student profile shows their own EC.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { startEnv, newSession, tid, signInStudentAs } from './helpers.mjs';
+import { makeSisGas, F } from '../unit/helpers/sis-seed.mjs';
+import { ecForStudent } from '../../js/lib/sis/ec.js';
+
+let env;
+before(async () => { env = await startEnv(); });
+after(async () => { await env.close(); });
+
+const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const NOW = new Date('2026-12-12T12:00:00-08:00');
+const P2 = 'cl_fx0002';
+const ADA = 'student01.p2@example.test';
+const ELIGIBLE = ['it_atoms', 'it_unit1', 'it_molar', 'it_lab1', 'it_cer1', 'it_moles', 'it_lab2', 'it_unit2', 'it_gas', 'it_bond'];
+const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, eligible: ELIGIBLE, onReports: true };
+const SHOTS = process.env.EC_SHOTS || ''; // a folder: save screenshots there for a person to look at
+
+async function staffSession(g = makeSisGas()) {
+  const s = await newSession(env, { viewport: { width: 1280, height: 900 } });
+  s.sis = { g, calls: [] };
+  s.onGas = (b) => { if (!/^sis/.test(String(b.action))) return null; s.sis.calls.push(b); return g.staff(b); };
+  await s.context.clock.setFixedTime(NOW);
+  await s.page.addInitScript(() => { window.print = () => {}; });
+  return s;
+}
+// Screenshots and print emulation make Chromium fetch print web fonts the CSP refuses; that is not an app error.
+const clean = (errors) => errors.filter((e) => !/fonts\.googleapis\.com|cdnjs\.cloudflare\.com/.test(e));
+const ready = (s) => s.page.waitForSelector('[data-testid="sis-frame"][data-state="ready"]');
+const shot = async (s, name, loc) => { if (SHOTS) await (loc || s.page).screenshot({ path: `${SHOTS}/${name}.png`, ...(loc ? {} : { fullPage: true }) }); };
+async function axe(page, label) {
+  await page.evaluate(AXE);
+  const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations
+    .map((x) => `${x.id}: ${x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`));
+  return v.map((x) => `${label}: ${x}`);
+}
+
+test('Setup: turn extra credit on, set R / threshold / cap, pick eligible assignments, save', async () => {
+  const s = await staffSession();
+  try {
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=setup`);
+    await ready(s);
+    const card = s.page.locator(tid('sis-setup-ec'));
+    await card.waitFor();
+    assert.equal(await card.locator(tid('sis-ec-required')).count(), 0, 'nothing to set while off');
+    await card.locator(tid('sis-ec-enabled')).check();
+    assert.equal(await card.locator(tid('sis-ec-required')).inputValue(), '8');
+    assert.equal(await card.locator(tid('sis-ec-threshold')).inputValue(), '70');
+    assert.equal(await card.locator(tid('sis-ec-max')).inputValue(), '2');
+    for (const id of ELIGIBLE) await card.locator(`${tid('sis-ec-eligible-item')}[data-item-id="${id}"]`).check();
+    assert.match(await card.locator(tid('sis-ec-count')).textContent(), /10 chosen\. Only the first 8 by due date count\./);
+    assert.deepEqual(await axe(s.page, 'setup'), []);
+    await shot(s, 'teacher-setup-ec', card);
+    await card.locator(tid('sis-ec-save')).click();
+    await card.locator(tid('sis-ec-status')).filter({ hasText: 'Extra credit saved.' }).waitFor();
+    const saved = s.sis.calls.find((c) => c.action === 'sisSaveEc');
+    assert.deepEqual(saved.ec, { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true, eligible: ELIGIBLE });
+    assert.equal(s.sis.g.staff({ action: 'sisGetSettings' }).settings.ec.enabled, true);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('Staff profile: EC value, qualifying assignments, final grade; exclude and manual override (labeled Manual)', async () => {
+  const g = makeSisGas();
+  g.staff({ action: 'sisSaveEc', ec: ON });
+  const s = await staffSession(g);
+  try {
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=students&student=${encodeURIComponent(ADA)}`);
+    await s.page.locator(tid('sis-profile-ec')).waitFor();
+    const want = ecForStudent(g.staff({ action: 'sisGetClass', classId: P2 }), ADA);
+    const sec = s.page.locator(tid('sis-profile-ec'));
+    assert.equal(await sec.locator(tid('sis-ec-value')).textContent(), want.display);
+    assert.match(await sec.locator(tid('sis-ec-qualifying')).textContent(), new RegExp(`^${want.qualifying} of 8 required`));
+    assert.equal(await sec.locator(tid('sis-ec-item')).count(), 8);
+    assert.match(await sec.locator(tid('sis-ec-final')).textContent(), / \+ .* extra credit = /);
+    assert.deepEqual(await axe(s.page, 'profile'), []);
+    await shot(s, 'teacher-profile-ec', sec);
+    // manual override needs a reason
+    await sec.locator(tid('sis-ec-override')).fill('1.75');
+    await sec.locator(tid('sis-ec-save')).click();
+    await sec.locator(tid('sis-ec-msg')).filter({ hasText: 'Add a reason' }).waitFor();
+    await sec.locator(tid('sis-ec-reason')).fill('Make-up packet');
+    await sec.locator(tid('sis-ec-save')).click();
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-manual')}`).waitFor();
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '1.75%');
+    assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-why')}`).textContent(), /Make-up packet/);
+    // exclude
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-exclude')}`).check();
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-save')}`).click();
+    await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-excluded')}`).waitFor();
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '—');
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('EC off: no extra credit section on the profile, and the report says how to turn it on', async () => {
+  const s = await staffSession();
+  try {
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=students&student=${encodeURIComponent(ADA)}`);
+    await s.page.locator(tid('sis-profile-totals')).waitFor();
+    assert.equal(await s.page.locator(tid('sis-profile-ec')).count(), 0);
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=reports&class=${P2}&report=ec`);
+    await s.page.locator(tid('sis-report-ec-off')).waitFor();
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('Extra credit report: Progress and Final versions, CSV; other reports end with the EC status', async () => {
+  const g = makeSisGas();
+  g.staff({ action: 'sisSaveEc', ec: ON });
+  const s = await staffSession(g);
+  try {
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=reports&class=${P2}&report=ec`);
+    const table = s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')}`);
+    await table.waitFor();
+    assert.equal(await table.getAttribute('data-mode'), 'progress');
+    assert.deepEqual((await table.locator('thead th').allTextContents()), ['Student', '# Qualifying / R', 'Credit Earned (%)', 'Still needed', 'Course grade', 'Note']);
+    assert.equal(await table.locator('tbody tr').count(), 36);
+    const rec = g.staff({ action: 'sisGetClass', classId: P2 });
+    const row = table.locator(`tbody tr[data-email="${ADA}"] td`);
+    assert.equal(await row.nth(1).textContent(), ecForStudent(rec, ADA).display);
+    assert.match(await s.page.locator(`${tid('sis-rpt-preview')} .sis-report__title`).first().textContent(), /Progress report/);
+    assert.deepEqual(await axe(s.page, 'ec report'), []);
+    await shot(s, 'teacher-report-ec-progress');
+    await s.page.locator(tid('sis-rpt-ecmode-final')).check();
+    await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')}[data-mode="final"]`).waitFor();
+    assert.equal(new URL(s.page.url()).searchParams.get('ecmode'), 'final');
+    assert.deepEqual(await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')} thead th`).allTextContents(), ['Student', '# Qualifying / R', 'Credit Earned (%)', 'Course grade', 'Final with EC', 'Note']);
+    await shot(s, 'teacher-report-ec-final');
+    const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.locator(tid('sis-rpt-csv')).click()]);
+    assert.match(dl.suggestedFilename(), /^chemsis-extra-credit-final-/);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(csv.split('\r\n')[0], /Credit Earned \(%\)/);
+    // Tutoring vs. grade gains an EC column and the status block
+    await s.page.locator(tid('sis-rpt-pick-tutoring')).click();
+    await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec-footer')}`).waitFor();
+    assert.match(await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-tutoring')} thead`).textContent(), /Credit Earned/);
+    await s.page.locator(tid('sis-rpt-pick-missing')).click();
+    await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec-rows')}`).waitFor();
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('the bottom-of-reports switch off: no EC status on the class reports', async () => {
+  const g = makeSisGas();
+  g.staff({ action: 'sisSaveEc', ec: { ...ON, onReports: false } });
+  const s = await staffSession(g);
+  try {
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=reports&class=${P2}&report=missing`);
+    await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-missing')}`).waitFor();
+    assert.equal(await s.page.locator(tid('sis-report-ec-footer')).count(), 0);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('Student profile: own extra credit with the assignments that counted and what is still needed', async () => {
+  const g = makeSisGas();
+  g.staff({ action: 'sisSaveEc', ec: ON });
+  const me = F.staff[P2].students[0];
+  const s = await newSession(env, { viewport: { width: 1280, height: 900 } });
+  try {
+    s.onGas = (b) => {
+      if (!/^sis/.test(String(b.action))) return null;
+      return b.action === 'sisMyRecord' ? g.as(me.email, { action: b.action }) : { result: 'error', error: 'forbidden' };
+    };
+    await signInStudentAs(s, { name: me.name, email: me.email });
+    await s.context.clock.setFixedTime(NOW);
+    await s.page.goto(`${s.url}/?view=sis&tab=profile`);
+    const sec = s.page.locator(tid('sis-myprof-ec'));
+    await sec.waitFor();
+    const mine = g.as(me.email, { action: 'sisMyRecord' }).classes[0].ec;
+    assert.equal(await sec.locator(tid('sis-ec-value')).textContent(), mine.display);
+    assert.match(await sec.locator(tid('sis-ec-needed')).textContent(), /more qualifying|Nothing more needed/);
+    assert.deepEqual(await axe(s.page, 'student profile'), []);
+    await shot(s, 'student-profile-ec', sec);
+    await s.page.goto(`${s.url}/?view=sis`);
+    await s.page.locator(tid('sis-card-ec')).waitFor();
+    assert.match(await s.page.locator(tid('sis-card-ec')).textContent(), /^Extra credit: /);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});

@@ -5,6 +5,7 @@ import { avatar } from '../parts/people.js';
 import { COPY } from '../copy.js';
 import { STUDENT } from './copy.js';
 import { accommodationsOf } from './model.js';
+import { EC, ecHeadline, ecItemsTable, ruleText } from '../parts/ec.js';
 
 const P = STUDENT.profile;
 
@@ -26,6 +27,22 @@ export function mountProfile(root, env) {
       row(P.accommodations, acc.length
         ? h('ul', { class: 'sis-myprof__plain', dataset: { testid: 'sis-profile-accommodations' } }, ...acc.map((a) => h('li', {}, h('strong', {}, `${a.scope}: `), a.lines.join(', '))))
         : h('span', { class: 'cs-meta', dataset: { testid: 'sis-profile-accommodations' } }, COPY.accommodationsEmpty))),
+    ...ecSections(env.record),
     h('p', { class: 'cs-meta sis-myprof__wrong' }, P.wrong)));
   return () => {};
+}
+
+/** One Extra credit section per class while the teacher has EC on. Numbers come from the backend (the same engine staff see). */
+function ecSections(record) {
+  const results = record.results || {};
+  return (record.classes || []).filter((c) => c.ec && c.ec.enabled).map((c) => {
+    const r = results[c.class.id] || {};
+    const course = r.overall && r.overall.letter ? r.overall : null;
+    const hid = `sis-myec-${c.class.id}`;
+    return h('section', { class: 'sis-myprof__ec', 'aria-labelledby': hid, dataset: { testid: 'sis-myprof-ec', classId: c.class.id } },
+      h('h3', { class: 'sis-myprof__ectitle', id: hid }, `${EC.title}: ${c.class.name}`),
+      ecHeadline(c.ec, { course, final: course ? r.final : null }),
+      ecItemsTable(c.ec, { caption: `${EC.title}: ${c.class.name}` }),
+      h('p', { class: 'cs-meta' }, ruleText(c.ec)));
+  });
 }

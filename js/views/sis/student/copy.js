@@ -24,6 +24,8 @@ export const STUDENT = Object.freeze({
     tutorHidden: 'Tutor shown 1 hour before',
     missing: (n) => `${n} missing`,
     nothingMissing: 'Nothing missing',
+    ec: (value, q, r) => `Extra credit: ${value} (${q} of ${r} assignments count)`,
+    ecManual: (value) => `Extra credit: ${value} (set by your teacher)`,
     missingLabel: (n, cls) => `${n} missing in ${cls}. Show only the missing work.`,
     notCounted: 'Not counted yet',
     cardLabel: (cls) => `Open ${cls} gradebook`,
