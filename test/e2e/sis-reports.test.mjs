@@ -201,12 +201,12 @@ const KINDS = [
   ['tutoring', 'Tutoring vs. grade', /^chemsis-tutoring-vs-grade-all-classes-semester-1\.csv$/, 'Class,Period,Student,Email,Percent,Letter,Present,Late,Absent,Cancelled'],
 ];
 
-test('the picker lists the four reports and switches between them without leaving the page', async () => {
+test('the picker lists the five reports and switches between them without leaving the page', async () => {
   const s = await session();
   try {
     await open(s);
     const picks = s.page.locator(`${tid('sis-rpt-pick')} button`);
-    assert.deepEqual((await picks.allTextContents()).map((x) => x.trim()), ['Assignments by topic', 'Missing work', 'Grade distribution', 'Tutoring vs. grade']);
+    assert.deepEqual((await picks.allTextContents()).map((x) => x.trim()), ['Assignments by topic', 'Missing work', 'Grade distribution', 'Tutoring vs. grade', 'Extra credit']);
     assert.equal(await s.page.locator(`${tid('sis-rpt-pick-topic')}[aria-current="true"]`).count(), 1);
     await s.page.locator(tid('sis-rpt-pick-distribution')).click();
     await s.page.locator(`[data-testid="sis-reports"][data-report="distribution"] ${tid('sis-report-page')}`).waitFor();

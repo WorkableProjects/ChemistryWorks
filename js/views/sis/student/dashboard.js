@@ -51,6 +51,7 @@ function classCard(env, m) {
     h('div', { class: 'sis-gcard__hero', dataset: { testid: 'sis-card-grade' } }, hero),
     scale.el,
     explain ? h('p', { class: 'cs-meta sis-gcard__explain', dataset: { testid: 'sis-card-explain' } }, explain) : null,
+    cls.ec && cls.ec.enabled && !cls.ec.excluded ? h('p', { class: 'cs-meta sis-gcard__ec', dataset: { testid: 'sis-card-ec' } }, cls.ec.manual ? D.ecManual(cls.ec.display) : D.ec(cls.ec.display, cls.ec.qualifying, cls.ec.required)) : null,
     h('div', { class: 'sis-gcard__foot' }, missing, upd ? h('span', { class: 'cs-meta sis-gcard__updated', dataset: { testid: 'sis-card-updated' } }, upd) : null));
 }
 

@@ -41,7 +41,7 @@ test('graph plot: tolerance box, extras, partial', () => {
 });
 
 test('DEMOV3 validates and its new questions are correct against their own keys', () => {
-  const t = normalizeTest(JSON.parse(readFileSync(new URL('../../data/tests/DEMOV3.json', import.meta.url), 'utf8')));
+  const t = normalizeTest(JSON.parse(readFileSync(new URL('../fixtures/demo/DEMOV3.json', import.meta.url), 'utf8')));
   assert.deepEqual(validateTest(t).errors, []);
   const q = (id) => t.questions.find((x) => x.id === id);
   assert.equal(grade(q('q5'), Object.fromEntries(q('q5').items.map((i) => [i.id, i.category]))).isCorrect, true);

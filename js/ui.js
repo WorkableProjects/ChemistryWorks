@@ -377,6 +377,8 @@ export function openModal({ title, body, actions = [], dismissible = true, testi
   document.addEventListener('keydown', onKey, true);
   root.appendChild(overlay);
   requestAnimationFrame(() => {
+    // Closed before the first frame (Escape pressed at once): don't move focus into a dialog that is already going away.
+    if (closed) return;
     overlay.classList.add('is-open');
     const auto = actions.findIndex((a) => a.autofocus);
     (buttons[auto >= 0 ? auto : buttons.length - 1] || dialog).focus?.();

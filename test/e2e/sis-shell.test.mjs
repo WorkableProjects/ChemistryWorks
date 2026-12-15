@@ -375,12 +375,14 @@ test('page states: offline and error keep the table and say when it is from; Try
     s.modes.gas = 'ok';
     await s.page.locator(tid('sis-retry')).click();
     await s.page.waitForFunction(() => !document.querySelector('[data-testid="sis-offline"]'));
-    // The backend answers with an error: the error notice, Try again.
+    await ready(s); // the notice goes as soon as the reload starts; wait until it has finished, so no request is still in flight below
+    // The backend answers with an error: the error notice, Try again. Home with one class picked reads sisHome, then sisGetClass for the
+    // attention strip. The shell keeps replies for 3 s to hand to the next page; with the clock frozen they never age out, so the clock moves
+    // past that window and the next load always asks the (failing) backend.
+    await s.context.clock.setFixedTime(new Date(NOW.getTime() + 5000));
     const real = s.onGas;
     s.onGas = (b) => (b.action === 'sisHome' ? { result: 'error', error: 'server_error' } : real(b));
-    await s.page.locator(tid('sis-class')).selectOption(P2); // the shell's read memo answers this one (the clock is frozen, so it never ages out)
-    await ready(s);
-    await s.page.locator(tid('sis-class')).selectOption(P5);
+    await s.page.locator(tid('sis-class')).selectOption(P2);
     await s.page.locator(tid('sis-error')).waitFor();
     assert.match(await s.page.locator(tid('sis-error')).textContent(), /Couldn't load this page\..*Showing data from/);
     s.onGas = real;

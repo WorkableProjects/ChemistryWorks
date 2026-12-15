@@ -7,8 +7,13 @@ import { formatPoints, percentDigits } from '../../../lib/sis/grade.js';
 import { ymd } from '../../../lib/sis/terms.js';
 import { REPORT, REPORTS, slug } from './copy.js';
 import { shortDate } from './model.js';
+import { ecForStudent, finalWithEc, formatEc, normalizeEc } from '../../../lib/sis/ec.js';
+import { computeGrade } from '../../../lib/sis/grade.js';
+import { engineInput } from '../profile/model.js';
+import { EC, ruleText } from '../parts/ec-copy.js';
 
-export const EXTRA_KINDS = Object.freeze(['missing', 'distribution', 'tutoring']);
+export const EXTRA_KINDS = Object.freeze(['missing', 'distribution', 'tutoring', 'ec']);
+export const EC_MODES = Object.freeze(['progress', 'final']);
 const LOGO = 'assets/brand/sis/sis-lockup-mono.svg';
 const hasNum = (x) => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x));
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.email.localeCompare(b.email);
@@ -72,19 +77,62 @@ function tutoringSection(rec) {
   return { kind: 'tutoring', rows };
 }
 
-const BUILD = { missing: missingSection, distribution: distributionSection, tutoring: tutoringSection };
+/** Every student's EC (and final grade) in one class record; null when EC is off. Same engine as the profile and the backend. */
+export function ecRows(rec) {
+  const cfg = normalizeEc(rec.settings && rec.settings.ec);
+  if (!cfg.enabled) return null;
+  return (rec.students || []).map((s) => {
+    const res = ecForStudent(rec, s.email);
+    let course = null;
+    try { const g = computeGrade(engineInput(rec, s.email)); course = g.empty ? null : g; } catch { course = null; }
+    const fin = course ? finalWithEc(course.exact, res) : null;
+    const note = res.excluded ? EC.excluded : [res.manual && EC.manual, res.adjust && `${EC.adjusted} ${res.adjust > 0 ? '+' : '−'}${String(Math.abs(res.adjust))}`].filter(Boolean).join(', ');
+    return { name: s.name || s.email, email: s.email, res, ec: res.ec, ecText: res.display, qualifying: EC.qualifying(res.qualifying, res.required),
+      stillNeeded: res.excluded || res.manual ? REPORT.dash : String(res.stillNeeded), note,
+      course: course ? `${course.display} ${course.letter}` : REPORT.dash, final: fin ? `${fin.display} ${fin.letter}` : REPORT.dash,
+      coursePercent: course ? course.percent : null, finalPercent: fin ? fin.percent : null, finalLetter: fin ? fin.letter : '' };
+  }).sort(byName);
+}
+
+/** "Extra credit: 12 of 36 students earning some · class average 0.83%", for the bottom of a class report. */
+function ecSummary(rows) {
+  const counted = rows.filter((r) => !r.res.excluded && r.ec !== null);
+  const earning = counted.filter((r) => r.ec > 0).length;
+  const avg = counted.length ? counted.reduce((n, r) => n + r.ec, 0) / counted.length : null;
+  return REPORTS.ec.footer(earning, rows.length, avg === null ? REPORT.dash : formatEc(avg));
+}
+
+function ecSection(rec) {
+  const rows = ecRows(rec);
+  const cfg = normalizeEc(rec.settings && rec.settings.ec);
+  return { kind: 'ec', off: !rows, rows: rows || [], rule: rows ? ruleText(cfg) : '' };
+}
+
+const BUILD = { missing: missingSection, distribution: distributionSection, tutoring: tutoringSection, ec: ecSection };
 
 /** @param records  sisGetClass replies (success), one per class.  @returns the report model. */
-export function buildExtra(kind, records, { allClasses = false } = {}) {
+export function buildExtra(kind, records, { allClasses = false, ecMode = 'progress' } = {}) {
   const make = BUILD[kind];
   if (!make) throw new Error(`Unknown report ${kind}`);
   const recs = records.slice().sort((a, b) => String(a.class.name).localeCompare(String(b.class.name)) || String(a.class.period).localeCompare(String(b.class.period)));
   const first = recs[0];
   const when = first ? first.generatedAt : '';
+  const mode = EC_MODES.includes(ecMode) ? ecMode : 'progress';
+  const copy = kind === 'ec' ? { ...REPORTS.ec, title: REPORTS.ec.titleFor(mode), slug: `${REPORTS.ec.slug}-${mode}` } : REPORTS[kind];
   return {
-    kind, allClasses, copy: REPORTS[kind],
+    kind, allClasses, copy, ecMode: mode,
     header: { generatedAt: when, term: first && first.term ? first.term.label : '' },
-    sections: recs.map((rec) => ({ classId: rec.class.id, className: rec.class.name, period: rec.class.period, ...make(rec) })),
+    sections: recs.map((rec) => {
+      const sec = { classId: rec.class.id, className: rec.class.name, period: rec.class.period, ...make(rec) };
+      // "Show extra credit status at the bottom of reports": the class reports end with each student's EC status.
+      const cfg = normalizeEc(rec.settings && rec.settings.ec);
+      if (kind !== 'ec' && cfg.enabled && cfg.onReports) {
+        const rows = ecRows(rec);
+        sec.ecFooter = { text: ecSummary(rows), rows };
+        if (kind === 'tutoring') { const by = new Map(rows.map((r) => [r.email, r])); sec.rows.forEach((r) => { const e = by.get(r.email); r.ec = e ? e.ecText : REPORT.dash; r.ecNote = e ? e.note : ''; }); sec.ecColumn = true; }
+      }
+      return sec;
+    }),
   };
 }
 
@@ -92,8 +140,40 @@ export function buildExtra(kind, records, { allClasses = false } = {}) {
 const periodText = (p) => (p ? REPORT.period(p) : REPORT.noPeriod);
 const dashed = (v) => (v === '' || v === null || v === undefined ? REPORT.dash : v);
 
-function bodyHtml(sec, report) {
+function ecBodyHtml(sec, report) {
   const C = report.copy;
+  if (sec.off) return `<p class="sis-report__lede" data-testid="sis-report-ec-off">${esc(C.off)}</p>`;
+  const fin = report.ecMode === 'final';
+  const cols = fin ? [['student', ''], ['qualifying', 'num'], ['credit', 'num'], ['course', 'num'], ['final', 'num'], ['note', '']]
+    : [['student', ''], ['qualifying', 'num'], ['credit', 'num'], ['needed', 'num'], ['course', 'num'], ['note', '']];
+  const head = cols.map(([k, cl]) => `<th scope="col"${cl ? ` class="${cl}"` : ''}>${esc(C.cols[k])}</th>`).join('');
+  const cell = (r, k) => ({ student: r.name, qualifying: r.qualifying, credit: r.ecText, needed: r.stillNeeded, course: r.course, final: r.final, note: r.note })[k];
+  const body = sec.rows.length ? sec.rows.map((r) => `<tr data-email="${esc(r.email)}">${cols.map(([k, cl], i) => (i === 0 ? `<th scope="row" class="sis-report__name">${esc(r.name)}</th>`
+    : `<td${cl ? ` class="${cl}"` : ''}>${esc(k === 'note' ? cell(r, k) : dashed(cell(r, k)))}</td>`)).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}">${esc(C.none)}</td></tr>`;
+  return `<p class="sis-report__lede">${esc(fin ? C.leadFinal : C.leadProgress)}</p>`
+    + `<table class="sis-report__table sis-report__table--summary" data-testid="sis-report-ec" data-mode="${esc(report.ecMode)}"><caption class="sr-only">${esc(C.title)}</caption>`
+    + '<colgroup><col style="width:30%"><col style="width:13%"><col style="width:14%"><col style="width:14%"><col style="width:16%"><col style="width:13%"></colgroup>'
+    + `<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><p class="sis-report__notes">${esc(sec.rule)}</p>`;
+}
+
+/** The EC status block at the bottom of a class report page (setting "Show extra credit status at the bottom of reports"). */
+function ecFooterHtml(sec) {
+  if (!sec.ecFooter) return '';
+  const E = REPORTS.ec;
+  const rows = sec.ecColumn ? '' : `<table class="sis-report__totals" data-testid="sis-report-ec-rows"><caption class="sr-only">${esc(E.statusCaption)}</caption>`
+    + `<thead><tr><th scope="col">${esc(E.cols.student)}</th><th scope="col" class="num">${esc(E.cols.qualifying)}</th><th scope="col" class="num">${esc(E.cols.credit)}</th><th scope="col">${esc(E.cols.note)}</th></tr></thead><tbody>`
+    + sec.ecFooter.rows.map((r) => `<tr data-email="${esc(r.email)}"><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.qualifying)}</td><td class="num">${esc(r.ecText)}</td><td>${esc(r.note)}</td></tr>`).join('')
+    + '</tbody></table>';
+  return `<div class="sis-report__ec" data-testid="sis-report-ec-footer"><h3 class="sis-report__ectitle">${esc(E.statusTitle)}</h3><p class="sis-report__notes">${esc(sec.ecFooter.text)}</p>${rows}</div>`;
+}
+
+function bodyHtml(sec, report) {
+  return bodyHtml0(sec, report) + ecFooterHtml(sec);
+}
+
+function bodyHtml0(sec, report) {
+  const C = report.copy;
+  if (sec.kind === 'ec') return ecBodyHtml(sec, report);
   if (sec.kind === 'missing') {
     const c = C.cols;
     const head = [['student', ''], ['assignment', ''], ['category', ''], ['due', 'num'], ['max', 'num'], ['days', 'num']].map(([k, cl]) => `<th scope="col"${cl ? ` class="${cl}"` : ''}>${esc(c[k])}</th>`).join('');
@@ -116,13 +196,16 @@ function bodyHtml(sec, report) {
       + `<tbody>${sec.bands.map((b) => row(b.letter, b.range, b.count, false)).join('')}${row(C.noGrade, C.noGradeRange, sec.none, true)}</tbody></table>`;
   }
   const c = C.cols;
-  const head = [['student', ''], ['grade', ''], ['present', 'num'], ['late', 'num'], ['absent', 'num'], ['cancelled', 'num']].map(([k, cl]) => `<th scope="col"${cl ? ` class="${cl}"` : ''}>${esc(c[k])}</th>`).join('');
+  const ecCol = sec.ecColumn ? `<th scope="col" class="num">${esc(REPORTS.ec.cols.credit)}</th>` : '';
+  const head = [['student', ''], ['grade', ''], ['present', 'num'], ['late', 'num'], ['absent', 'num'], ['cancelled', 'num']].map(([k, cl]) => `<th scope="col"${cl ? ` class="${cl}"` : ''}>${esc(c[k])}</th>`).join('') + ecCol;
+  const ecCell = (r) => (sec.ecColumn ? `<td class="num">${esc(r.ec)}${r.ecNote ? `<br><span class="sis-report__chip">${esc(r.ecNote)}</span>` : ''}</td>` : '');
   const body = sec.rows.length ? sec.rows.map((r) => `<tr data-email="${esc(r.email)}"><th scope="row" class="sis-report__name">${esc(r.name)}</th><td>${esc(r.grade)}</td>`
-    + `<td class="num">${esc(r.present)}</td><td class="num">${esc(r.late)}</td><td class="num">${esc(r.absent)}</td><td class="num">${esc(r.cancelled)}</td></tr>`).join('')
-    : `<tr><td colspan="6">${esc(C.none)}</td></tr>`;
+    + `<td class="num">${esc(r.present)}</td><td class="num">${esc(r.late)}</td><td class="num">${esc(r.absent)}</td><td class="num">${esc(r.cancelled)}</td>${ecCell(r)}</tr>`).join('')
+    : `<tr><td colspan="${sec.ecColumn ? 7 : 6}">${esc(C.none)}</td></tr>`;
   return `<p class="sis-report__lede">${esc(C.note)}</p>`
     + `<table class="sis-report__table sis-report__table--summary" data-testid="sis-report-tutoring"><caption class="sr-only">${esc(C.title)}</caption>`
-    + '<colgroup><col style="width:34%"><col style="width:22%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup>'
+    + (sec.ecColumn ? '<colgroup><col style="width:27%"><col style="width:17%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:11%"><col style="width:19%"></colgroup>'
+      : '<colgroup><col style="width:34%"><col style="width:22%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup>')
     + `<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
@@ -160,10 +243,17 @@ export function extraTable(report) {
     else if (s.kind === 'distribution') {
       for (const b of s.bands) out.push([...cls, b.letter, b.range, String(b.count)]);
       out.push([...cls, C.noGrade, C.noGradeRange, String(s.none)]);
+    } else if (s.kind === 'ec') {
+      for (const r of s.rows) out.push([...cls, safe(r.name), safe(r.email), String(r.res.qualifying), String(r.res.required), r.ec === null ? '' : ecDigits(r.ecText),
+        r.res.excluded || r.res.manual ? '' : String(r.res.stillNeeded), r.coursePercent === null ? '' : percentDigits(r.coursePercent), r.finalPercent === null ? '' : percentDigits(r.finalPercent), r.finalLetter, r.note]);
     } else for (const r of s.rows) out.push([...cls, safe(r.name), safe(r.email), r.percent === null ? '' : percentDigits(r.percent), r.letter, r.present, r.late, r.absent, r.cancelled]);
+    // The EC status block at the bottom of the page is in the CSV too: one 'Extra credit' row per student after the class's rows.
+    if (s.ecFooter && s.kind !== 'ec') for (const r of s.ecFooter.rows) out.push([...cls, REPORTS.ec.csvTag, safe(r.name), safe(r.email), r.res.qualifying + ' / ' + r.res.required, r.ec === null ? '' : ecDigits(r.ecText), r.note]);
   }
   return out;
 }
+
+const ecDigits = (t) => String(t).replace(/%$/, '');
 
 /** chemsis-<report>-<class or all-classes>-<semester>.csv */
 export function extraFilename(report) {

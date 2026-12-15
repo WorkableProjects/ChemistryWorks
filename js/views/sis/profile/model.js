@@ -2,6 +2,7 @@
 // Grades are recomputed with the shared engine (js/lib/sis/grade.js) so the Totals table, trend and cost lines can never disagree with it.
 import { computeGrade, trend, missingCost, formatPoints, formatPercent } from '../../../lib/sis/grade.js';
 import { ymd } from '../../../lib/sis/terms.js';
+import { ecForStudent, finalWithEc } from '../../../lib/sis/ec.js';
 import { PROFILE } from './copy.js';
 
 export const TREND_MIN = 10;
@@ -118,11 +119,13 @@ export function classModel(rec, email, nowMs) {
   const input = engineInput(rec, email);
   const result = computeGrade(input);
   const cls = rec.class || {};
+  const ec = ecForStudent(rec, email);
   return {
     classId: cls.id, name: cls.name, period: cls.period, input, result,
     overall: { percent: result.percent, display: result.display, letter: result.letter, empty: result.empty },
     trend: trendModel(input), missing: missingList(input, result, cls), recent: recentScores(rec, email),
     updated: updatedModel(rec, email, nowMs), strip: stripModel(rec, email, nowMs), attendance: attendanceCounts(rec, email),
+    ec, final: finalWithEc(result.exact, ec), ecFlags: ((rec.students || []).find((s) => s.email === email) || {}).ec || { excluded: false, override: null, reason: '' },
   };
 }
 

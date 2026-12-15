@@ -37,7 +37,7 @@ test('offline: landing and an opened test load, an answer saves, the submission 
   const s = await newSession(env, { serviceWorkers: 'allow' });
   const { page, context } = s;
   try {
-    s.serveTest('DEMOV4A', JSON.parse(readFileSync(new URL('../../data/tests/DEMOV4A.json', import.meta.url), 'utf8'))); // the harness serves fixtures, not data/tests
+    s.serveTest('DEMOV4A', JSON.parse(readFileSync(new URL('../fixtures/demo/DEMOV4A.json', import.meta.url), 'utf8'))); // the harness serves fixtures, not data/tests
     await page.goto(`${s.url}/`);
     await controlled(page);
     await shellCached(page);

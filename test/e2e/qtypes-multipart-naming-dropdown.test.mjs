@@ -8,7 +8,7 @@ let env;
 before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
-const DEMO = JSON.parse(readFileSync(new URL('../../data/tests/DEMOV4A.json', import.meta.url), 'utf8'));
+const DEMO = JSON.parse(readFileSync(new URL('../fixtures/demo/DEMOV4A.json', import.meta.url), 'utf8'));
 const opts = {};
 const part = (page, id) => activeCard(page).locator(tid(`multipart-part-${id}`));
 

@@ -1,5 +1,6 @@
 // Manual assignment dialog (docs/v9-sis-ui-plan.md section 8.4): add or edit an assignment made by hand, and delete one.
-// openItemDialog(ctx, { item?, settings, onDone? }) -> modal. A linked (ChemWorks) item is not edited here: its title and points come from ChemWorks.
+// openItemDialog(ctx, { item?, settings, onDone? }) -> modal. A linked (ChemWorks) item opens with its title, points and dates locked (they come
+// from ChemWorks): only its category and, while extra credit is on, Counts toward extra credit can change.
 // openDeleteItem(ctx, { item, onDone? }). Backend: sisSaveItem { item }, sisDeleteItem { id }. Both fire onDone() after a save so the page reloads.
 // openLinkItem(ctx, { item, linked, onDone? }): merge a hand-made item into a ChemWorks item (sisLinkItem { id, cwKey }).
 import { h, openModal, toast } from '../../../ui.js';
@@ -11,6 +12,9 @@ const D = ASSIGN.dialog;
 export function openItemDialog(ctx, { item = null, settings = null, onDone = null } = {}) {
   const cats = ((settings || ctx.settings || {}).categories || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
   const form = item ? formFor(item) : emptyForm();
+  const linked = !!item && item.source === 'cw';
+  const imported = linked && Array.isArray(item.classIds) && item.classIds.length > 0;
+  const ecOn = !!(((settings || ctx.settings || {}).ec || {}).enabled);
   const touched = new Set();
   let busy = false;
   const uid = Math.random().toString(36).slice(2, 7);
@@ -30,6 +34,10 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
   const assigned = h('input', { type: 'date', class: 'input', id: id('assigned'), value: form.assignedAt, dataset: { testid: 'sis-item-assigned' }, on: { change: () => { form.assignedAt = assigned.value; touched.add('order'); sync(); } } });
   const due = h('input', { type: 'date', class: 'input', id: id('due'), value: form.dueAt, 'aria-describedby': id('order-err'), dataset: { testid: 'sis-item-due' }, on: { change: () => { form.dueAt = due.value; touched.add('order'); sync(); } } });
   const released = h('input', { type: 'checkbox', role: 'switch', checked: form.released, 'aria-describedby': id('released-hint'), dataset: { testid: 'sis-item-released' }, on: { change: () => { form.released = released.checked; } } });
+  const ecHint = h('span', { class: 'field__hint', id: id('ec-hint') });
+  const ecBox = h('input', { type: 'checkbox', role: 'switch', checked: form.ecCounts, 'aria-describedby': id('ec-hint'), dataset: { testid: 'sis-item-ec' }, on: { change: () => { form.ecCounts = ecBox.checked; } } });
+  const paintEc = () => { const zero = !(Number(String(form.points).trim()) > 0); ecBox.disabled = zero; ecHint.textContent = zero ? D.ecCountsZero : D.ecCountsHint; };
+  if (linked) for (const el of imported ? [title, points, released] : [title, points, assigned, due, released]) el.disabled = true;
 
   const field = (key, label, control, extra = []) => h('div', { class: 'field' }, h('label', { class: 'field__label', for: id(key) }, label), control, ...extra);
   const cancel = h('button', { type: 'button', class: 'btn btn--ghost', dataset: { testid: 'sis-item-cancel' }, on: { click: () => modal.close() } }, D.cancel);
@@ -42,11 +50,14 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
     h('div', { class: 'sis-itemdlg__dates' }, field('assigned', `${D.assigned} (${D.optional})`, assigned), field('due', `${D.due} (${D.optional})`, due)),
     errs.order,
     h('div', { class: 'field' }, h('label', { class: 'switch' }, released, h('span', {}, D.released)), h('span', { class: 'field__hint', id: id('released-hint') }, D.releasedHint)),
+    ecOn ? h('div', { class: 'field', dataset: { testid: 'sis-item-ec-field' } }, h('label', { class: 'switch' }, ecBox, h('span', {}, D.ecCounts)), ecHint) : null,
+    linked ? h('p', { class: 'field__hint sis-itemdlg__note', dataset: { testid: 'sis-item-linkednote' } }, imported ? D.importedNote : D.linkedNote) : null,
     item ? null : h('p', { class: 'field__hint sis-itemdlg__note', dataset: { testid: 'sis-item-linknote' } }, D.linkNote),
     formErr,
     h('div', { class: 'modal__actions' }, cancel, save));
 
   function sync(showAll = false) {
+    paintEc();
     const v = validateForm(form);
     const show = (k) => (showAll || touched.has(k) || (k === 'order' && touched.has('order'))) && v.errors[k];
     for (const k of ['title', 'points', 'order']) errs[k].textContent = show(k) ? D.errors[v.errors[k]] : '';
@@ -62,7 +73,7 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
   async function submit() {
     if (busy) return;
     const v = sync(true);
-    if (!v.ok) {
+    if (!v.ok && !linked) {
       const first = v.errors.title ? title : v.errors.points ? points : due;
       first.focus();
       return;
@@ -84,7 +95,7 @@ export function openItemDialog(ctx, { item = null, settings = null, onDone = nul
   const modal = openModal({ title: item ? D.editTitle : D.addTitle, body, actions: [], testid: 'sis-item-dialog' });
   modal.el.classList.add('sis-item-modal');
   sync();
-  requestAnimationFrame(() => requestAnimationFrame(() => title.focus()));
+  requestAnimationFrame(() => requestAnimationFrame(() => (linked ? category : title).focus()));
   return modal;
 }
 

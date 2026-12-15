@@ -254,6 +254,12 @@ The existing triggers `pruneSheets` (daily), `publishDueClassroomWork` (hourly) 
 
 **Rollback:** redeploy the previous Code.gs version and revert the site commit. New sheets stay but are ignored. Remove the two new triggers from **Triggers** if you roll back, so they do not fail every hour.
 
+### Upgrading to 9.1 (extra credit)
+
+The 9.1 site needs Apps Script **9.1.0**. Paste the new `Code.gs`, `Sis.gs` and `SisGrade.gs` (or run `npm run gas:push`), then **Deploy > Manage deployments > Edit > New version**. No new triggers or permissions. New columns (`ecJson` on SisGradebooks, `ecSkip` and `classIds` on SisItems) and a `SisEc` sheet are added by themselves on first use. Extra credit stays off until a teacher turns it on in ChemSIS **Setup**.
+
+**Rollback:** redeploy 9.0.0 and revert the site commit; the new column and sheet are ignored.
+
 ### Upgrading to 9.0 (ChemSIS)
 
 The 9.0 site needs Apps Script **9.0.0**. Apps Script is now **three files** that share one project: `Code.gs`, `Sis.gs` and `SisGrade.gs`.

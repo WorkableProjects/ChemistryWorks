@@ -61,7 +61,8 @@ export function seed(g, { students = true } = {}) {
       subs.push({
         Timestamp: r.submittedAt, 'Submission ID': `sub-${id}-${r.itemId}-${r.email}`, 'Student Name': name, 'Student Email': r.email, 'Test Code': it.cwKey, 'Test Title': it.title,
         'Score Achieved': r.cwPoints, 'Total Score': total, 'Percentage (%)': total ? r.cwPoints / total * 100 : 0,
-        'Detailed Responses (JSON)': JSON.stringify(rs.q.map(([questionId, pointsEarned, pointsPossible]) => ({ questionId, pointsEarned, pointsPossible }))),
+        // `answered`: every question that earned points, plus every other blank-scored one (so Completion % varies for extra credit).
+        'Detailed Responses (JSON)': JSON.stringify(rs.q.map(([questionId, pointsEarned, pointsPossible], i) => ({ questionId, pointsEarned, pointsPossible, answered: pointsEarned > 0 || i % 2 === 0 }))),
         Status: released || !r.late ? 'Graded' : 'Auto-graded', 'Final Score': r.cwPoints, 'Final Percentage (%)': total ? r.cwPoints / total * 100 : 0,
         'Teacher Note': rs.teacherNote, 'Released At': released ? r.submittedAt : '', Late: r.late ? true : '',
         'Drawn Questions': F.tests.find((t) => t.code === it.cwKey).sections.some((s) => s.pool) ? JSON.stringify(rs.drawn) : '', Class: id, 'Assignment ID': '' });

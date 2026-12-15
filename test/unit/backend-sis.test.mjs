@@ -40,7 +40,7 @@ test('SIS sheets are created on first use with the contract headers', () => {
     if (name === 'SisScores' || name === 'SisGradebooks' || name === 'SisAudit') g.ctx.getSheet_(name, g.run(head));
     assert.deepEqual(plain(g.sheets.get(name).rows[0]), plain(g.run(head)), name);
   }
-  assert.deepEqual(plain(g.run('SIS_ITEMS_HEADERS')), ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt']);
+  assert.deepEqual(plain(g.run('SIS_ITEMS_HEADERS')), ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source', 'cwKey', 'released', 'createdBy', 'createdAt', 'ecSkip', 'classIds']);
 });
 
 test('upgrade on first use: a short older SisScores header row gets the missing columns', () => {
@@ -214,7 +214,10 @@ test('student sees only their own record (matches the fixture student variant, a
     fx.classes.forEach((fc, i) => {
       const c = r.classes[i];
       assert.deepEqual(c.class, fc.class);
-      assert.deepEqual(c.settings, fc.settings);
+      const { ec, ...settings } = c.settings;
+      assert.deepEqual(settings, fc.settings);
+      assert.deepEqual(ec, { enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true }, 'EC config only, no eligible list');
+      assert.deepEqual(c.ec, { enabled: false });
       assert.deepEqual(c.items, fc.items);
       assert.deepEqual(c.scores, fc.scores);
       assert.deepEqual(c.accommodations, fc.accommodations);

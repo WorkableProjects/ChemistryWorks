@@ -90,6 +90,7 @@ export const BULK = Object.freeze({
     manual: 'Added by hand',
     needsCategory: 'Needs category',
     notReleased: 'Not released',
+    noEc: 'No extra credit',
     noDue: 'No due date',
     counts: Object.freeze({ scored: 'Scored', missing: 'Missing', notturnedin: 'Not turned in', excused: 'Excused' }),
     countsLabel: (c) => `${c.scored} scored, ${c.missing} missing, ${c.notturnedin} not turned in, ${c.excused} excused`,

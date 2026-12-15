@@ -214,7 +214,7 @@ async function scenes(theme, width) {
   {
     const s = await session();
     try {
-      s.serveTest('DEMOV5', JSON.parse(fs.readFileSync('data/tests/DEMOV5.json', 'utf8')));
+      s.serveTest('DEMOV5', JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV5.json', 'utf8')));
       await run('landing', async () => { await s.page.goto(s.url + '/'); await s.page.locator(tid('demo-name')).waitFor(); await check(s.page, 'landing'); });
       await run('home', async () => { await signIn(s.page); await s.page.locator(tid('home')).waitFor(); await check(s.page, 'home'); });
       await run('profile', async () => { await s.page.goto(s.url + '/?view=profile'); await s.page.locator(tid('profile')).waitFor(); await check(s.page, 'profile'); });

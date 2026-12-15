@@ -372,6 +372,14 @@
    The page itself is paper: ink on paper in light and dark, letter bands as text. Print rules for the same markup are in css/print.css. */
 .sis-reports { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .sis-rpt__builder { display: grid; gap: var(--space-4); }
+/* The preview is a letter-size page (8.5in): when the panel can't fit the builder beside a whole page, the builder goes on top so the page is
+   never cut off on the right (9.1). */
+.sis-rpt-panel { container-type: inline-size; min-width: 0; }
+@container (max-width: 1280px) {
+  .sis-reports { grid-template-columns: minmax(0, 1fr); }
+  .sis-rpt__builder { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+  .sis-rpt__builder > .sis-rpt__title, .sis-rpt__builder > p { grid-column: 1 / -1; }
+}
 .sis-rpt__title { font-size: var(--fs-lg); font-weight: var(--fw-strong); }
 .sis-rpt__field { display: grid; gap: var(--space-1); min-width: 0; }
 .sis-rpt__field[hidden] { display: none; }
@@ -524,11 +532,14 @@
 /* bulk */
 /* Assignments list and the "Grade in bulk" dialog. js/views/sis/pages/assignments.js, js/views/sis/bulk/. The dialog renders in #modal-root, outside .cs, so it uses the base tokens. */
 .sis-assign { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-.sis-assign__title { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-2); align-items: start; }
-.sis-assign__title > svg { margin-top: 2px; }
-.sis-assign__title > .cs-meta { grid-column: 2; }
-.sis-assign__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
-.sis-assign__counts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--fs-sm); color: var(--cs-text-2); }
+.sis-assign__title { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-2); row-gap: var(--space-1); align-items: start; }
+.sis-assign__title > svg { margin-top: 3px; }
+.sis-assign__name { font-weight: var(--fw-strong); line-height: 1.35; overflow-wrap: break-word; }
+.sis-assign__sub { grid-column: 2; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.sis-assign__sub .cs-meta { white-space: nowrap; }
+.sis-assign__ec { font-family: var(--cs-font-body); font-size: var(--fs-sm); color: var(--cs-text-2); white-space: nowrap; }
+/* Scores: a tidy two-by-two grid (Scored / Missing, Not turned in / Excused) instead of four stacked lines. */
+.sis-assign__counts { display: grid; grid-template-columns: repeat(2, max-content); gap: var(--space-1) var(--space-4); font-size: var(--fs-sm); color: var(--cs-text-2); }
 .sis-assign__count { white-space: nowrap; }
 .sis-assigncard { display: grid; gap: var(--space-3); padding: var(--space-4); }
 .sis-assigncard .cs-btn { justify-self: start; }
@@ -600,3 +611,20 @@
    break-word still wraps a word too long for its line but keeps whole words when sizing columns. */
 .sis-shell table, .sis-student table, .sis-assign__name { overflow-wrap: break-word; }
 .sis-grid__table { overflow-wrap: normal; }
+
+/* extra credit (9.1): shared pieces (profiles) and the report blocks */
+.sis-ec__head { display: grid; gap: var(--space-1); }
+.sis-ec__value { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.sis-ec__num { font-family: var(--font-display); font-size: var(--fs-xl, 1.5rem); font-weight: var(--fw-strong); color: var(--text); }
+.sis-ec__final { margin: 0; font-weight: var(--fw-medium); }
+.sis-ec__badge--manual { border-style: dashed; }
+.sis-ec__badges { display: inline-flex; gap: var(--space-1); flex-wrap: wrap; }
+.sis-ec__table td[data-qualifies="true"] { font-weight: var(--fw-strong); }
+.sis-ec__controls { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.sis-ec__field { display: grid; gap: var(--space-1); max-width: 28rem; }
+.sis-ec__num-input { max-width: 9rem; }
+.sis-ec__btns { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.sis-report__ec { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 0.5pt solid var(--print-ink); break-inside: avoid; }
+.sis-report__ectitle { margin: 0 0 var(--space-1); font-family: var(--font-display); font-size: 11pt; font-weight: var(--fw-strong); }
+.sis-rpt__mode { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.sis-rpt__legend { font-weight: var(--fw-strong); padding: 0; margin-bottom: var(--space-1); }

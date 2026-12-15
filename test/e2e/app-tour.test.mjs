@@ -84,7 +84,7 @@ test('admin: tabs, every v4 question type in the builder picker, version-check n
 
 for (const code of ['DEMOV4A', 'DEMOV4B', 'DEMOV4C']) {
   test(`${code} opens in the runner with a widget for every question`, () => withSession(env, {}, async (s) => {
-    s.serveTest(code, JSON.parse(fs.readFileSync(`data/tests/${code}.json`, 'utf8')));
+    s.serveTest(code, JSON.parse(fs.readFileSync(`test/fixtures/demo/${code}.json`, 'utf8')));
     s.onGas = (b) => (b.action === 'getStudentStatus' ? { result: 'success', submitted: false, blocking: false, attempts: 0, latest: null, others: [] } : null);
     await startTest(s, code);
     await s.page.locator(tid('question-card')).first().waitFor();

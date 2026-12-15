@@ -8,6 +8,7 @@ import { COPY } from '../copy.js';
 import { shortDay } from '../route.js';
 import { SETUP } from './copy.js';
 import { weightBar } from './weightbar.js';
+import { ecCard } from './ec-card.js';
 import {
   GROUPS, toDraft, normalize, newCategory, move, canMove, setGroup, weightStatus, namesOk, toPayload, weightChanges, fmtHund, fmtHundShort,
   validateTerms, snapshot, changeCount,
@@ -25,6 +26,7 @@ export async function mount(root, ctx) {
   root.replaceChildren(wrap);
   const uses = new Map(); // categoryId -> assignments using it
   let saved = null; // { cats, terms, term, missingZero } as last loaded or saved
+  let ecSettings = null, ecItems = []; // the Extra credit card saves on its own (sisSaveEc)
   let draft = null;
   let busy = false, statusMsg = '', statusKind = '';
   let pendingFocus = null; // () => void run after the next category repaint
@@ -45,6 +47,7 @@ export async function mount(root, ctx) {
     for (const i of it.items || []) if (i.categoryId) uses.set(i.categoryId, (uses.get(i.categoryId) || 0) + 1);
     saved = fromSettings(s.settings);
     draft = copyState(saved);
+    ecSettings = s.settings; ecItems = it.items || [];
     statusMsg = ''; statusKind = '';
     ctx.setHeader({ title: SETUP.title, meta: SETUP.meta, actions: [] });
     build();
@@ -226,7 +229,8 @@ export async function mount(root, ctx) {
   function build() {
     const catCard = card('categories', h('div', { class: 'sis-setup__meter' }, bar.el, h('div', { class: 'sis-setup__totalrow' }, h('span', { class: 'cs-meta' }, SETUP.meter.totalLabel), bar.total), weightMsg), catHost);
     const footer = h('div', { class: 'sis-setup__footer', dataset: { testid: 'sis-setup-footer' } }, h('div', { class: 'sis-setup__footmsg' }, status, why), h('div', { class: 'sis-setup__footbtns' }, discardBtn, saveBtn));
-    wrap.replaceChildren(catCard, termCard(), rulesCard(), footer);
+    const ec = ecCard({ settings: ecSettings, items: ecItems, api: ctx.api, onSaved: (st) => { ecSettings = st; } });
+    wrap.replaceChildren(catCard, termCard(), rulesCard(), ec, footer);
     paintCats();
     refresh();
   }

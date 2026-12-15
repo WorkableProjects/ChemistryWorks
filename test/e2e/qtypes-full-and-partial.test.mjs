@@ -9,7 +9,7 @@ before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
 const NOT = { result: 'success', submitted: false, blocking: false, attempts: 0, latest: null, others: [] };
-const DEMO = JSON.parse(fs.readFileSync('data/tests/DEMOV4B.json', 'utf8'));
+const DEMO = JSON.parse(fs.readFileSync('test/fixtures/demo/DEMOV4B.json', 'utf8'));
 const session = async (opts = {}) => {
   const s = await newSession(env, { ...opts });
   s.onGas = (b) => (b.action === 'getStudentStatus' ? NOT : null);
