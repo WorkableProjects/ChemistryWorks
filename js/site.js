@@ -20,12 +20,12 @@
   }
 
   document.querySelectorAll('.site-hero__pause').forEach((btn) => {
-    const hero = btn.closest('.site-hero');
+    const hero = btn.closest('[data-pausable]');
     btn.addEventListener('click', () => {
       const paused = !hero.hasAttribute('data-paused');
       hero.toggleAttribute('data-paused', paused);
       btn.setAttribute('aria-pressed', String(paused));
-      btn.setAttribute('aria-label', paused ? 'Play the flask animation' : 'Pause the flask animation');
+      btn.setAttribute('aria-label', (paused ? 'Play' : 'Pause') + btn.getAttribute('aria-label').replace(/^(Play|Pause)/, ''));
       btn.querySelector('[data-icon="pause"]')?.toggleAttribute('hidden', paused);
       btn.querySelector('[data-icon="play"]')?.toggleAttribute('hidden', !paused);
     });
