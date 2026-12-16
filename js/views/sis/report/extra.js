@@ -8,6 +8,7 @@ import { ymd } from '../../../lib/sis/terms.js';
 import { REPORT, REPORTS, slug } from './copy.js';
 import { shortDate } from './model.js';
 import { ecForStudent, finalWithEc, formatEc, normalizeEc } from '../../../lib/sis/ec.js';
+import { rat } from '../../../lib/sis/scale.js';
 import { computeGrade } from '../../../lib/sis/grade.js';
 import { engineInput } from '../profile/model.js';
 import { EC, ruleText } from '../parts/ec-copy.js';
@@ -77,17 +78,31 @@ function tutoringSection(rec) {
   return { kind: 'tutoring', rows };
 }
 
-/** Every student's EC (and final grade) in one class record; null when EC is off. Same engine as the profile and the backend. */
-export function ecRows(rec) {
+/** The Minimum choices of the Extra credit report: 0 up to the cap, in the config's steps (0.5 when rounding is off). */
+export function ecMinOptions(ec) {
+  const cfg = normalizeEc(ec);
+  const step = cfg.step || 0.5;
+  const out = [];
+  for (let k = 0; k * step <= cfg.max + 1e-9 && out.length < 41; k++) out.push(Number((k * step).toPrecision(12)));
+  return out;
+}
+
+/**
+ * Every student's EC (and final grade) in one class record; null when EC is off. Same engine as the profile and the backend.
+ * `min` (Extra credit report only): EC under it counts as 0 in this report, and the student's row says so.
+ */
+export function ecRows(rec, { min = 0 } = {}) {
   const cfg = normalizeEc(rec.settings && rec.settings.ec);
   if (!cfg.enabled) return null;
   return (rec.students || []).map((s) => {
-    const res = ecForStudent(rec, s.email);
+    const raw = ecForStudent(rec, s.email);
+    const below = min > 0 && !raw.excluded && raw.ec !== null && raw.ec < min - 1e-9;
+    const res = below ? { ...raw, ec: 0, exact: rat(0n), display: formatEc(0) } : raw;
     let course = null;
     try { const g = computeGrade(engineInput(rec, s.email)); course = g.empty ? null : g; } catch { course = null; }
     const fin = course ? finalWithEc(course.exact, res) : null;
-    const note = res.excluded ? EC.excluded : [res.manual && EC.manual, res.adjust && `${EC.adjusted} ${res.adjust > 0 ? '+' : '−'}${String(Math.abs(res.adjust))}`].filter(Boolean).join(', ');
-    return { name: s.name || s.email, email: s.email, res, ec: res.ec, ecText: res.display, qualifying: EC.qualifying(res.qualifying, res.required),
+    const note = res.excluded ? EC.excluded : [below && EC.belowMin(formatEc(min)), res.manual && EC.manual, res.adjust && `${EC.adjusted} ${res.adjust > 0 ? '+' : '−'}${String(Math.abs(res.adjust))}`].filter(Boolean).join(', ');
+    return { name: s.name || s.email, email: s.email, res, below, earnedText: raw.display, ec: res.ec, ecText: res.display, qualifying: EC.qualifying(res.qualifying, res.required),
       stillNeeded: res.excluded || res.manual ? REPORT.dash : String(res.stillNeeded), note,
       course: course ? `${course.display} ${course.letter}` : REPORT.dash, final: fin ? `${fin.display} ${fin.letter}` : REPORT.dash,
       coursePercent: course ? course.percent : null, finalPercent: fin ? fin.percent : null, finalLetter: fin ? fin.letter : '' };
@@ -102,16 +117,17 @@ function ecSummary(rows) {
   return REPORTS.ec.footer(earning, rows.length, avg === null ? REPORT.dash : formatEc(avg));
 }
 
-function ecSection(rec) {
-  const rows = ecRows(rec);
+function ecSection(rec, { ecMin = 0 } = {}) {
+  const rows = ecRows(rec, { min: ecMin });
   const cfg = normalizeEc(rec.settings && rec.settings.ec);
-  return { kind: 'ec', off: !rows, rows: rows || [], rule: rows ? ruleText(cfg) : '' };
+  return { kind: 'ec', off: !rows, rows: rows || [], min: ecMin, below: (rows || []).filter((r) => r.below).length,
+    rule: rows ? [ruleText(cfg), cfg.step ? REPORTS.ec.stepRule(String(cfg.step)) : ''].filter(Boolean).join(' ') : '' };
 }
 
 const BUILD = { missing: missingSection, distribution: distributionSection, tutoring: tutoringSection, ec: ecSection };
 
 /** @param records  sisGetClass replies (success), one per class.  @returns the report model. */
-export function buildExtra(kind, records, { allClasses = false, ecMode = 'progress' } = {}) {
+export function buildExtra(kind, records, { allClasses = false, ecMode = 'progress', ecMin = 0 } = {}) {
   const make = BUILD[kind];
   if (!make) throw new Error(`Unknown report ${kind}`);
   const recs = records.slice().sort((a, b) => String(a.class.name).localeCompare(String(b.class.name)) || String(a.class.period).localeCompare(String(b.class.period)));
@@ -120,10 +136,10 @@ export function buildExtra(kind, records, { allClasses = false, ecMode = 'progre
   const mode = EC_MODES.includes(ecMode) ? ecMode : 'progress';
   const copy = kind === 'ec' ? { ...REPORTS.ec, title: REPORTS.ec.titleFor(mode), slug: `${REPORTS.ec.slug}-${mode}` } : REPORTS[kind];
   return {
-    kind, allClasses, copy, ecMode: mode,
+    kind, allClasses, copy, ecMode: mode, ecMin: Number(ecMin) || 0,
     header: { generatedAt: when, term: first && first.term ? first.term.label : '' },
     sections: recs.map((rec) => {
-      const sec = { classId: rec.class.id, className: rec.class.name, period: rec.class.period, ...make(rec) };
+      const sec = { classId: rec.class.id, className: rec.class.name, period: rec.class.period, ...make(rec, { ecMin: Number(ecMin) || 0 }) };
       // "Show extra credit status at the bottom of reports": the class reports end with each student's EC status.
       const cfg = normalizeEc(rec.settings && rec.settings.ec);
       if (kind !== 'ec' && cfg.enabled && cfg.onReports) {
@@ -150,7 +166,8 @@ function ecBodyHtml(sec, report) {
   const cell = (r, k) => ({ student: r.name, qualifying: r.qualifying, credit: r.ecText, needed: r.stillNeeded, course: r.course, final: r.final, note: r.note })[k];
   const body = sec.rows.length ? sec.rows.map((r) => `<tr data-email="${esc(r.email)}">${cols.map(([k, cl], i) => (i === 0 ? `<th scope="row" class="sis-report__name">${esc(r.name)}</th>`
     : `<td${cl ? ` class="${cl}"` : ''}>${esc(k === 'note' ? cell(r, k) : dashed(cell(r, k)))}</td>`)).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}">${esc(C.none)}</td></tr>`;
-  return `<p class="sis-report__lede">${esc(fin ? C.leadFinal : C.leadProgress)}</p>`
+  const minLine = sec.min > 0 ? `<p class="sis-report__lede" data-testid="sis-report-ec-min">${esc(C.minLine(formatEc(sec.min), sec.below))}</p>` : '';
+  return `<p class="sis-report__lede">${esc(fin ? C.leadFinal : C.leadProgress)}</p>${minLine}`
     + `<table class="sis-report__table sis-report__table--summary" data-testid="sis-report-ec" data-mode="${esc(report.ecMode)}"><caption class="sr-only">${esc(C.title)}</caption>`
     + '<colgroup><col style="width:30%"><col style="width:13%"><col style="width:14%"><col style="width:14%"><col style="width:16%"><col style="width:13%"></colgroup>'
     + `<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><p class="sis-report__notes">${esc(sec.rule)}</p>`;

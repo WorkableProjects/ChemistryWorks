@@ -1,7 +1,7 @@
 // Effort-based extra credit (js/lib/sis/ec.js): the formula, its edge cases, exclusion and the manual override.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcEC, formatEc, ecResult, finalWithEc, normalizeEc, eligibleItems, ecForStudent } from '../../js/lib/sis/ec.js';
+import { calcEC, formatEc, ecResult, finalWithEc, normalizeEc, eligibleItems, ecForStudent, floorToStep } from '../../js/lib/sis/ec.js';
 import { rat } from '../../js/lib/sis/scale.js';
 
 const OPTS = { required: 8, threshold: 0.7, max: 2.0 };
@@ -56,9 +56,11 @@ test('full precision internally, 2 decimals for display', () => {
 });
 
 test('normalizeEc fills defaults and rejects bad values', () => {
-  assert.deepEqual(normalizeEc(null), { enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true });
-  const c = normalizeEc({ enabled: true, required: 0, threshold: 5, max: -1, onReports: false });
-  assert.deepEqual(c, { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: false });
+  assert.deepEqual(normalizeEc(null), { enabled: false, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true });
+  const c = normalizeEc({ enabled: true, required: 0, threshold: 5, max: -1, step: -1, onReports: false });
+  assert.deepEqual(c, { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: false });
+  assert.equal(normalizeEc({ step: 0 }).step, 0, '0 turns rounding off');
+  assert.equal(normalizeEc({ step: 0.25 }).step, 0.25);
 });
 
 const items = [
@@ -73,7 +75,7 @@ const rows = {
   i2: { status: 'scored', points: 9, questionCount: 10, answered: 10, pending: true },
   i3: { status: 'scored', points: 7 },
 };
-const cfg = { enabled: true, required: 3, threshold: 0.7, max: 2 };
+const cfg = { enabled: true, required: 3, threshold: 0.7, max: 2, step: 0 }; // step 0: these tests check the formula itself, unrounded
 
 test('every assignment worth points counts unless unchecked; read by due date (undated last); manual items count as one item', () => {
   assert.deepEqual(eligibleItems(items).map((i) => i.id), ['i1', 'i3', 'i2']);
@@ -120,4 +122,20 @@ test('adjustment: added on top of the earned EC, can go past the cap, never belo
   assert.equal(ecResult(cfg, items, (id) => rows[id], { adjust: -5 }).ec, 0);
   assert.equal(ecResult(cfg, items, (id) => rows[id], { override: 1, adjust: -0.25 }).display, '0.75%');
   assert.equal(ecResult(cfg, items, (id) => rows[id], { excluded: true, adjust: 1 }).ec, null);
+});
+
+test('the total counts in steps of 0.5, rounded down: 0 to 0.49 counts as 0', () => {
+  const half = { ...cfg, step: 0.5 };
+  const r = ecResult(half, items, (id) => rows[id]); // formula 1.33
+  assert.equal(r.unroundedDisplay, '1.33%'); assert.equal(r.display, '1.00%'); assert.equal(r.ec, 1); assert.equal(r.step, 0.5);
+  const cases = [[0.49, '0.00%'], [0.5, '0.50%'], [0.99, '0.50%'], [1, '1.00%'], [1.75, '1.50%'], [2, '2.00%'], [2.25, '2.00%']];
+  for (const [ov, want] of cases) assert.equal(ecResult(half, items, (id) => rows[id], { override: ov }).display, want, `manual ${ov}`);
+  // the manual +/- adjustment is added first, then the total is rounded down
+  assert.equal(ecResult(half, items, (id) => rows[id], { adjust: 0.25 }).display, '1.50%'); // 1.33 + 0.25 = 1.58
+  assert.equal(ecResult(half, items, (id) => rows[id], { override: 1.75, adjust: 0.5 }).display, '2.00%'); // 2.25
+  assert.equal(ecResult(half, items, (id) => rows[id], { adjust: -1 }).display, '0.00%'); // 0.33
+  // 8 required: 0.25 per qualifying assignment, so 1 of 8 earns nothing until a second one counts
+  assert.deepEqual([1, 2, 3, 7].map((q) => formatEc(floorToStep(rat(BigInt(q), 4n), 0.5))), ['0.00%', '0.50%', '0.50%', '1.50%']);
+  assert.equal(finalWithEc(rat(8841n, 100n), r).display, '89.41%');
+  assert.deepEqual(floorToStep(rat(7n, 3n), 0), rat(7n, 3n), 'step 0 leaves it alone');
 });

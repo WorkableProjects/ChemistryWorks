@@ -9,7 +9,7 @@ import { computeGrade } from '../../js/lib/sis/grade.js';
 import { engineInput } from '../../js/views/sis/profile/model.js';
 
 const P2 = CLASS_IDS[0];
-const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true };
+const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true };
 const enable = (g, ec = ON) => g.staff({ action: 'sisSaveEc', ec });
 
 test('EC is off by default and adds nothing to the record', () => {
@@ -24,6 +24,8 @@ test('sisSaveEc validates and stores the config; tutors may save, viewers may no
   assert.equal(enable(g, { ...ON, required: 0 }).error, 'bad_ec');
   assert.equal(enable(g, { ...ON, threshold: 1.5 }).error, 'bad_ec');
   assert.equal(enable(g, { ...ON, max: 0 }).error, 'bad_ec');
+  assert.equal(enable(g, { ...ON, step: -1 }).error, 'bad_ec');
+  assert.equal(enable(g, { ...ON, step: 0 }).result, 'success', '0 turns rounding off');
   assert.equal(g.staff({ action: 'sisSaveEc' }).error, 'bad_request');
   const r = enable(g);
   assert.equal(r.result, 'success');
@@ -94,7 +96,7 @@ test('exclude and manual override per student; the override needs a reason and i
   assert.equal(g.staff({ action: 'sisSaveEcStudent', email: b, excluded: true }).result, 'success');
   const rec = g.staff({ action: 'sisGetClass', classId: P2 });
   assert.deepEqual({ ...rec.students.find((s) => s.email === a).ec, updatedAt: '' }, { excluded: false, override: 1.25, adjust: 0, reason: 'Make-up work', updatedBy: 'ADMIN_KEY', updatedAt: '' });
-  assert.equal(rec.results[a].ec.manual, true); assert.equal(rec.results[a].ec.display, '1.25%');
+  assert.equal(rec.results[a].ec.manual, true); assert.equal(rec.results[a].ec.display, '1.00%', 'manual 1.25 counts as 1.00 (steps of 0.5, rounded down)');
   assert.equal(rec.results[b].ec.excluded, true); assert.equal(rec.results[b].ec.ec, null); assert.equal(rec.results[b].final, null);
   // clearing
   assert.equal(g.staff({ action: 'sisSaveEcStudent', email: a, override: null }).result, 'success');
@@ -115,7 +117,8 @@ test('a +/- adjustment adds to (or takes from) the earned EC; needs a reason; ne
   let r = g.staff({ action: 'sisGetClass', classId: P2 });
   assert.equal(r.results[email].ec.adjust, 0.5);
   assert.equal(r.results[email].ec.earned, earned);
-  assert.ok(Math.abs(r.results[email].ec.ec - (earned + 0.5)) < 1e-9);
+  assert.ok(Math.abs(r.results[email].ec.unrounded - (earned + 0.5)) < 1e-9);
+  assert.equal(r.results[email].ec.ec, Math.floor((earned + 0.5) * 2 + 1e-9) / 2, 'the total counts in steps of 0.5, rounded down');
   assert.deepEqual(plain(r.results[email].ec), plain(ecPlain(ecForStudent(r, email))), 'same as the JS engine');
   const mine = g.as(email, { action: 'sisMyRecord' }).classes[0].ec;
   assert.equal(mine.adjust, 0.5); assert.equal(mine.display, r.results[email].ec.display);
@@ -125,7 +128,7 @@ test('a +/- adjustment adds to (or takes from) the earned EC; needs a reason; ne
   // with a manual amount the adjustment goes on top of it
   g.staff({ action: 'sisSaveEcStudent', email, override: 1, adjust: 0.25, reason: 'Both' });
   r = g.staff({ action: 'sisGetClass', classId: P2 });
-  assert.equal(r.results[email].ec.display, '1.25%'); assert.equal(r.results[email].ec.manual, true);
+  assert.equal(r.results[email].ec.display, '1.00%'); assert.equal(r.results[email].ec.unroundedDisplay, '1.25%'); assert.equal(r.results[email].ec.manual, true);
 });
 
 test('student record: own EC only, no reason, no eligible list, no other students', () => {

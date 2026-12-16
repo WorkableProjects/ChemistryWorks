@@ -12,6 +12,8 @@ export const EC = Object.freeze({
   manual: 'Manual',
   adjusted: 'Adjusted',
   adjustLine: (earned, adj, total) => `Earned ${earned} ${adj < 0 ? '−' : '+'} ${String(Math.abs(adj))} teacher adjustment = ${total}`,
+  stepLine: (total, counts, step) => `${total} counts as ${counts} (extra credit counts in steps of ${step}, rounded down).`,
+  belowMin: (min) => `Below the ${min} minimum`,
   manualLong: 'Set by the teacher (manual)',
   excluded: 'Excluded',
   excludedLong: "Excluded from extra credit. It isn't calculated for this student.",

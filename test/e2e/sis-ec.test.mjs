@@ -17,7 +17,7 @@ const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe
 const NOW = new Date('2026-12-12T12:00:00-08:00');
 const P2 = 'cl_fx0002';
 const ADA = 'student01.p2@example.test';
-const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true };
+const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true };
 const SHOTS = process.env.EC_SHOTS || ''; // a folder: save screenshots there for a person to look at
 
 async function staffSession(g = makeSisGas()) {
@@ -64,7 +64,7 @@ test('Setup: turn extra credit on, set R / threshold / cap, save', async () => {
     await card.locator(tid('sis-ec-save')).click();
     await card.locator(tid('sis-ec-status')).filter({ hasText: 'Extra credit saved.' }).waitFor();
     const saved = s.sis.calls.find((c) => c.action === 'sisSaveEc');
-    assert.deepEqual(saved.ec, { enabled: true, required: 8, threshold: 0.7, max: 2, onReports: true });
+    assert.deepEqual(saved.ec, { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true });
     assert.equal(s.sis.g.staff({ action: 'sisGetSettings' }).settings.ec.enabled, true);
     assert.deepEqual(clean(s.errors), []);
   } finally { await s.close(); }
@@ -138,13 +138,14 @@ test('Staff profile: EC value, qualifying assignments, final grade; exclude and 
     await sec.locator(tid('sis-ec-reason')).fill('Make-up packet');
     await sec.locator(tid('sis-ec-save')).click();
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-manual')}`).waitFor();
-    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '1.75%');
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '1.50%', 'manual 1.75 counts as 1.50 (steps of 0.5)');
+    assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-step-line')}`).textContent(), /^1\.75% counts as 1\.50% \(extra credit counts in steps of 0\.5, rounded down\)\.$/);
     assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-why')}`).textContent(), /Make-up packet/);
     // a +/- adjustment on top of the manual value
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjust')}`).fill('0.5');
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-save')}`).click();
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjusted')}`).waitFor();
-    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '2.25%');
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '2.00%');
     assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjust-line')}`).textContent(), /^Earned 1\.75% \+ 0\.5 teacher adjustment = 2\.25%$/);
     // exclude
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-exclude')}`).check();
@@ -189,6 +190,12 @@ test('Extra credit report: Progress and Final versions, CSV; other reports end w
     assert.equal(new URL(s.page.url()).searchParams.get('ecmode'), 'final');
     assert.deepEqual(await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')} thead th`).allTextContents(), ['Student', '# Qualifying / R', 'Credit Earned (%)', 'Course grade', 'Final with EC', 'Note']);
     await shot(s, 'teacher-report-ec-final');
+    // Minimum 1: EC under 1 counts as 0 in the report, and the row says so
+    assert.deepEqual(await s.page.locator(`${tid('sis-rpt-ecmin')} option`).allTextContents(), ['None', '0.50%', '1.00%', '1.50%', '2.00%']);
+    await s.page.locator(tid('sis-rpt-ecmin')).selectOption('1');
+    await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec-min')}`).waitFor();
+    assert.equal(new URL(s.page.url()).searchParams.get('ecmin'), '1');
+    assert.ok(await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')} tbody td`).filter({ hasText: /Below the 1\.00% minimum/ }).count() > 0);
     const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.locator(tid('sis-rpt-csv')).click()]);
     assert.match(dl.suggestedFilename(), /^chemsis-extra-credit-final-/);
     const csv = fs.readFileSync(await dl.path(), 'utf8');

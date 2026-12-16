@@ -189,21 +189,30 @@ function sisComputeGrade_(input) {
 //   EC = MIN( max , max × (1 ÷ R) × Σᵢ₌₁ᴿ [ (Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold) ] )
 // ---------------------------------------------------------------------------
 
-var SIS_EC_DEFAULTS_ = { enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true };
+var SIS_EC_DEFAULTS_ = { enabled: false, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true };
 var SIS_EC_EPS_ = 1e-9;
 
 function sisEcNum_(v, d) { var n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : d; }
 
 function sisNormalizeEc_(raw) {
   var r = raw && typeof raw === 'object' ? raw : {}, D = SIS_EC_DEFAULTS_;
-  var required = Math.floor(sisEcNum_(r.required, D.required)), threshold = sisEcNum_(r.threshold, D.threshold), max = sisEcNum_(r.max, D.max);
+  var required = Math.floor(sisEcNum_(r.required, D.required)), threshold = sisEcNum_(r.threshold, D.threshold), max = sisEcNum_(r.max, D.max), step = sisEcNum_(r.step, D.step);
   return {
     enabled: r.enabled === true,
     required: required >= 1 && required <= 50 ? required : D.required,
     threshold: threshold > 0 && threshold <= 1 ? threshold : D.threshold,
     max: max > 0 && max <= 10 ? max : D.max,
+    step: step === 0 || (step >= 0.01 && step <= 10) ? step : D.step, // 0 = no rounding
     onReports: r.onReports !== false
   };
+}
+
+// Round a non-negative rational DOWN to a multiple of step (0 = leave it). Mirror of floorToStep in js/lib/sis/ec.js.
+function sisFloorToStep_(x, step) {
+  if (!step) return x;
+  var s = sisToRat_(step);
+  var k = (x.n * s.d) / (x.d * s.n);
+  return sisRat_(k * s.n, s.d);
 }
 
 function sisEcExact_(qualifying, required, max) {
@@ -279,16 +288,19 @@ function sisEcResult_(ec, items, rowOf, student) {
   var plain = function (e) { return e ? { n: String(e.n), d: String(e.d) } : null; };
   var ov = student.override;
   if (student.excluded) {
-    out.excluded = true; out.manual = false; out.adjust = 0; out.earned = null; out.earnedDisplay = '—'; out.ec = null; out.display = '—'; out.exact = null;
+    out.step = cfg.step; out.excluded = true; out.manual = false; out.adjust = 0; out.earned = null; out.earnedDisplay = '—'; out.unrounded = null; out.unroundedDisplay = '—';
+    out.ec = null; out.display = '—'; out.exact = null;
     return out;
   }
   var manual = ov !== null && ov !== undefined && ov !== '' && isFinite(Number(ov));
   var earned = manual ? sisToRat_(Number(ov)) : calc.exact;
   // The teacher's +/- adjustment is added on top of what was earned (formula or manual), never below 0 and not capped.
   var adj = isFinite(Number(student.adjust)) && student.adjust !== null && student.adjust !== '' ? Number(student.adjust) : 0;
-  var exact = earned;
-  if (adj !== 0) { var sum = sisRatAdd_(earned, sisToRat_(adj)); exact = sum.n < BigInt(0) ? sisRat_(0) : sum; }
-  out.excluded = false; out.manual = manual; out.adjust = adj; out.earned = Number(earned.n) / Number(earned.d); out.earnedDisplay = sisFormatEc_(earned);
+  var total = earned;
+  if (adj !== 0) { var sum = sisRatAdd_(earned, sisToRat_(adj)); total = sum.n < BigInt(0) ? sisRat_(0) : sum; }
+  var exact = sisFloorToStep_(total, cfg.step); // the total counts in whole steps only (0.5: 0.49 -> 0, 1.75 -> 1.5)
+  out.step = cfg.step; out.excluded = false; out.manual = manual; out.adjust = adj; out.earned = Number(earned.n) / Number(earned.d); out.earnedDisplay = sisFormatEc_(earned);
+  out.unrounded = Number(total.n) / Number(total.d); out.unroundedDisplay = sisFormatEc_(total);
   out.ec = Number(exact.n) / Number(exact.d); out.display = sisFormatEc_(exact); out.exact = plain(exact);
   return out;
 }
