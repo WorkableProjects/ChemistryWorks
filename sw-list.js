@@ -267,6 +267,7 @@ self.CW_SW = {
     "js/lib/study-plan.js",
     "js/lib/submit.js",
     "js/lib/sw-register.js",
+    "js/lib/swr-cache.js",
     "js/lib/sync.js",
     "js/lib/tag-stats.js",
     "js/lib/tags.js",

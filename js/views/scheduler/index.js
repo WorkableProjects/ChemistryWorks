@@ -4,6 +4,7 @@
 
 import { h, mount, icon } from '../../ui.js';
 import { csStudentCall } from '../../lib/api.js';
+import { readCache, writeCache } from '../../lib/swr-cache.js';
 import { pickTopic, topicMatches, noShowMessage, ATTENDANCE_LABEL } from '../../lib/cs-program.js';
 import { windowDays, hourRange, placement, offOn, fmtTime, fmtDay, fmtWhen, localDate, minutesBetween, inkFor } from '../../lib/cs-time.js';
 
@@ -105,11 +106,20 @@ export function render(root, ctx, params = {}) {
     mount(body, tab === 'week' ? weekView() : sessionsView());
   }
 
+  // Speed: paint the week this tab showed last (sessionStorage, per user) at once, then replace it with the fresh reply.
+  const weekKey = `csGetWeek:${ctx.user?.email || ''}`;
   async function load({ quiet = false } = {}) {
-    if (!quiet || !data) { data = null; paint(); }
+    if (!quiet || !data) {
+      const cached = !data && readCache(weekKey);
+      data = cached || null;
+      paint();
+      if (cached) body.setAttribute('aria-busy', 'true');
+    }
     const res = await call('csGetWeek');
     if (!alive) return;
-    data = res.ok ? res.data : { error: errText(res) };
+    body.removeAttribute('aria-busy');
+    if (res.ok) writeCache(weekKey, res.data);
+    data = res.ok ? res.data : (data && !data.error ? data : { error: errText(res) });
     paint();
   }
 

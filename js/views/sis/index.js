@@ -233,13 +233,16 @@ export function render(host, appCtx, params = {}) {
   // ----- bootstrap: settings, class list, grading period -----
   async function bootstrap() {
     frame.setState('loading');
-    const s = await api('sisGetSettings');
+    // Speed: settings and home don't depend on each other, so they go out together. The first page's code and, when the
+    // URL already names a class, its class record start loading at the same time; api() hands that reply to the page.
+    const first = state.page;
+    if (PAGE_LOADERS[first]) PAGE_LOADERS[first]().catch(() => {});
+    if (needsClass(first) && state.classId) api('sisGetClass', { classId: state.classId });
+    const [s, hm] = await Promise.all([api('sisGetSettings'), api('sisHome')]);
     if (!alive) return;
     if (s.result !== 'success') return failBoot(s);
     settings = s.settings;
     needs = Number(s.needsCategoryCount) || 0;
-    const hm = await api('sisHome');
-    if (!alive) return;
     if (hm.result !== 'success') return failBoot(hm);
     term = hm.term || s.term || null;
     classes = (hm.classes || []).map((c) => ({ id: c.id, name: c.name, period: c.period }));
