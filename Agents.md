@@ -2,12 +2,18 @@
 
 ## Agent Routing & Task Check (T3 Code)
 
-Before starting a task in **T3 Code**, briefly assess its scope, complexity, and likely workload, then ask how I want to route or run it. This is especially important for larger, multi-step, or high-volume tasks so I can preserve my usage limits across providers. Keep the check lightweight for small tasks; for larger tasks, recommend the best-fit route and briefly explain why. Do not silently switch providers or delegate substantial work before I choose.
+At the start of a task, briefly assess its reasoning depth, scope, and workload. For a small, bounded task, keep the check to one line and use the simplest suitable route. For substantial work, recommend a route and ask how I want to proceed before starting or delegating. Never silently switch providers or delegate significant work.
 
-- **Claude (Opus / Sonnet / Haiku):** Deep logic, multi-file architecture, and tricky refactors (or sub-agent delegation when helpful).
-- **Antigravity (Gemini 4 Hydrogen):** Broad repo audits, cross-file checks, and UI/frontend passes.
-- **Codex (GPT-6 Luna):** High-volume scaffolding, boilerplate, migrations, and unit tests.
-- **Copilot Auto:** Quick PR diffs, commit summaries, and second-pass reviews.
+Read efficiently: inspect only applicable instructions, use targeted search to locate relevant files, then read the smallest useful files or ranges and their direct callers/tests. Avoid dumping the repository or reading unrelated, generated, vendor, or lock files. Expand the search only to resolve a concrete gap; keep any handoff to key paths, decisions, and open questions. Prefer one capable agent over multiple agents, and delegate only independent work when parallelism is worth the extra context and coordination.
+
+Choose based on the work, not file count:
+
+- **Claude (Opus / Sonnet / Haiku):** Ambiguous or reasoning-heavy work, architecture, tricky dependencies, and refactors where correctness depends on connecting behavior across files.
+- **Antigravity (Gemini 4 Hydrogen):** Breadth and coverage: repo-wide audits, cross-file consistency checks, or visual/UI passes. Use when many independent areas need inspection, not just because a change touches several files.
+- **Codex (GPT-6 Luna):** Well-specified, repeatable, high-volume implementation such as scaffolding, boilerplate, migrations, and test generation; split into bounded chunks when that reduces context.
+- **Copilot Auto:** Small, bounded changes, quick PR diffs, commit summaries, and second-pass reviews; also a sensible default when the task is straightforward and doesn't need specialized depth or breadth.
+
+When more than one route fits, prefer the least costly route likely to finish correctly; do not assume the largest-context or most powerful agent is best.
 
 ## Releases and the changelog (required on every version bump)
 
