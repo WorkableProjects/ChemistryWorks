@@ -118,9 +118,11 @@ html.site, .site body { background: var(--ink-950); }
   .site-nav__row { grid-template-columns: 1fr auto; }
   .site-nav__links, .site-nav__login { display: none; }
   .site-nav__menu {
-    display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center;
+    display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; position: relative;
     border: 1px solid var(--ink-line-2); border-radius: var(--r-pill); background: transparent; color: var(--on-ink); cursor: pointer;
   }
+  /* 40 px to match the Book tutoring pill beside it; the invisible ring keeps a 44 px tap target. */
+  .site-nav__menu::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
   .site-nav[data-open] .site-nav__links {
     display: flex; flex-direction: column; position: fixed; inset: 72px 0 0; z-index: 49;
     padding: var(--s-5) var(--gutter); border: 0; border-radius: 0; background: var(--ink-950);

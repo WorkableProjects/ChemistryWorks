@@ -1,158 +1,88 @@
-# ChemSIS extra credit formula v2 (brainstorm, not built yet)
+# ChemSIS extra credit formula v2
 
-Status: proposal for review. Nothing in the app has changed. Building it needs the same change in `js/lib/sis/ec.js` and `apps-script/SisGrade.gs` (the parity test runs both), so it needs a **backend redeploy** and a minor version bump.
-
-## What's wrong with v1
-
-`EC = min(max, max × qualifying ÷ R)`: each of the first R assignments (by due date) is pass/fail. It passes only if completion ≥ 70% **and** score ≥ 70%.
-
-- **A cliff:** 69% on both earns nothing; 70% earns full credit for that assignment.
-- **It only counts passes.** It ignores how much a student did beyond the bar, lateness, and effort like tutoring.
-- **It only reads the first R assignments**, so work after the 8th never counts.
-- **Fuzzy scope:** every assignment counts unless unticked, instead of the ones the teacher marks for extra credit.
-
-## v2 in one line
+Built in 10.0.0: `js/lib/sis/ec.js`, mirrored in `apps-script/SisGrade.gs` (`test/unit/backend-sis-ec.test.mjs` runs both). Settings: **Setup > Extra credit**.
 
 ```
-EC = max × ( 50% × Quality  +  20% × Participation  +  30% × Effort )
+EC = Max × ( 70% × Quality + 30% × Participation )
 ```
 
-Each part is a number from 0 to 1, so EC runs from 0 to `max`. The teacher's +/- adjustment is added, then the total is rounded to `step`. Manual override and "exclude student" stay as they are. The three weights are settings (defaults 50/20/30) and always add up to 100%.
+Quality and Participation each run from 0 to 1, so EC runs from 0 to Max (default 2 percentage points). Every weight and threshold below is a setting; the defaults are shown.
 
-### 1. Quality (50%): how well they did the EC assignments they turned in
+## Which assignments count
 
-The average of one value per turned-in, graded EC assignment:
+- Only assignments ticked **Counts toward extra credit**. New and imported assignments are ticked automatically.
+- All of them in the semester. Excused assignments are left out.
 
-```
-qᵢ = ( 40% × ramp(Completionᵢ) + 60% × ramp(Scoreᵢ) ) × Timingᵢ
-```
+## Quality (70%)
 
-- **Completionᵢ** = questions answered ÷ questions on the student's test (ChemWorks-linked). For a manual assignment it's 100% once scored.
-- **Scoreᵢ** = points ÷ points possible, capped at 100%.
-- **ramp(x):** 0 below 50%, 1 at or above 90%, climbing evenly in between. No 70% cliff.
-- **Timingᵢ:** 1.0 on time, 0.75 late (setting).
-- Missing work isn't averaged in as a zero (Participation covers it). Work still waiting for teacher grading joins Quality once graded.
-
-### 2. Participation (20%): did they do them
+For each turned-in, graded extra credit assignment:
 
 ```
-Participation = turned in ÷ EC assignments due so far
+Assignment Quality = 30% × Completion Credit + 70% × Score Credit
 ```
 
-Excused work is left out of both the top and the bottom. Assignments not yet due don't count against anyone.
+- **Completion** = questions answered ÷ questions on the test. A manual assignment is 100% once scored.
+- **Score** = points ÷ points possible, capped at 100%.
+- **Credit** for each one climbs evenly from 0 at 50% to full at 90% (70% earns 0.5, 80% earns 0.75). There's no pass/fail cliff.
+- **Under 70% complete:** that assignment's Quality is **0**.
+- **No late factor.** The due date is the end of the semester.
 
-### 3. Effort (30%): the most detailed part
+**Quality = the average Assignment Quality.** An assignment that scores 0 is one entry in the average: it lowers Quality but never cancels it. Quality and Participation are averaged first and then added by weight; nothing is multiplied together.
 
-Effort is built from **4 pillars and 11 factors**, all from data ChemistryWorks already records. Each factor gives a value from 0 to 1. Within a pillar the factors are averaged; the pillars are then combined with their weights.
+Missing work isn't averaged into Quality (Participation covers it). Work waiting for teacher grading joins Quality once it's graded. Until anything is graded, Participation carries the whole formula.
+
+## Participation (30%)
 
 ```
-Effort = Σ pillar weight × average(factors in the pillar that apply to this class)
+Participation = extra credit assignments turned in ÷ all extra credit assignments in the semester
 ```
 
-#### Pillar A: Getting help (40% of Effort)
+## Effort
 
-| # | Factor | Value from 0 to 1 | Data |
-|---|---|---|---|
-| A1 | **Tutoring attended** | Sessions attended ÷ target for the term (default 4), capped at 1. A late arrival counts 0.75 | Chem Scheduler attendance |
-| A2 | **Reliability** | 1 − no-shows ÷ sessions booked. No bookings: the factor is skipped, not scored 0 | Bookings, no-shows |
-| A3 | **Came back** | Share of weeks with a low EC score (below the ramp's full-credit point) that were followed by a tutoring session within 7 days | Scores, due dates and attendance together |
+Effort isn't part of the formula. A teacher rewards effort (tutoring, for example) with the student's **+/- adjustment**, which needs a reason.
 
-#### Pillar B: Practice (20%)
+## Teacher controls
 
-| # | Factor | Value from 0 to 1 | Data |
-|---|---|---|---|
-| C1 | **Practice coverage** | EC tests the student also practised in Game mode ÷ EC tests with Game mode on | Leaderboard |
-| C2 | **Practice depth** | Average of (best game score ÷ that game's cap) on the tests practised | Leaderboard |
+- **+/- adjustment:** added after the formula; never below 0.
+- **Manual amount:** replaces the formula for that student.
+- **Exclude:** no extra credit for that student.
+- **Minimum participation** (off by default): below it, the formula gives 0.
 
-#### Pillar C: Work habits (26.7%)
+## Rounding
 
-| # | Factor | Value from 0 to 1 | Data |
-|---|---|---|---|
-| D1 | **On time** | Share of turned-in EC assignments that weren't late | Late flag |
-| D2 | **Early** | Share turned in at least 24 hours before the due time | Submitted at, due date |
-| D3 | **Finished in full** | Share with every question answered | Completion |
-| D4 | **Time on task** | Average of min(1, time spent ÷ (60% of the class median time on that test)). It rewards not rushing and never punishes taking longer. Extended-time accommodations are applied first | Duration, accommodations |
+Normal rounding to the nearest **0.5** (a setting): 1.24 counts as 1.0, 1.25 as 1.5, 1.75 as 2.0.
 
-#### Pillar D: Growth (13.3%)
+**Final grade = course grade + EC**, added once, as percentage points.
 
-| # | Factor | Value from 0 to 1 | Data |
-|---|---|---|---|
-| E1 | **Improvement** | The trend line of the student's EC scores across the term (least squares). +20 percentage points over the term = 1, flat or falling = 0. Needs at least 4 graded EC assignments; otherwise skipped | Scores, due dates |
-| E2 | **Beat your average** | Share of EC assignments scored above the student's own running average up to that point | Scores |
+## Settings
 
-#### Rules that keep Effort fair
+| Setting | Default |
+|---|---|
+| Most extra credit | 2 |
+| Round to the nearest | 0.5 (0 = no rounding) |
+| Quality % / Participation % | 70 / 30 (must add up to 100) |
+| Completion % / Score %, inside each assignment | 30 / 70 (must add up to 100) |
+| Counts as 0 below (% complete) | 70 |
+| Starts earning at / Full credit at | 50% / 90% |
+| Minimum participation | 0 (off) |
+| Show on reports | On |
 
-- **Skipped, not zero:** a factor that doesn't apply (the class never uses corrections, Game mode is off, no retakes) is left out, and its weight is shared among the rest of its pillar. There's no test-corrections pillar: ChemistryWorks has no corrections mechanism, so its 25% was shared across the other four (40 / 20 / 26.7 / 13.3). A pillar with no factors that apply hands its weight to the other pillars. Nobody loses points for a feature their class doesn't use.
-- **Accommodations first:** extended time adjusts D4, and excused assignments drop out of every factor.
-- **No integrity signals:** tab switches and auto-submit are recorded but **never** used for extra credit. They belong to integrity review, not effort.
-- **Capped targets:** count factors stop at their target, so a student can't farm one factor (ten tutoring sessions don't outweigh everything else).
-- **Every pillar and factor can be turned off,** and its target changed, in settings.
-- **Explainable:** every factor value is shown to the teacher and the student, with the numbers behind it.
-
-### Optional gate
-
-**Minimum participation** (off by default, e.g. 50%): below it, the formula gives 0.
-
-## Settings (the page holds only the formula)
-
-| Setting | Default | Notes |
-|---|---|---|
-| Extra credit on | Off | As now |
-| Maximum | 2.0 percentage points | As now |
-| Which assignments count | **Only ones marked "Counts toward extra credit"** | Opt in, replacing v1's opt out. Option: "Every assignment worth points" |
-| Weights | Quality 50%, Participation 20%, Effort 30% | Three sliders locked to a 100% total |
-| Inside an assignment | Completion 40%, Score 60% | One slider |
-| Ramp | Starts at 50%, full credit at 90% | Replaces the single 70% threshold |
-| Late multiplier | 0.75 | 1.0 = lateness doesn't matter |
-| Effort pillars | Getting help 40%, Practice 20%, Work habits 26.7%, Growth 13.3% | Sliders locked to 100%; each pillar and factor on or off |
-| Effort targets | Tutoring 4 a term | Per factor |
-| Minimum participation | Off | Optional gate |
-| Rounding | Whole points; a fraction of .80 or more rounds up, anything below rounds down | Step and the round-up point are settings |
-| Show on reports | On | As now |
-
-A **live preview** on the settings page shows the formula with the current values and three example students (strong, average, struggling) with their EC, so the teacher sees what a change does before saving.
+Older settings migrate automatically: on/off, the cap and reports carry over. A v1 threshold becomes the middle of the earning range.
 
 ## Worked example
 
-Defaults, max 2.0. Eight EC assignments are due; the student turned in six.
+Max 2. Eight extra credit assignments; six turned in.
 
-**Quality.** The per-assignment values are 1.000, 0.850, 0.525 (late), 0.175, 1.000 and 0.925. Average **0.746**.
+| # | Completion | Score | Completion credit | Score credit | Assignment Quality |
+|---|---|---|---|---|---|
+| 1 | 100% | 92% | 1 | 1 | 1.000 |
+| 2 | 100% | 80% | 1 | 0.75 | 0.825 |
+| 3 | 90% | 70% | 1 | 0.50 | 0.650 |
+| 4 | 60% | 55% | under 70% complete | | 0.000 |
+| 5 | 100% | 95% | 1 | 1 | 1.000 |
+| 6 | 100% | 85% | 1 | 0.875 | 0.9125 |
+| 7, 8 | Missing | | | | (Participation only) |
 
-**Participation.** 6 ÷ 8 = **0.750**.
-
-**Effort.**
-
-| Pillar (weight) | Factors | Pillar value |
-|---|---|---|
-| Getting help (40%) | A1 3 of 4 sessions = 0.75 · A2 1 no-show in 4 bookings = 0.75 · A3 came back after 1 of 2 low weeks = 0.50 | 0.667 |
-| Practice (20%) | C1 practised 4 of 8 = 0.50 · C2 average best score 70% of cap = 0.70 | 0.600 |
-| Work habits (26.7%) | D1 5 of 6 on time = 0.833 · D2 2 of 6 early = 0.333 · D3 5 of 6 finished = 0.833 · D4 time on task = 0.90 | 0.725 |
-| Growth (13.3%) | E1 trend +8 points = 0.40 · E2 above own average on 3 of 6 = 0.50 | 0.450 |
-
-Effort = 0.4 × 0.667 + 0.2 × 0.600 + 0.267 × 0.725 + 0.133 × 0.450 = **0.640**
-
-**EC** = 2 × (0.5 × 0.746 + 0.2 × 0.750 + 0.3 × 0.640) = 2 × 0.715 = **1.43**, which counts as **1 point** (whole points, rounding up only from .80). With 8 due, the taper actually moves Participation to 15% and Effort to 35%; the engine does that automatically.
-
-v1 for the same student gives **1.0**. It sees only "5 assignments passed 70/70".
-
-## Student view
-
-Instead of "3 more needed", the student sees a short breakdown with the same numbers the teacher sees:
-
-- Quality 75% · Participation 6 of 8 · Effort 63%, with each pillar shown as a bar and its factors listed underneath
-- **What would raise it:** the three changes worth the most, each computed by running the formula again, e.g. "Turn in the 2 missing assignments: +0.30", "1 more tutoring session: +0.05", "Submit a correction for Unit 3: +0.04"
-
-## Migration
-
-- Existing `settings.ec` values map onto v2: `max` and `step` carry over, the old threshold becomes the middle of the ramp (start = threshold − 20, full = threshold + 20), and `required` is dropped.
-- Backend cost: Effort reads seven more sheets. They're read once per class request and cached with the class record (the same cache `sisGetClass` uses), so the gradebook doesn't get slower.
-- Classes keep v1 until the teacher opens EC settings and saves v2. A "Formula version" flag avoids grades jumping mid-term without warning.
-- The +/- adjustment, manual override and exclusion carry over unchanged.
-
-## Open decisions
-
-1. Opt in (only marked assignments) or keep opt out (every assignment unless unticked)?
-2. Denominator: assignments **due so far** (fair during the term), or **all EC assignments in the term** (a student sees the whole target from day one)?
-3. Rounding: down to 0.25, down to 0.5 (as now), or to the nearest?
-4. Build all 14 Effort factors at once, or in waves? Suggested: wave 1 is A, D and E (data ChemSIS already reads), wave 2 is B and C (new reads from the Corrections, Reflections and Leaderboard sheets).
-5. Turn v2 on for every class at once, or per class with the version flag?
+- Quality = 4.3875 ÷ 6 = **0.731**
+- Participation = 6 ÷ 8 = **0.75**
+- EC = 2 × (0.7 × 0.731 + 0.3 × 0.75) = **1.47**, which rounds to **1.5**

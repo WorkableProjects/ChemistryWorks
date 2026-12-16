@@ -21,7 +21,7 @@ test('EC is off by default and adds nothing to the record', () => {
 
 test('sisSaveEc validates and stores the config; tutors may save, viewers may not', () => {
   const g = makeSisGas();
-  assert.equal(enable(g, { ...ON, weights: { quality: 0.6, participation: 0.3, effort: 0.3 } }).error, 'bad_ec', 'weights must add up to 100%');
+  assert.equal(enable(g, { ...ON, weights: { quality: 0.6, participation: 0.3 } }).error, 'bad_ec', 'weights must add up to 100%');
   assert.equal(enable(g, { ...ON, rampStart: 0.9, rampFull: 0.5 }).error, 'bad_ec');
   assert.equal(enable(g, { ...ON, max: 0 }).error, 'bad_ec');
   assert.equal(enable(g, { ...ON, step: -1 }).error, 'bad_ec');
@@ -96,7 +96,7 @@ test('exclude and manual override per student; the override needs a reason and i
   assert.equal(g.staff({ action: 'sisSaveEcStudent', email: b, excluded: true }).result, 'success');
   const rec = g.staff({ action: 'sisGetClass', classId: P2 });
   assert.deepEqual({ ...rec.students.find((s) => s.email === a).ec, updatedAt: '' }, { excluded: false, override: 1.25, adjust: 0, reason: 'Make-up work', updatedBy: 'ADMIN_KEY', updatedAt: '' });
-  assert.equal(rec.results[a].ec.manual, true); assert.equal(rec.results[a].ec.display, '1.00%', 'manual 1.25 counts as 1.00 (whole points, up from .80)');
+  assert.equal(rec.results[a].ec.manual, true); assert.equal(rec.results[a].ec.display, '1.50%', 'manual 1.25 counts as 1.50 (nearest 0.5)');
   assert.equal(rec.results[b].ec.excluded, true); assert.equal(rec.results[b].ec.ec, null); assert.equal(rec.results[b].final, null);
   // clearing
   assert.equal(g.staff({ action: 'sisSaveEcStudent', email: a, override: null }).result, 'success');
@@ -118,7 +118,7 @@ test('a +/- adjustment adds to (or takes from) the earned EC; needs a reason; ne
   assert.equal(r.results[email].ec.adjust, 0.5);
   assert.equal(r.results[email].ec.earned, earned);
   assert.ok(Math.abs(r.results[email].ec.unrounded - (earned + 0.5)) < 1e-9);
-  assert.equal(r.results[email].ec.ec, roundEc(earned + 0.5, 1, 0.8), 'whole points, up from .80');
+  assert.equal(r.results[email].ec.ec, roundEc(earned + 0.5, 0.5), 'nearest 0.5');
   assert.deepEqual(plain(r.results[email].ec), plain(ecPlain(ecForStudent(r, email))), 'same as the JS engine');
   const mine = g.as(email, { action: 'sisMyRecord' }).classes[0].ec;
   assert.equal(mine.adjust, 0.5); assert.equal(mine.display, r.results[email].ec.display);
@@ -128,7 +128,7 @@ test('a +/- adjustment adds to (or takes from) the earned EC; needs a reason; ne
   // with a manual amount the adjustment goes on top of it
   g.staff({ action: 'sisSaveEcStudent', email, override: 1, adjust: 0.25, reason: 'Both' });
   r = g.staff({ action: 'sisGetClass', classId: P2 });
-  assert.equal(r.results[email].ec.display, '1.00%'); assert.equal(r.results[email].ec.unroundedDisplay, '1.25%'); assert.equal(r.results[email].ec.manual, true);
+  assert.equal(r.results[email].ec.display, '1.50%'); assert.equal(r.results[email].ec.unroundedDisplay, '1.25%'); assert.equal(r.results[email].ec.manual, true);
 });
 
 test('student record: own EC only, no reason, no eligible list, no other students', () => {
@@ -163,15 +163,14 @@ test('SisGrade.gs calcEC, roundEc and formatEc match the JS engine on the spec c
   const g = makeSisGas();
   const A = (o = {}) => ({ items: 10, answered: 10, points: 10, maxPoints: 10, graded: true, turnedIn: true, due: true, ...o });
   const M = { items: 10, answered: 0, points: 0, maxPoints: 10, graded: false, turnedIn: false, due: true };
-  const cases = [Array(8).fill(A()), [...Array(6).fill(A({ points: 8, late: true })), M, M], [A({ answered: 6, points: 5.5 })], [A({ graded: false })],
-    [{ ...M, excused: true }], Array.from({ length: 12 }, (_, i) => A({ due: i < 9, points: 5 + (i % 5) })), [A({ answered: 20, points: 30 })], []];
-  const sigs = [{}, { tutoring: { present: 2, late: 1 }, tutoringOffered: true }, { tutoring: { present: 0 }, tutoringOffered: true }];
-  for (const c of cases) for (const raw of [ON, { ...ON, minParticipation: 0.6 }, { enabled: true, threshold: 0.6, max: 1.5 }]) for (const sig of sigs) {
+  const cases = [Array(8).fill(A()), [...Array(6).fill(A({ points: 8 })), M, M], [A({ answered: 6, points: 5.5 })], [A({ graded: false })],
+    [{ ...M, excused: true }], Array.from({ length: 12 }, (_, i) => A({ due: i < 9, answered: 6 + (i % 5), points: 5 + (i % 5) })), [A({ answered: 20, points: 30 })], []];
+  const cfgs = [ON, { ...ON, minParticipation: 0.6 }, { ...ON, weights: { quality: 0.5, participation: 0.5 }, completionWeight: 0.5, minCompletion: 0.5 }, { enabled: true, threshold: 0.6, max: 1.5 }];
+  for (const c of cases) for (const raw of cfgs) {
     const cfg = normalizeEc(raw);
     assert.deepEqual(plain(g.ctx.sisNormalizeEc_(raw)), cfg);
-    const js = calcEC(c, cfg, sig), gs = g.ctx.sisCalcEc_(c, cfg, sig);
-    assert.deepEqual(plain(gs), plain(js));
+    assert.deepEqual(plain(g.ctx.sisCalcEc_(c, cfg)), plain(calcEC(c, cfg)));
   }
-  for (const x of [0, 0.79, 0.8, 1.42, 1.8, 2.37]) for (const [st, up] of [[1, 0.8], [0.5, 0.8], [0, 0.8]]) assert.equal(g.ctx.sisRoundEc_(x, st, up), roundEc(x, st, up));
-  for (const x of [0, 1, 1.495832, 2]) assert.equal(g.ctx.sisFormatEc_(x), formatEc(x));
+  for (const x of [0, 0.24, 0.25, 1.24, 1.25, 1.8, 2.37]) for (const st of [0.5, 1, 0]) assert.equal(g.ctx.sisRoundEc_(x, st), roundEc(x, st));
+  for (const x of [0, 1, 1.47375, 2]) assert.equal(g.ctx.sisFormatEc_(x), formatEc(x));
 });

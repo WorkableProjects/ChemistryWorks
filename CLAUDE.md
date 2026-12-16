@@ -85,3 +85,7 @@ When asked to create issues, make each one ready to implement without more quest
 - **Milestone:** put polish and fixes in the next release's milestone (e.g. `8.1.0`); big features go in `Roadmap: big features`. Create a milestone if the target release doesn't have one.
 - **Big features:** say why it matters, what to build in user terms, which existing code to build on, and guardrails (privacy, teacher approval for anything AI-generated, quotas for Apps Script).
 - End every issue with the Claude Code footer. When finished, list the issues to the user with links, grouped by area.
+
+## Alignment
+
+Controls that sit side by side (header, nav, toolbars, button rows) must line up: the same vertical center and, when they have a visible box, the same height. Size the visible box to match its neighbours and keep a 44 px tap target with an invisible `::before` ring (`inset: -3px`) instead of making one control taller. `test/e2e/alignment.test.mjs` checks the rows it lists; add a row selector there when a new header or toolbar ships, and look at the screenshots for anything it can't see.

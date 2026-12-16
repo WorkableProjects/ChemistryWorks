@@ -613,7 +613,12 @@ input[type="number"], .input[inputmode="decimal"] { font-family: var(--font-mono
 
 /* V3 polish: notices with an inline action */
 
-.app-header .icon-btn, .app-header .theme-ctl__btn { min-width: 44px; min-height: 44px; }
+.app-header .icon-btn { min-width: 44px; min-height: 44px; }
+/* The settings button matches the user badge beside it: a 38 px circle (30 px avatar + padding + border), so their edges line up.
+   An invisible 3 px ring keeps the tap target at 44 px. */
+.app-header .theme-ctl__btn { width: 38px; height: 38px; min-width: 38px; min-height: 38px; border-radius: 999px; }
+.app-header .theme-ctl__btn::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
+.app-header .theme-ctl__dot { top: 3px; right: 3px; }
 
 /* ---------- Brand (assets/brand) ---------- */
 

@@ -216,7 +216,7 @@ test('student sees only their own record (matches the fixture student variant, a
       assert.deepEqual(c.class, fc.class);
       const { ec, ...settings } = c.settings;
       assert.deepEqual(settings, fc.settings);
-      assert.deepEqual(ec, { enabled: false, version: 2, max: 2, weights: { quality: 0.5, participation: 0.2, effort: 0.3 }, rampStart: 0.5, rampFull: 0.9, lateFactor: 0.75, step: 1, roundUpFrom: 0.8, onReports: true },
+      assert.deepEqual(ec, { enabled: false, version: 2, max: 2, weights: { quality: 0.7, participation: 0.3 }, completionWeight: 0.3, minCompletion: 0.7, rampStart: 0.5, rampFull: 0.9, minParticipation: 0, step: 0.5, onReports: true },
         'EC config only (formula v2), no eligible list');
       assert.deepEqual(c.ec, { enabled: false });
       assert.deepEqual(c.items, fc.items);

@@ -9,8 +9,7 @@ const ON = { ...JSON.parse(JSON.stringify(EC_DEFAULTS)), enabled: true };
 const record = () => { const g = makeSisGas(); g.staff({ action: 'sisSaveEc', ec: ON }); return g.staff({ action: 'sisGetClass', classId: CLASS_IDS[0] }); };
 
 test('Minimum choices: 0 up to the cap in the Setup steps', () => {
-  assert.deepEqual(ecMinOptions(ON), [0, 1, 2], 'whole points by default');
-  assert.deepEqual(ecMinOptions({ ...ON, step: 0.5 }), [0, 0.5, 1, 1.5, 2]);
+  assert.deepEqual(ecMinOptions(ON), [0, 0.5, 1, 1.5, 2]);
   assert.deepEqual(ecMinOptions({ ...ON, step: 0.25, max: 1 }), [0, 0.25, 0.5, 0.75, 1]);
   assert.deepEqual(ecMinOptions({ ...ON, step: 0 }), [0, 0.5, 1, 1.5, 2], 'no rounding: offered in 0.5s');
 });

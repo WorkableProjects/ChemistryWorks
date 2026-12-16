@@ -93,8 +93,11 @@
 
 /* extra credit card (9.1) */
 .sis-ec__setup { display: grid; gap: var(--space-4); }
-.sis-ec__fields { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
-.sis-ec__field { display: grid; gap: var(--space-1); align-content: start; }
+.sis-ec__fields { display: grid; column-gap: var(--space-4); row-gap: var(--space-1); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+/* Label, input and help share rows across the whole line (subgrid), so every input in a row starts at the same height even
+   when one label wraps onto two lines. */
+.sis-ec__field { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: var(--space-1); align-content: start; margin-bottom: var(--space-3); }
+.sis-ec__field > label { align-self: end; }
 .sis-ec__num-input { max-width: 9rem; }
 .sis-ec__eligible { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
 .sis-ec__items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }

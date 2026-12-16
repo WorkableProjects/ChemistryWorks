@@ -30,7 +30,7 @@ export function ecHeadline(res, { course = null, final = null } = {}) {
   return h('div', { class: 'sis-ec__head' }, ...rows);
 }
 
-/** The extra credit assignments, with Completion %, Correct % and each one's Quality (late marked). */
+/** The extra credit assignments, with Completion %, Correct % and each one's Quality (under the completion minimum marked). */
 export function ecItemsTable(res, { caption = EC.title } = {}) {
   if (!res.items || !res.items.length) return h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-none' } }, EC.none);
   const C = EC.cols;
@@ -41,6 +41,6 @@ export function ecItemsTable(res, { caption = EC.title } = {}) {
         h('th', { scope: 'row' }, i.title),
         h('td', { class: 'cs-num' }, i.graded ? ratioText(i.completion) : EC.dash),
         h('td', { class: 'cs-num' }, i.graded ? ratioText(i.correct) : EC.dash),
-        h('td', { class: 'cs-num' }, typeof i.q === 'number' ? h('strong', {}, ratioText(i.q), i.late ? ` ${EC.lateMark}` : '') : i.qualifies ? EC.notGraded : EC.status[i.status] || EC.notGraded))))));
+        h('td', { class: 'cs-num' }, typeof i.q === 'number' ? h('strong', {}, ratioText(i.q), i.belowMin ? ` ${EC.belowMinMark}` : '') : i.qualifies ? EC.notGraded : EC.status[i.status] || EC.notGraded))))));
 }
 

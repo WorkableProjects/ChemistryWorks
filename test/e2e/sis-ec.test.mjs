@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { startEnv, newSession, tid, signInStudentAs } from './helpers.mjs';
 import { makeSisGas, F } from '../unit/helpers/sis-seed.mjs';
-import { ecForStudent } from '../../js/lib/sis/ec.js';
+import { ecForStudent, EC_DEFAULTS, normalizeEc } from '../../js/lib/sis/ec.js';
 
 let env;
 before(async () => { env = await startEnv(); });
@@ -17,7 +17,7 @@ const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe
 const NOW = new Date('2026-12-12T12:00:00-08:00');
 const P2 = 'cl_fx0002';
 const ADA = 'student01.p2@example.test';
-const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true };
+const ON = { ...JSON.parse(JSON.stringify(EC_DEFAULTS)), enabled: true };
 const SHOTS = process.env.EC_SHOTS || ''; // a folder: save screenshots there for a person to look at
 
 async function staffSession(g = makeSisGas()) {
@@ -53,18 +53,20 @@ test('Setup: turn extra credit on, set R / threshold / cap, save', async () => {
     await ready(s);
     const card = s.page.locator(tid('sis-setup-ec'));
     await card.waitFor();
-    assert.equal(await card.locator(tid('sis-ec-required')).count(), 0, 'nothing to set while off');
+    assert.equal(await card.locator(tid('sis-ec-w-quality')).count(), 0, 'nothing to set while off');
     await card.locator(tid('sis-ec-enabled')).check();
-    assert.equal(await card.locator(tid('sis-ec-required')).inputValue(), '8');
-    assert.equal(await card.locator(tid('sis-ec-threshold')).inputValue(), '70');
+    assert.equal(await card.locator(tid('sis-ec-w-quality')).inputValue(), '70');
+    assert.equal(await card.locator(tid('sis-ec-w-participation')).inputValue(), '30');
+    assert.equal(await card.locator(tid('sis-ec-completion')).inputValue(), '30');
+    assert.equal(await card.locator(tid('sis-ec-min-completion')).inputValue(), '70');
     assert.equal(await card.locator(tid('sis-ec-max')).inputValue(), '2');
-    assert.match(await card.locator(tid('sis-ec-which')).textContent(), /^Every assignment worth points counts automatically\./);
+    assert.match(await card.locator(tid('sis-ec-which')).textContent(), /^Assignments ticked Counts toward extra credit count\./);
     assert.deepEqual(await axe(s.page, 'setup'), []);
     await shot(s, 'teacher-setup-ec', card);
     await card.locator(tid('sis-ec-save')).click();
     await card.locator(tid('sis-ec-status')).filter({ hasText: 'Extra credit saved.' }).waitFor();
     const saved = s.sis.calls.find((c) => c.action === 'sisSaveEc');
-    assert.deepEqual(saved.ec, { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true });
+    assert.deepEqual(normalizeEc(saved.ec), normalizeEc(ON));
     assert.equal(s.sis.g.staff({ action: 'sisGetSettings' }).settings.ec.enabled, true);
     assert.deepEqual(clean(s.errors), []);
   } finally { await s.close(); }
@@ -126,8 +128,8 @@ test('Staff profile: EC value, qualifying assignments, final grade; exclude and 
     const want = ecForStudent(g.staff({ action: 'sisGetClass', classId: P2 }), ADA);
     const sec = s.page.locator(tid('sis-profile-ec'));
     assert.equal(await sec.locator(tid('sis-ec-value')).textContent(), want.display);
-    assert.match(await sec.locator(tid('sis-ec-qualifying')).textContent(), new RegExp(`^${want.qualifying} of 8 required`));
-    assert.equal(await sec.locator(tid('sis-ec-item')).count(), 8);
+    assert.match(await sec.locator(tid('sis-ec-qualifying')).textContent(), new RegExp(`^${want.qualifying} of ${want.required} extra credit`));
+    assert.equal(await sec.locator(tid('sis-ec-item')).count(), want.items.length);
     assert.match(await sec.locator(tid('sis-ec-final')).textContent(), / \+ .* extra credit = /);
     assert.deepEqual(await axe(s.page, 'profile'), []);
     await shot(s, 'teacher-profile-ec', sec);
@@ -138,14 +140,14 @@ test('Staff profile: EC value, qualifying assignments, final grade; exclude and 
     await sec.locator(tid('sis-ec-reason')).fill('Make-up packet');
     await sec.locator(tid('sis-ec-save')).click();
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-manual')}`).waitFor();
-    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '1.50%', 'manual 1.75 counts as 1.50 (steps of 0.5)');
-    assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-step-line')}`).textContent(), /^1\.75% counts as 1\.50% \(extra credit counts in steps of 0\.5, rounded down\)\.$/);
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '2.00%', 'manual 1.75 rounds to 2.00 (nearest 0.5)');
+    assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-step-line')}`).textContent(), /^1\.75% counts as 2\.00% \(extra credit rounds to the nearest 0\.5\)\.$/);
     assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-why')}`).textContent(), /Make-up packet/);
     // a +/- adjustment on top of the manual value
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjust')}`).fill('0.5');
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-save')}`).click();
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjusted')}`).waitFor();
-    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '2.00%');
+    assert.equal(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-value')}`).textContent(), '2.50%');
     assert.match(await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-adjust-line')}`).textContent(), /^Earned 1\.75% \+ 0\.5 teacher adjustment = 2\.25%$/);
     // exclude
     await s.page.locator(`${tid('sis-profile-ec')} ${tid('sis-ec-exclude')}`).check();
@@ -177,7 +179,7 @@ test('Extra credit report: Progress and Final versions, CSV; other reports end w
     const table = s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')}`);
     await table.waitFor();
     assert.equal(await table.getAttribute('data-mode'), 'progress');
-    assert.deepEqual((await table.locator('thead th').allTextContents()), ['Student', '# Qualifying / R', 'Credit Earned (%)', 'Still needed', 'Course grade', 'Note']);
+    assert.deepEqual((await table.locator('thead th').allTextContents()), ['Student', 'Turned in / Total', 'Credit Earned (%)', 'Not turned in', 'Course grade', 'Note']);
     assert.equal(await table.locator('tbody tr').count(), 36);
     const rec = g.staff({ action: 'sisGetClass', classId: P2 });
     const row = table.locator(`tbody tr[data-email="${ADA}"] td`);
@@ -188,7 +190,7 @@ test('Extra credit report: Progress and Final versions, CSV; other reports end w
     await s.page.locator(tid('sis-rpt-ecmode-final')).check();
     await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')}[data-mode="final"]`).waitFor();
     assert.equal(new URL(s.page.url()).searchParams.get('ecmode'), 'final');
-    assert.deepEqual(await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')} thead th`).allTextContents(), ['Student', '# Qualifying / R', 'Credit Earned (%)', 'Course grade', 'Final with EC', 'Note']);
+    assert.deepEqual(await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec')} thead th`).allTextContents(), ['Student', 'Turned in / Total', 'Credit Earned (%)', 'Course grade', 'Final with EC', 'Note']);
     await shot(s, 'teacher-report-ec-final');
     // Minimum 1: EC under 1 counts as 0 in the report, and the row says so
     assert.deepEqual(await s.page.locator(`${tid('sis-rpt-ecmin')} option`).allTextContents(), ['None', '0.50%', '1.00%', '1.50%', '2.00%']);
@@ -239,7 +241,7 @@ test('Student profile: own extra credit with the assignments that counted and wh
     await sec.waitFor();
     const mine = g.as(me.email, { action: 'sisMyRecord' }).classes[0].ec;
     assert.equal(await sec.locator(tid('sis-ec-value')).textContent(), mine.display);
-    assert.match(await sec.locator(tid('sis-ec-needed')).textContent(), /more qualifying|Nothing more needed/);
+    assert.match(await sec.locator(tid('sis-ec-needed')).textContent(), /not turned in yet|Every extra credit assignment is turned in/);
     assert.deepEqual(await axe(s.page, 'student profile'), []);
     await shot(s, 'student-profile-ec', sec);
     await s.page.goto(`${s.url}/?view=sis`);
