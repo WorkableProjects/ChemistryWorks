@@ -1,6 +1,6 @@
 /* ChemWorks — "Night Lab" design tokens (2027 overhaul, docs/design-system/chemistryworks-site.md), base elements, shared components.
    Built from the logo: navy #00224F + teal #01A9AE; paper (light) / ink (dark), an ink header in both.
-   Full documentation: docs/DESIGN.md. View CSS references tokens only (no hex literals outside this file and
+   Full documentation: docs/old/DESIGN.md. View CSS references tokens only (no hex literals outside this file and
    print.css; asserted by test/unit/v4-brand.test.mjs). */
 
 :root {

@@ -124,7 +124,7 @@ Then return to the original plan for Phases 4–9.
 ## Phase 9 — Release
 - `SITE_VERSION` / package.json → 8.0.0; `changelog/8.0.0.md`; `changelog/index.json`.
 - If any phase changed `apps-script/Code.gs`: raise `BACKEND_VERSION` and Code.gs `VERSION`.
-- Update docs/DESIGN.md and docs/chem-scheduler-design-system.md.
+- Update docs/old/DESIGN.md and docs/old/chem-scheduler-design-system.md.
 - Full `npm run test:all`. Open PR (title per CLAUDE.md), body "Closes #54, Closes #55".
 - Report: GAS redeploy needed?, Discord changes?, anything else.
 

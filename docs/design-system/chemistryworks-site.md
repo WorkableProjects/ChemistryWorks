@@ -1,6 +1,6 @@
 # ChemistryWorks public site design system: "Night Lab" v2 (2027 overhaul)
 
-This is the visual system for the public site: Home, Services, Staff and Log in. It later becomes the base for ChemWorks, then ChemSIS and Chem Scheduler (plan steps 5 to 7 in `plans/chemistryworks-public-site-and-design-system.md`).
+This is the visual system for the public site: Home, Services, Staff and Log in. It later becomes the base for ChemWorks, then ChemSIS and Chem Scheduler (plan steps 5 to 7 in `docs/old/plans/chemistryworks-public-site-and-design-system.md`).
 
 - Tokens: `css/site-tokens.css`. This is the only file besides `base.css` and `print.css` that may hold hex values (`brand-names.test.mjs`).
 - Components: `css/site.css`. It uses tokens only, puts every class under `.site` and prefixes it `site-`, so the app's CSS is untouched.

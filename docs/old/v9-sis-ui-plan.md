@@ -6,7 +6,7 @@ with no follow-up questions. Where the two plans disagree, §1 lists the change 
 
 No code is written by this plan. Nothing here changes `v9-sis-plan.md` until the owner approves §1.
 
-Sources: the repo (`docs/DESIGN.md`, `docs/chem-scheduler-design-system.md`, `css/base.css`, `css/scheduler.css`,
+Sources: the repo (`docs/old/DESIGN.md`, `docs/old/chem-scheduler-design-system.md`, `css/base.css`, `css/scheduler.css`,
 `css/gradebook.css`, `css/print.css`, `js/ui.js`, `js/views/apps.js`) and the skills run for this plan: **impeccable
 shape** (brief, mode, direction), **dtch-ui-ux-studio** (design-system-first, states, verify), **dtch-unslop** (direction
 lines, slop audit, template check), **dtch-dutch-designer** (logo brief and gates), **dtch-plan-and-delegate** (§17),
@@ -964,7 +964,7 @@ hourglass, inbox, sidebar, panel, user, type, sparkle, minus, external, bell`): 
 
 ## 17. Delegation (dtch-plan-and-delegate)
 
-Work is multi-file and multi-page, so it follows `.claude/delegation/` conventions. Suggested split per phase (plan files
+Work is multi-file and multi-page, so it follows `docs/old/delegation/` conventions. Suggested split per phase (plan files
 written at the start of each phase):
 
 | Owner | Work | Why |

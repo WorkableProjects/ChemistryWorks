@@ -2,7 +2,7 @@
 
 > Hosted on **GitHub Pages** (https://workableprojects.github.io/ChemistryWorks/). See [docs/github-pages.md](docs/github-pages.md).
 
-This guide takes you from a fresh clone to a live site that signs students in with Google, grades tests in the browser, and records every submission in a Google Sheet. It replaces section 8 of `chemistryworks_specification.md`, which has a few inaccuracies (see "Corrections to the original sketch" at the end).
+This guide takes you from a fresh clone to a live site that signs students in with Google, grades tests in the browser, and records every submission in a Google Sheet. It replaces section 8 of `docs/old/chemistryworks_specification.md`, which has a few inaccuracies (see "Corrections to the original sketch" at the end).
 
 ## Overview
 

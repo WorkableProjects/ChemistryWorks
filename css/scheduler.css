@@ -1,4 +1,4 @@
-/* Chem Scheduler components (design system v2). Tokens live in base.css. Rules: docs/chem-scheduler-design-system.md */
+/* Chem Scheduler components (design system v2). Tokens live in base.css. Rules: docs/old/chem-scheduler-design-system.md */
 /* ---------- Base ---------- */
 .cs { font-family: var(--cs-font-body); font-size: var(--cs-text-md); line-height: 1.5; color: var(--cs-text); background: var(--cs-bg); }
 .cs h1, .cs h2, .cs h3 { font-family: var(--cs-font-display); font-weight: var(--cs-w-strong); line-height: 1.2; margin: 0; letter-spacing: -0.01em; }

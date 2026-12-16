@@ -7,7 +7,7 @@ launcher, next to ChemWorks and Chem Scheduler, and a third card on the student 
 ChemSIS is a **tutoring-only view**. Its percent and letter look like Aeries on purpose, so students recognise them,
 but nothing in ChemSIS is an official grade and nothing is posted to Aeries or Google Classroom.
 
-Each phase is sized for one Claude session (Opus plans, Sonnet/Haiku subagents code, as in `.claude/delegation/`).
+Each phase is sized for one Claude session (Opus plans, Sonnet/Haiku subagents code, as in `docs/old/delegation/`).
 Every phase ends with `npm test` and the e2e files it touches green, a commit and a push. The version stays 8.0.0
 until Phase 11; the bump to 9.0.0 and the changelog happen once, at the end.
 
@@ -462,7 +462,7 @@ class, term and topic under the class version stamp; per-question responses are 
 
 ## 8. Design system
 
-Follow `docs/DESIGN.md` and `docs/chem-scheduler-design-system.md`: tokens only (no hex outside `base.css` /
+Follow `docs/old/DESIGN.md` and `docs/old/chem-scheduler-design-system.md`: tokens only (no hex outside `base.css` /
 `print.css`), Plus Jakarta Sans for the interface, IBM Plex Mono with `tabular-nums` for every score, percent and
 date, 4 px grid, light and dark, sentence case, Lucide icons, status always icon + text, no gradients, glows, emoji,
 side stripes or uppercase labels. Reuse `.cs-btn`, `.cs-card`, `.cs-table`, `.cs-tag`, `.cs-tabs`, `.cs-empty`,

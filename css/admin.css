@@ -7,7 +7,7 @@
 .adm-self-start { align-self: flex-start; }
 .adm-span-all { grid-column: 1 / -1; }
 
-/* Toned-down intensity: flat surfaces, lighter shadows, no texture (see docs/DESIGN.md). */
+/* Toned-down intensity: flat surfaces, lighter shadows, no texture (see docs/old/DESIGN.md). */
 :root[data-role="admin"] .card { box-shadow: var(--shadow-sm); }
 
 /* ---------- Tabs ---------- */

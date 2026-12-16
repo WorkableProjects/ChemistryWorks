@@ -1,5 +1,5 @@
 // WCAG AA contrast checks for the ChemWorks Lab tokens (V4-00): neutrals, brand, status and every accent, light and dark.
-// See docs/DESIGN.md.
+// See docs/old/DESIGN.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
