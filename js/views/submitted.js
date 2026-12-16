@@ -7,7 +7,7 @@ import { statusPage } from './status-page.js';
 import { formatDate } from '../lib/dates.js';
 
 /** Stylesheets this view needs; app.js loads them before the first render (js/lib/css-loader.js). */
-export const styles = ['status'];
+export const styles = ['site-tokens', 'site', 'status'];
 
 export function render(root, ctx, params = {}) {
   const { test, source, status = {} } = params;
@@ -23,12 +23,12 @@ export function render(root, ctx, params = {}) {
   ];
   const buttons = [];
   if (canRetake) {
-    buttons.push(h('button', { class: 'btn btn--primary', type: 'button', on: { click: start }, dataset: { testid: 'take-again' } }, icon('right', { size: 16 }), 'Take again'));
+    buttons.push(h('button', { class: 'site-btn', type: 'button', on: { click: start }, dataset: { testid: 'take-again' } }, icon('right', { size: 16 }), 'Take again'));
   } else if (test?.gameMode === true) {
-    buttons.push(h('button', { class: 'btn btn--ghost', type: 'button', dataset: { testid: 'practice-game' },
+    buttons.push(h('button', { class: 'site-btn site-btn--ghost', type: 'button', dataset: { testid: 'practice-game' },
       on: { click: () => ctx.navigate('game', { test, source, gameId: 'classic', studyBlocked: true }) } }, icon('flag', { size: 16 }), 'Practice in Game mode'));
   }
-  buttons.push(h('button', { class: 'btn btn--ghost', type: 'button', on: { click: () => ctx.navigate('landing') } }, icon('home', { size: 16 }), 'Back to start'));
+  buttons.push(h('button', { class: 'site-btn site-btn--ghost', type: 'button', on: { click: () => ctx.navigate('landing') } }, icon('home', { size: 16 }), 'Back to start'));
 
   const page = statusPage({
     icon: 'check', tone: 'info', art: 'badge', testid: 'already-submitted',
@@ -37,7 +37,7 @@ export function render(root, ctx, params = {}) {
     note: single && !canRetake ? 'This test allows one submission per student. Ask your teacher if you need a retake.' : null,
     actions: buttons,
   });
-  mount(root, h('div', { class: 'status-shell' },
+  mount(root, h('div', { class: 'status-shell site site--follow-theme' },
     appHeader({ title: 'ChemistryWorks', subtitle: test?.title, onHome: () => ctx.navigate('landing'), right: userBadge(user) }),
     page));
   const title = page.querySelector('.status-page__title');

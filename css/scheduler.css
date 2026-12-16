@@ -1,4 +1,4 @@
-/* Chem Scheduler components (design system v2). Tokens live in base.css. Rules: docs/chem-scheduler-design-system.md */
+/* Chem Scheduler components (design system v2). Tokens live in base.css. Rules: docs/old/chem-scheduler-design-system.md */
 /* ---------- Base ---------- */
 .cs { font-family: var(--cs-font-body); font-size: var(--cs-text-md); line-height: 1.5; color: var(--cs-text); background: var(--cs-bg); }
 .cs h1, .cs h2, .cs h3 { font-family: var(--cs-font-display); font-weight: var(--cs-w-strong); line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
@@ -13,7 +13,7 @@
 .cs-time::before { content: ""; width: 12px; height: 2px; border-radius: 1px; background: var(--cs-accent); }
 
 /* ---------- Buttons ---------- */
-.cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--cs-s-2); height: 40px; padding: 0 var(--cs-s-4); border: 1px solid transparent; border-radius: var(--cs-r-control); font: var(--cs-w-medium) var(--cs-text-sm)/1 var(--cs-font-body); cursor: pointer; transition: background-color var(--cs-fast) var(--cs-ease), border-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
+.cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--cs-s-2); height: 40px; padding: 0 var(--cs-s-4); border: 1px solid transparent; border-radius: 999px; font: var(--cs-w-medium) var(--cs-text-sm)/1 var(--cs-font-body); cursor: pointer; transition: background-color var(--cs-fast) var(--cs-ease), border-color var(--cs-fast) var(--cs-ease), color var(--cs-fast) var(--cs-ease), transform var(--cs-fast) var(--cs-ease); }
 .cs-btn:active:not(:disabled) { transform: scale(0.98); }
 .cs-btn:focus-visible { outline: none; box-shadow: var(--cs-focus); }
 .cs-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -388,7 +388,7 @@
 .csa-skel span { background: var(--cs-surface); animation: csa-pulse 1.2s ease-in-out infinite alternate; }
 @keyframes csa-pulse { to { background: var(--cs-surface-2); } }
 
-/* ---------- Chem Scheduler v2 (8.0): rail | content | inspector. docs/v8-plan.md "Chem Scheduler v2 redesign". ---------- */
+/* ---------- Chem Scheduler v2 (8.0): rail | content | inspector. docs/old/v8-plan.md "Chem Scheduler v2 redesign". ---------- */
 .csa-v2 { --rail-w: 88px; --insp-w: 360px; --top-h: 60px; }
 .csa-v2 .csa-top { height: var(--top-h); flex-wrap: nowrap; padding: 0 var(--cs-s-4); background: var(--cs-surface); border-bottom: 1px solid var(--grid-line); }
 .csa-v2 .csa-top__right { gap: var(--cs-s-2); }

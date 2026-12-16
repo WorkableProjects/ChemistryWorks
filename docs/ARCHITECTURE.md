@@ -1,6 +1,6 @@
 # ChemistryWorks — Architecture
 
-The current state of the app: data shapes, module interfaces and backend contracts. If code and this file disagree, fix one of them in the same change. The contracts for v2 to v5, as they were written at the time, are in `docs/archive/architecture-v5.md`; where they differ from this file, this file wins.
+The current state of the app: data shapes, module interfaces and backend contracts. If code and this file disagree, fix one of them in the same change. The contracts for v2 to v5, as they were written at the time, are in `docs/old/archive/architecture-v5.md`; where they differ from this file, this file wins.
 
 ## Stack
 
@@ -326,7 +326,7 @@ Layout rules: the clock is centred in the header from 1200px and joins the other
 
 ### Paper tokens (`css/base.css`, `.runner` scope)
 
-The lab-notebook layer is scoped to `.runner` (light values; dark values from `:root[data-theme="dark"] .runner`): `--paper` (answer side, header, bottom bar), `--paper-2` (prompt side, wells, table headers), `--paper-rule` (ruled lines and soft dividers), `--paper-margin` (the red margin line), `--paper-ink` (text on paper), `--paper-line-h` (ruled-line spacing, 36px, 32px under 880px, 30px under 520px) and `--font-serif` (prompt face). Accents always come from `--primary` / `--accent-2`, so every `data-accent` theme and dark mode follow. AA contrast of text on both papers is tested for every accent in `test/unit/contrast-tokens.test.mjs`; no raw colour literal is allowed in console CSS (unit test). The rules for using them are in `docs/DESIGN.md`.
+The lab-notebook layer is scoped to `.runner` (light values; dark values from `:root[data-theme="dark"] .runner`): `--paper` (answer side, header, bottom bar), `--paper-2` (prompt side, wells, table headers), `--paper-rule` (ruled lines and soft dividers), `--paper-margin` (the red margin line), `--paper-ink` (text on paper), `--paper-line-h` (ruled-line spacing, 36px, 32px under 880px, 30px under 520px) and `--font-serif` (prompt face). Accents always come from `--primary` / `--accent-2`, so every `data-accent` theme and dark mode follow. AA contrast of text on both papers is tested for every accent in `test/unit/contrast-tokens.test.mjs`; no raw colour literal is allowed in console CSS (unit test). The rules for using them are in `docs/old/DESIGN.md`.
 
 - Runner: `js/views/runner/{index,chrome,cards,timer,drawer,nav,submit,shortcuts,live,widgets,mode-switcher}.js`. `index.js` builds one runtime object `rt` (test, attempt, state, elements, actions); each module exports a factory that adds to it and modules call each other through `rt`.
 - Builder: `js/views/admin/builder/{index,state,settings,questions,menu,outline,live,publish,import,preview,tag-picker}.js` with one builder context `bc`. Layout: outline column (`outline.js`, multipart parts as their own `3A` rows) | centre column (title bar `.bld-titlebar` with code, name, stats and mode switch; foldable `details[data-testid=builder-setup]` holding settings, sections and references; the question list) | side column (publish panel and the **Student view** panel `live.js`, which draws the selected question with the real student widget, parts labelled `3A`). The admin sidebar starts as the icon rail while the builder is open (`navLayout()` in `js/views/admin/shell.js`: full 1200px and up, rail 768 to 1199px, drawer below 768px). Covered by `test/e2e/builder-layout.test.mjs`. `index.js` re-exports `getBuilderTest`, `setBuilderTest`, `newBuilderTest`, `builderIsDirty`, `fetchGuide`, `TYPE_ICONS`, `TYPE_DESCRIPTIONS`. No function in either folder exceeds 250 lines (a unit test checks).
@@ -551,7 +551,7 @@ A skill is a tag id (NGSS standards are tags too). Evidence comes from graded wo
 
 One palette component (`js/views/widgets/command-palette.js`) serves teachers (`js/views/admin/palette.js`), students (`js/views/palette-student.js`, loaded on first Ctrl/Cmd+K) and the Chem Scheduler (`openCommandPalette(...)` in `js/views/scheduler/admin.js`). Items are `{ id, label, kind, icon?, sub?, keywords?, target }` built by `palette-index.js`, ranked by `fuzzy.js`, with recent items and pins kept in storage. Palette and shortcut styles are in `css/palette.css`.
 
-Design tokens added since 8.0 (all in `css/base.css`, light and dark): the paper tokens (above) and the sketch tokens `--sketch-paper`, `--sketch-grid`, `--sketch-axis`, `--sketch-note` (drawing surface and the teacher's red markup), next to the 8.0 event pastels, grid line and segmented control tokens. Per-feature styles are separate lazy sheets in `css/` (`gradebook`, `skills`, `study`, `portfolio`, `lab`, `live-session`, `guardians`, `planner`, `item-analysis`, `explorer`, `palette`, `sci-input`). The shared component library and the `/styleguide` page are described in `docs/DESIGN.md`.
+Design tokens added since 8.0 (all in `css/base.css`, light and dark): the paper tokens (above) and the sketch tokens `--sketch-paper`, `--sketch-grid`, `--sketch-axis`, `--sketch-note` (drawing surface and the teacher's red markup), next to the 8.0 event pastels, grid line and segmented control tokens. Per-feature styles are separate lazy sheets in `css/` (`gradebook`, `skills`, `study`, `portfolio`, `lab`, `live-session`, `guardians`, `planner`, `item-analysis`, `explorer`, `palette`, `sci-input`). The shared component library and the `/styleguide` page are described in `docs/old/DESIGN.md`.
 
 ## data-testids
 
@@ -586,7 +586,7 @@ Tests depend on these. Keep existing ones when changing a view; rename only toge
 
 - `css/base.css` defines every colour, spacing, radius and motion value as a custom property on `:root`. Accents: `:root[data-accent="navy|blue|violet|teal|green|orange|rose"]`; dark mode: `:root[data-theme="dark"]`. Views never use raw hex (a unit test rejects it): use tokens (`--primary`, `--primary-soft`, `--primary-ink`, `--on-primary`, `--brand-teal` for fills and `--brand-teal-ink` for teal text, `--text-muted`, `--bg-sunken`, ...). Contrast of every text and surface pair is asserted by `test/unit/contrast-tokens.test.mjs`; the axe scan (`test/e2e/a11y.test.mjs`) fails on any serious or critical issue in light and dark at 360 and 1366 px.
 - Motion tokens: `--dur-fast` 120ms, `--dur-base` 200ms, `--dur-slow` 320ms, `--stagger-step` 40ms, `--dur-theme` 400ms, `--ease*`. No ad-hoc timings. Every animation is off under reduced motion (OS setting or the app switch); JS asks `prefersReducedMotion()` and nothing else.
-- Design rules, brand and copy: `docs/DESIGN.md`. Copy is plain and short, sentence case, no exclamation marks, no emoji.
+- Design rules, brand and copy: `docs/old/DESIGN.md`. Copy is plain and short, sentence case, no exclamation marks, no emoji.
 - Accessibility: icon-only buttons and links keep an `aria-label` when their text is hidden at narrow widths; scrollable table wrappers are focusable regions; every drag or pointer widget has a keyboard path (`test/e2e/a11y.test.mjs`).
 - `index.html` loads `js/theme-boot.js` before first paint to apply the saved theme and accent.
 
@@ -601,7 +601,7 @@ Tests depend on these. Keep existing ones when changing a view; rename only toge
 
 ## ChemSIS (9.0.0 data contract)
 
-Source of truth for Phases 1 to 10. Plan: `docs/v9-sis-plan.md`. Seed data: `test/fixtures/sis/seed.json` (built by `scripts/build-sis-fixture.mjs`, checked by `test/unit/sis-schema.test.mjs`). ChemSIS is tutoring-only: nothing here is an official grade. It **reads** ChemistryWorks and Chem Scheduler sheets and **never writes** to them. All dates are ISO 8601 with offset; ids are opaque strings; emails are trimmed and lower-cased everywhere (the merge key).
+Source of truth for Phases 1 to 10. Plan: `docs/old/v9-sis-plan.md`. Seed data: `test/fixtures/sis/seed.json` (built by `scripts/build-sis-fixture.mjs`, checked by `test/unit/sis-schema.test.mjs`). ChemSIS is tutoring-only: nothing here is an official grade. It **reads** ChemistryWorks and Chem Scheduler sheets and **never writes** to them. All dates are ISO 8601 with offset; ids are opaque strings; emails are trimmed and lower-cased everywhere (the merge key).
 
 ### New sheets (created by `getSheet_`)
 

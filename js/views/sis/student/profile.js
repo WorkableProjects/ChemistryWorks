@@ -1,4 +1,4 @@
-// ChemSIS student Profile (docs/v9-sis-ui-plan.md 8.11): read-only. Photo, name, email, classes with period, accommodations without notes.
+// ChemSIS student Profile (docs/old/v9-sis-ui-plan.md 8.11): read-only. Photo, name, email, classes with period, accommodations without notes.
 // No notes of any kind. "Something wrong here?" is plain text on purpose (no email link).
 import { h } from '../../../ui.js';
 import { avatar } from '../parts/people.js';

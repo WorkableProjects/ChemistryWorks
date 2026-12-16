@@ -1,7 +1,7 @@
 # ChemSIS brand assets
 
 ChemSIS is the gradebook app. Its mark is a sibling of the ChemWorks flask and the Chem Scheduler clock molecule (`../cs/`).
-Spec: `docs/v9-sis-ui-plan.md` section 15. Themeable source: `../source/chemsis-mark.svg` (uses `--brand-navy`, `--brand-teal`,
+Spec: `docs/old/v9-sis-ui-plan.md` section 15. Themeable source: `../source/chemsis-mark.svg` (uses `--brand-navy`, `--brand-teal`,
 `--brand-mark-gap`, with fallbacks).
 
 ## Rationale

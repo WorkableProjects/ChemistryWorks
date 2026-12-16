@@ -26,7 +26,7 @@ test('landing: v4 brand, version label, settings popover, dark theme, no horizon
   await page.locator(tid('theme-dark')).click();
   await poll(async () => (await page.locator('html').getAttribute('data-theme')) === 'dark', { message: 'dark theme' });
   // The body colour eases to the dark token, so wait for it to settle.
-  await poll(async () => (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(11, 20, 36)', { message: 'dark body background' });
+  await poll(async () => (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(4, 13, 26)', { message: 'dark body background (Night Lab --bg #040D1A)' });
   await page.keyboard.press('Escape');
   await page.locator(tid('demo-name')).fill('Ada Lovelace');
   await page.locator(tid('demo-email')).fill('ada@example.org');

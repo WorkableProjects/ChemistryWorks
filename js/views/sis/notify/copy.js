@@ -1,4 +1,4 @@
-// Bell sentences for the derived ChemSIS notifications (docs/v9-sis-ui-plan.md section 16, phase 10 row; reply of `sisMyNotifications`).
+// Bell sentences for the derived ChemSIS notifications (docs/old/v9-sis-ui-plan.md section 16, phase 10 row; reply of `sisMyNotifications`).
 // The backend sends facts (kind, item, class, attendance, session day); the words live here. No number is formatted: a session day
 // arrives as "yyyy-MM-dd" and is shown as "Dec 9".
 export const NOTIFY = Object.freeze({

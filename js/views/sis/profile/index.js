@@ -1,4 +1,4 @@
-// ChemSIS Student profile, staff view (docs/v9-sis-ui-plan.md section 8.6). Rendered by pages/students.js when ctx.params.student is set.
+// ChemSIS Student profile, staff view (docs/old/v9-sis-ui-plan.md section 8.6). Rendered by pages/students.js when ctx.params.student is set.
 // Data: sisGetStudent { email } -> one merged record per class. Notes and accommodations ride on the student row (staff only).
 import { h, icon } from '../../../ui.js';
 import { HOME, STUDENTS } from '../copy.js';

@@ -1,4 +1,4 @@
-// ChemSIS Home (docs/v9-sis-ui-plan.md section 8.1): the "needs a category" banner, the Needs attention strip, the Class summary table.
+// ChemSIS Home (docs/old/v9-sis-ui-plan.md section 8.1): the "needs a category" banner, the Needs attention strip, the Class summary table.
 // Data: sisHome for the table, banner count and attention reasons; sisGetClass (cached by the backend) for the student names in the strip.
 // Refetches when the tab regains focus and every 60 s while visible, but only when the data version moved (sisVersion).
 import { h, icon, openModal } from '../../../ui.js';

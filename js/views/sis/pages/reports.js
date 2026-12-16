@@ -1,4 +1,4 @@
-// ChemSIS Reports (docs/v9-sis-ui-plan.md section 8.7): a report picker on the left and the chosen report on the right.
+// ChemSIS Reports (docs/old/v9-sis-ui-plan.md section 8.7): a report picker on the left and the chosen report on the right.
 //   Assignments by topic (report/topic-page.js), Missing work, Grade distribution, Tutoring vs. grade (report/extra-page.js).
 // URL: &report=<topic|missing|distribution|tutoring> (default topic). Each report has Print and Download CSV.
 import { h } from '../../../ui.js';

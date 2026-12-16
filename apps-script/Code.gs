@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '9.2.0';
+var VERSION = '10.0.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -3725,7 +3725,7 @@ function autoSyncSavedGrade_(body, res, auth) {
 }
 
 // ===========================================================================
-// Chem Scheduler (CS): peer tutoring. Actions start with "cs". See docs/chem-scheduler-plan.md.
+// Chem Scheduler (CS): peer tutoring. Actions start with "cs". See docs/old/chem-scheduler-plan.md.
 // ===========================================================================
 
 var CS_SCHEDULERS_SHEET = 'Schedulers';

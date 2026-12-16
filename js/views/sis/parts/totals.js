@@ -1,4 +1,4 @@
-// sis-totals: the grouped Totals table (docs/v9-sis-ui-plan.md 7.10, plan section 7 "Totals table").
+// sis-totals: the grouped Totals table (docs/old/v9-sis-ui-plan.md 7.10, plan section 7 "Totals table").
 // Shared by the staff profile and (Phase 9) the student pages. `totalsRows` is pure; `totalsTable` draws it.
 // Input is a computeGrade() result (js/lib/sis/grade.js): its categories carry group, name, weight, earned, possible, display, letter.
 import { h } from '../../../ui.js';

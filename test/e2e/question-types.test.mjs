@@ -150,7 +150,7 @@ test('appearance: dark mode persists; student and admin have separate accents', 
   await page.locator(tid('accent-teal')).click();
   await waitAttr(html, 'data-accent', 'teal');
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  assert.equal(bg, 'rgb(11, 20, 36)'); // ChemWorks Lab dark --bg #0B1424 (V4-00)
+  assert.equal(bg, 'rgb(4, 13, 26)'); // Night Lab dark --bg #040D1A (10.0.0)
 
   await page.reload();
   await waitAttr(html, 'data-theme', 'dark');

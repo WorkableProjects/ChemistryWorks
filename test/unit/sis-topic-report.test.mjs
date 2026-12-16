@@ -1,4 +1,4 @@
-// Assignments by topic report (docs/v9-sis-plan.md Phase 10): the backend rows from sisTopicReport / sisMyTopicReport, run through the
+// Assignments by topic report (docs/old/v9-sis-plan.md Phase 10): the backend rows from sisTopicReport / sisMyTopicReport, run through the
 // pure report builder (js/views/sis/report/*), against test/fixtures/sis/seed.json. Expectations come from the fixture's per-question
 // `responses`, not from the code under test.
 import { test } from 'node:test';

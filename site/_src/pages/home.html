@@ -1,0 +1,160 @@
+<!-- title: ChemistryWorks · Chemistry practice, tutoring and grades | description: Practice tests that read chemical formulas, peer tutoring you can book after a tough quiz, and a gradebook that matches what you see. One Google sign-in. | file: index.html -->
+  <main id="main">
+    <section class="site-hero" id="top" data-pausable>
+      <div class="site-hero__grid">
+        <div class="site-hero__copy" data-enter>
+          <h1 class="site-display" data-greet>Chemistry, worked out.</h1>
+          <p class="site-lede" data-signed-in-text="Pick up where you left off: your tests, tutoring and grades are one click away.">Practice tests that read formulas, peer tutoring you can book after a tough quiz, and a gradebook that matches what you see.</p>
+          <div class="site-hero__actions">
+            <a class="site-btn site-btn--lg" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
+            <span class="site-hero__or">or</span>
+            <a class="site-btn site-btn--lg site-btn--ghost" href="{{S}}login/" data-signed-in-href="{{R}}" data-signed-in-label="Open ChemWorks">{{google}} <span data-label>Log in with Google</span></a>
+          </div>
+          <p class="site-hero__fine">Teaching chemistry? <a href="{{R}}?admin=true">Open the teacher console</a></p>
+        </div>
+      </div>
+      <div class="site-hero__art">{{flask}}</div>
+      <aside class="site-hero__card" aria-label="Install ChemWorks">
+        <span class="site-label">ChemWorks on your phone</span>
+        <p>Add it to your home screen from the browser. It keeps working offline and sends answers when you're back.</p>
+        <ul><li class="site-fact">10 practice game modes</li><li class="site-fact">Syncs with Google Classroom</li></ul>
+      </aside>
+      <button class="site-hero__pause" type="button" aria-pressed="false" aria-label="Pause the flask animation">{{pause}}</button>
+    </section>
+
+    <section class="site-expand" aria-labelledby="exp-h" data-pausable>
+      <div class="site-expand__stick">
+        <div class="site-expand__frame">
+          {{room}}
+          <div class="site-expand__card on-paper">
+            <span class="site-tag">Chem Scheduler</span>
+            <h2 id="exp-h">Book a peer tutor</h2>
+            <p>Pick a time around the school day, or book straight from a result that needs work.</p>
+            <a class="site-btn" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
+          </div>
+          <button class="site-hero__pause site-hero__pause--frame" type="button" aria-pressed="false" aria-label="Pause the tile animation">{{pause}}</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-sec site-rule" id="products">
+      <div class="site-wrap">
+        <div class="site-head" data-reveal><div><h2 class="site-h2">Three tools, one sign-in</h2><p class="site-lede">Each tool keeps its own mark. All three share one Google account.</p></div><a class="site-link" href="{{S}}services/">See all services</a></div>
+        <div class="site-cards">
+          <article class="site-card" data-reveal>
+            <div class="site-card__meta"><img class="site-card__mark" src="{{R}}assets/brand/mark-dark.png" alt="" /><span class="site-tag">Tests and practice</span></div>
+            <h3 class="site-h3">ChemWorks</h3>
+            <p>Assignments that read chemical formulas, Bohr models and gas laws, with autosave, offline mode and ten practice games.</p>
+            <div class="site-card__rows">
+              <div class="site-card__row"><span>Practice</span><span class="site-card__links"><a href="{{R}}?signin=1">Game modes {{out}}</a></span></div>
+              <div class="site-card__row"><span>Class Hub</span><span class="site-card__links"><a href="{{R}}?signin=1">Due dates {{out}}</a></span></div>
+            </div>
+            <a class="site-btn site-btn--tonal site-btn--block" href="{{R}}?signin=1">Open ChemWorks {{arrow}}</a>
+          </article>
+          <article class="site-card" data-reveal>
+            <div class="site-card__meta"><img class="site-card__mark" src="{{R}}assets/brand/cs/cs-mark-dark.svg" alt="" /><span class="site-tag">Peer tutoring</span></div>
+            <h3 class="site-h3">Chem Scheduler</h3>
+            <p>Book a session with a peer tutor around the school day, straight from a result that needs work.</p>
+            <div class="site-card__rows">
+              <div class="site-card__row"><span>Students</span><span class="site-card__links"><a href="{{R}}Scheduler/">Book {{out}}</a></span></div>
+              <div class="site-card__row"><span>Tutors</span><span class="site-card__links"><a href="{{R}}?view=csadmin">Schedule {{out}}</a></span></div>
+            </div>
+            <a class="site-btn site-btn--tonal site-btn--block" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
+          </article>
+          <article class="site-card" data-reveal>
+            <div class="site-card__meta"><img class="site-card__mark" src="{{R}}assets/brand/sis/sis-mark-dark.svg" alt="" /><span class="site-tag">Gradebook</span></div>
+            <h3 class="site-h3">ChemSIS</h3>
+            <p>Categories, extra credit and released grades in one gradebook, with a student view that matches the teacher's.</p>
+            <div class="site-card__rows">
+              <div class="site-card__row"><span>Students</span><span class="site-card__links"><a href="{{R}}?view=sis">My grades {{out}}</a></span></div>
+              <div class="site-card__row"><span>Teachers</span><span class="site-card__links"><a href="{{R}}?view=sis">Gradebook {{out}}</a></span></div>
+            </div>
+            <a class="site-btn site-btn--tonal site-btn--block" href="{{R}}?view=sis">Open ChemSIS {{arrow}}</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-sec site-rule" id="learn">
+      <div class="site-wrap">
+        <div class="site-head" data-reveal><div><h2 class="site-h2">Built for chemistry</h2><p class="site-lede">Answers a general quiz tool can't check.</p></div><a class="site-link" href="{{S}}services/#classes">How classes use it</a></div>
+        <div class="site-tiles">
+          <a class="site-tile" href="{{S}}services/#classes" data-reveal>
+            <div class="site-tile__art g-paper"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <text x="50" y="52" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="500" font-size="26" fill="currentColor" stroke="none">H₂O</text>
+              <line class="t-rule" x1="18" y1="64" x2="82" y2="64"/>
+              <text class="t-eq" x="50" y="78" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="currentColor" stroke="none">2H₂ + O₂ → 2H₂O</text></svg></div>
+            <span class="site-tag">Question types</span><h3 class="site-h3">Formula answers</h3><p>Ion formulas, balancing and oxidation numbers, graded as chemistry, not as text.</p>
+          </a>
+          <a class="site-tile" href="{{S}}services/#classes" data-reveal>
+            <div class="site-tile__art g-teal"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <circle cx="50" cy="50" r="7" fill="currentColor"/><circle cx="50" cy="50" r="18"/><circle cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="40"/>
+              <g class="t-orbit t-orbit--1"><circle cx="68" cy="50" r="2.6" fill="currentColor"/><circle cx="32" cy="50" r="2.6" fill="currentColor"/></g>
+              <g class="t-orbit t-orbit--2"><circle cx="50" cy="21" r="2.6" fill="currentColor"/><circle cx="70.5" cy="70.5" r="2.6" fill="currentColor"/><circle cx="29.5" cy="70.5" r="2.6" fill="currentColor"/></g>
+              <g class="t-orbit t-orbit--3"><circle cx="90" cy="50" r="2.6" fill="currentColor"/></g></svg></div>
+            <span class="site-tag">Builders</span><h3 class="site-h3">Bohr models and atoms</h3><p>Build an atom or ion shell by shell, then check it against the element.</p>
+          </a>
+          <a class="site-tile" href="{{S}}services/#tutoring" data-reveal>
+            <div class="site-tile__art g-ink"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <rect x="10" y="16" width="80" height="68" rx="3" stroke-opacity=".5"/><line x1="26" y1="16" x2="26" y2="84" stroke-opacity=".3"/><line x1="42" y1="16" x2="42" y2="84" stroke-opacity=".3"/><line x1="58" y1="16" x2="58" y2="84" stroke-opacity=".3"/><line x1="74" y1="16" x2="74" y2="84" stroke-opacity=".3"/>
+              <rect x="12" y="30" width="12" height="12" rx="2"/><rect class="t-slot" x="44" y="24" width="12" height="18" rx="2" fill="currentColor"/><rect x="60" y="50" width="12" height="12" rx="2"/><rect x="28" y="58" width="12" height="18" rx="2"/><rect x="76" y="34" width="12" height="12" rx="2"/></svg></div>
+            <span class="site-tag">Chem Scheduler</span><h3 class="site-h3">Peer tutoring</h3><p>Open times around the school day, with a reminder before you meet.</p>
+          </a>
+          <a class="site-tile" href="{{S}}services/#classes" data-reveal>
+            <div class="site-tile__art g-navy"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <line x1="14" y1="24" x2="86" y2="24" stroke-opacity=".3"/><rect class="t-bar" x="14" y="32" width="58" height="6" rx="3" fill="currentColor"/><rect class="t-bar" x="14" y="46" width="70" height="6" rx="3" fill="currentColor" fill-opacity=".7"/><rect class="t-bar" x="14" y="60" width="44" height="6" rx="3" fill="currentColor" fill-opacity=".5"/><rect class="t-bar" x="14" y="74" width="64" height="6" rx="3" fill="currentColor" fill-opacity=".7"/><line x1="14" y1="88" x2="86" y2="88" stroke-opacity=".3"/></svg></div>
+            <span class="site-tag">ChemSIS</span><h3 class="site-h3">Gradebook</h3><p>Categories, extra credit and released grades, the same on both sides.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-sec site-paper on-paper" id="seats">
+      <div class="site-wrap">
+        <div class="site-head" data-reveal><div><h2 class="site-h2">Every seat in the room</h2><p class="site-lede">One place for the people who take chemistry, teach it and help with it.</p></div></div>
+        <div class="site-seats">
+          <div class="site-seat" data-reveal>
+            <h3 class="site-h3">Students</h3>
+            <ul class="site-list">
+              <li>Assignments with autosave and formula rendering</li>
+              <li>Calculator, constants, scratchpad and read-aloud</li>
+              <li>Released grades and teacher feedback</li>
+              <li>Ten game modes, with badges that follow you</li>
+            </ul>
+            <a class="site-link" href="{{S}}login/">Log in as a student</a>
+          </div>
+          <div class="site-seat" data-reveal>
+            <h3 class="site-h3">Teachers</h3>
+            <ul class="site-list">
+              <li>Build tests visually, with question banks and pools</li>
+              <li>Partial credit, comments and grade release</li>
+              <li>Google Classroom roster and grade sync</li>
+              <li>CSV and PDF exports</li>
+            </ul>
+            <a class="site-link" href="{{R}}?admin=true">Open the teacher console</a>
+          </div>
+          <div class="site-seat" data-reveal>
+            <h3 class="site-h3">Tutors</h3>
+            <ul class="site-list">
+              <li>Open slots on a shared calendar</li>
+              <li>Bookings, moves and cancellations in one list</li>
+              <li>Discord posts for new and changed sessions</li>
+              <li>A calendar feed for Google Calendar</li>
+            </ul>
+            <a class="site-link" href="{{R}}?view=csadmin">Open the tutor schedule</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-cta" id="cta">
+      <div class="site-wrap" data-reveal>
+        <h2 class="site-display">Stuck on stoichiometry?</h2>
+        <p class="site-lede">Book a peer tutor for a time that fits around class. Sign in once with your school Google account.</p>
+        <div class="site-cta__actions">
+          <a class="site-btn site-btn--lg" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
+          <a class="site-btn site-btn--lg site-btn--ghost" href="{{S}}login/">Log in</a>
+        </div>
+      </div>
+    </section>
+  </main>

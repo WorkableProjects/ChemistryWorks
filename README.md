@@ -8,6 +8,10 @@
 
 ChemistryWorks lets teachers create and manage chemistry assessments, review student work, and share feedback. Students can complete assignments online, with support for chemical formulas, diagrams, and other chemistry-specific answers.
 
+## Public website
+
+Signed-out visitors see the public site (`site/`: Home, Services, Staff, Log in), built from `site/_src` with `npm run build:site`. The app stays at the root, so every existing link works. Routes: [docs/public-site-routes.md](docs/public-site-routes.md). Design system: [docs/design-system/chemistryworks-site.md](docs/design-system/chemistryworks-site.md). Staff profiles: DEPLOYMENT.md, section 7.
+
 ## Features
 
 ### For teachers
@@ -38,7 +42,7 @@ ChemistryWorks lets teachers create and manage chemistry assessments, review stu
 - Students book peer-tutoring slots from the home screen, from **Book tutoring** on a failed result, or at the direct link `/ChemistryWorks/Scheduler/`.
 - Tutors and the owner manage slots, bookings, a shared calendar with events, class assignments, people and policies in admin → **Chem Scheduler** (`?admin=true&app=cs`; tutors who are not admins use `?view=csadmin`).
 - Discord posts for new, changed and cancelled bookings, weekend reminders, and a calendar feed for Google Calendar.
-- Setup: [DEPLOYMENT.md → Upgrading to v7](DEPLOYMENT.md#upgrading-to-v7-chem-scheduler). Design: [plan](docs/chem-scheduler-plan.md) and [design system](docs/chem-scheduler-design-system.md).
+- Setup: [DEPLOYMENT.md → Upgrading to v7](DEPLOYMENT.md#upgrading-to-v7-chem-scheduler). Design: [plan](docs/old/chem-scheduler-plan.md) and [design system](docs/old/chem-scheduler-design-system.md).
 
 The platform also supports light, dark, and system themes, plus an appearance panel for accent colour and text size. See the [teacher guide](docs/guide.md) for detailed instructions and the [architecture notes](docs/ARCHITECTURE.md) for the test schema and module contracts.
 

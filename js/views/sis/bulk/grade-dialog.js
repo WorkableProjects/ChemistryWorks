@@ -1,4 +1,4 @@
-// ChemSIS "Grade in bulk" dialog (docs/v9-sis-ui-plan.md sections 8.4, 9.3 to 9.5, 13).
+// ChemSIS "Grade in bulk" dialog (docs/old/v9-sis-ui-plan.md sections 8.4, 9.3 to 9.5, 13).
 // openBulkGrade(ctx, { itemId, status?, rec?, onDone? }): pick who (by status, everyone, or by hand), pick one grade (points, Excused,
 // Missing, Clear), see a live count and a preview, Apply. One sisSaveScores call per 200 changes. A score someone else changed meanwhile
 // is never overwritten: it is listed row by row. An Undo toast puts the previous values back.

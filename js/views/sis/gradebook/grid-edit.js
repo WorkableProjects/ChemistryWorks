@@ -1,4 +1,4 @@
-// Gradebook grid editing behavior (docs/v9-sis-ui-plan.md 9.1 to 9.3): navigation mode and edit mode, type-to-overwrite, Enter / Tab
+// Gradebook grid editing behavior (docs/old/v9-sis-ui-plan.md 9.1 to 9.3): navigation mode and edit mode, type-to-overwrite, Enter / Tab
 // flow, E and M, Delete, range selection, fill down (blanks only), copy and paste with rejection, undo and redo. DOM only here; the
 // rules live in edit-model.js and the saving in editor.js. Attached to the grid by index.js through `grid.set({ onKey, afterRender })`.
 import { h } from '../../../ui.js';

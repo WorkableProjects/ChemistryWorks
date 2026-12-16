@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const cssDir = new URL('../../css/', import.meta.url);
-// base.css holds the tokens; print.css is black on white by design.
-const VIEW_CSS = readdirSync(cssDir).filter((f) => f.endsWith('.css') && !['base.css', 'print.css'].includes(f));
+// base.css holds the tokens; print.css is black on white by design; site-tokens.css holds the public site's tokens.
+const VIEW_CSS = readdirSync(cssDir).filter((f) => f.endsWith('.css') && !['base.css', 'print.css', 'site-tokens.css'].includes(f));
 
 for (const file of VIEW_CSS) {
   test(`${file}: no hex colour literals (use tokens from base.css)`, () => {

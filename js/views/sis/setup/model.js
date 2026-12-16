@@ -1,6 +1,6 @@
 // ChemSIS Gradebook setup: pure model (no DOM). Weights are integer hundredths of a percent so nothing is ever rounded:
 // the text a person types is parsed by hand, and the same hundredths are formatted back.
-// Plan: docs/v9-sis-plan.md "Grading categories" and docs/v9-sis-ui-plan.md section 8.3.
+// Plan: docs/old/v9-sis-plan.md "Grading categories" and docs/old/v9-sis-ui-plan.md section 8.3.
 
 export const GROUPS = Object.freeze(['Assessments', 'Labs']); // the named groups; '' is "No group"
 const FULL = 10000; // 100.00 %

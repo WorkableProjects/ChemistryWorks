@@ -1,4 +1,4 @@
-// Gradebook editing, pure pieces (docs/v9-sis-ui-plan.md 9.2 to 9.5): parse what was typed, build sisSaveScores changes, the optimistic
+// Gradebook editing, pure pieces (docs/old/v9-sis-ui-plan.md 9.2 to 9.5): parse what was typed, build sisSaveScores changes, the optimistic
 // score row, the inverse for Undo, fill down, paste. No DOM, no clock, no storage. Display numbers come from js/lib/sis/grade.js.
 import { ymd } from '../../../lib/sis/terms.js';
 import { formatPoints } from '../../../lib/sis/grade.js';

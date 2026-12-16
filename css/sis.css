@@ -1,4 +1,4 @@
-/* ChemSIS (gradebook) components. Plan: docs/v9-sis-ui-plan.md. Tokens live in css/base.css (the ChemSIS block):
+/* ChemSIS (gradebook) components. Plan: docs/old/v9-sis-ui-plan.md. Tokens live in css/base.css (the ChemSIS block):
    no colour literals here, no new fonts, weights 400 to 600 only. Percent text never takes a grade colour.
    Loaded by views that export `styles = ['scheduler', 'sis']` (and the styleguide). Regions below are filled phase by phase;
    keep each component inside its own marker. */
@@ -178,7 +178,7 @@
 
 /* grid */
 /* sis-grid: staff gradebook grid, read-only (Phase 5). Markup: js/views/sis/gradebook/. Tint carries the letter band, words and icons
-   carry status, percent text never takes a grade colour. Plan: docs/v9-sis-ui-plan.md 7.3, 7.4, 7.6, 8.2, 13. */
+   carry status, percent text never takes a grade colour. Plan: docs/old/v9-sis-ui-plan.md 7.3, 7.4, 7.6, 8.2, 13. */
 .sis-gb { display: grid; gap: var(--space-3); min-width: 0; max-width: 100%; }
 .sis-gb__meta { margin: 0; }
 .sis-gb__body { display: grid; gap: var(--space-3); min-width: 0; }
@@ -368,7 +368,7 @@
 /* student */
 
 /* report */
-/* Reports page and the sis-report preview (docs/v9-sis-ui-plan.md 8.7 and 14). Markup: js/views/sis/pages/reports.js, js/views/sis/report/markup.js.
+/* Reports page and the sis-report preview (docs/old/v9-sis-ui-plan.md 8.7 and 14). Markup: js/views/sis/pages/reports.js, js/views/sis/report/markup.js.
    The page itself is paper: ink on paper in light and dark, letter bands as text. Print rules for the same markup are in css/print.css. */
 .sis-reports { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .sis-rpt__builder { display: grid; gap: var(--space-4); }
@@ -577,7 +577,7 @@
   .sis-bulk__opt { min-height: 44px; }
 }
 
-/* a11y sweep (docs/v9-sis-ui-plan.md 13, 19): one safety net for every ChemSIS page, staff and student. Per-component rules above win
+/* a11y sweep (docs/old/v9-sis-ui-plan.md 13, 19): one safety net for every ChemSIS page, staff and student. Per-component rules above win
    where they are more specific; these catch anything a later page adds without its own rule. */
 @media (prefers-reduced-motion: reduce) {
   .sis-shell *, .sis-student *, .sis-shell *::before, .sis-student *::after { transition-duration: 0.01ms !important; animation: none !important; scroll-behavior: auto !important; }

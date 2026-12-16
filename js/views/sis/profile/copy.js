@@ -1,4 +1,4 @@
-// ChemSIS Student profile (staff) copy: docs/v9-sis-ui-plan.md sections 8.6 and 11. Kept beside the profile because js/views/sis/copy.js is shared.
+// ChemSIS Student profile (staff) copy: docs/old/v9-sis-ui-plan.md sections 8.6 and 11. Kept beside the profile because js/views/sis/copy.js is shared.
 export const PROFILE = Object.freeze({
   back: 'Back to students',
   print: 'Print by topic',

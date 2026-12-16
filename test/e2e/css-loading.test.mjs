@@ -20,14 +20,16 @@ function recordSheets(page, origin) {
   return seen;
 }
 
-test('the landing page requests at most three of its own stylesheets', { timeout: 15000 }, async () => {
+// 10.0.0: the sign-in screen is in the Night Lab system, so it adds exactly site-tokens.css and site.css to base, landing and print.
+test('the landing page requests only base, landing, print and the two Night Lab sheets', { timeout: 15000 }, async () => {
   const s = await newSession(env);
   try {
     const sheets = recordSheets(s.page, new URL(env.url).origin);
     await s.page.goto(`${s.url}/`);
     await s.page.locator(tid('demo-signin')).waitFor({ timeout: 5000 });
     const names = sheets.map((x) => x.name);
-    assert.ok(names.length <= 3, `landing loaded ${names.length} stylesheets: ${names.join(', ')}`);
+    const allowed = new Set(['base.css', 'landing.css', 'print.css', 'site-tokens.css', 'site.css']);
+    assert.ok(names.every((n) => allowed.has(n)) && names.length <= allowed.size, `landing loaded ${names.length} stylesheets: ${names.join(', ')}`);
     assert.ok(names.includes('base.css') && names.includes('landing.css'), `base.css and landing.css expected, got ${names.join(', ')}`);
     assert.ok(!names.some((n) => n.startsWith('qt-') || n === 'runner.css' || n === 'admin.css'), `no view sheets on the landing page: ${names.join(', ')}`);
     for (const x of sheets) assert.equal(x.search, `?v=${SITE_VERSION}`, `${x.name} carries the site version`);

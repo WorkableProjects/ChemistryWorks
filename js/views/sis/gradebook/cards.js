@@ -1,4 +1,4 @@
-// Phone card list (docs/v9-sis-ui-plan.md 8.2, phones at 720 px and under): one card per student, grade on the card, the
+// Phone card list (docs/old/v9-sis-ui-plan.md 8.2, phones at 720 px and under): one card per student, grade on the card, the
 // assignments behind an expand button. Same model and filters as the grid; tapping an item opens the inspector in Phase 6.
 import { escapeHtml as esc } from '../../../lib/html.js';
 import { sisGrade } from '../parts/grade.js';

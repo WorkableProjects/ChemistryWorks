@@ -1,4 +1,4 @@
-// ChemSIS student Tutoring (docs/v9-sis-ui-plan.md 8.10): upcoming booked sessions, past sessions with attendance, semester totals.
+// ChemSIS student Tutoring (docs/old/v9-sis-ui-plan.md 8.10): upcoming booked sessions, past sessions with attendance, semester totals.
 // Read-only. Booking and cancelling stay in Chem Scheduler (its own rules), so the links hand over to it. Attendance is never part of a grade.
 import { h, icon } from '../../../ui.js';
 import { COPY } from '../copy.js';

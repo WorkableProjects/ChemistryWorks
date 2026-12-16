@@ -21,6 +21,7 @@ export function ecHeadline(res, { course = null, final = null } = {}) {
     h('p', { class: 'sis-ec__value' }, h('span', { class: 'sis-ec__num cs-num', dataset: { testid: 'sis-ec-value' } }, res.display), ' ', ecBadge(res)),
     h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-qualifying' } }, EC.qualifyingLong(res.qualifying, res.required)),
   ];
+  if (res.parts && !res.excluded) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-parts' } }, EC.partsLine(res)));
   if (!res.excluded && res.adjust) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-adjust-line' } }, EC.adjustLine(res.earnedDisplay, res.adjust, res.unroundedDisplay || res.display)));
   if (!res.excluded && res.unroundedDisplay && res.unroundedDisplay !== res.display) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-step-line' } }, EC.stepLine(res.unroundedDisplay, res.display, maxText(res.step))));
   if (res.excluded) rows.push(h('p', { class: 'cs-meta' }, EC.excludedLong));
@@ -29,7 +30,7 @@ export function ecHeadline(res, { course = null, final = null } = {}) {
   return h('div', { class: 'sis-ec__head' }, ...rows);
 }
 
-/** The required assignments, with Completion %, Correct % and whether each counts. */
+/** The extra credit assignments, with Completion %, Correct % and each one's Quality (under the completion minimum marked). */
 export function ecItemsTable(res, { caption = EC.title } = {}) {
   if (!res.items || !res.items.length) return h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-none' } }, EC.none);
   const C = EC.cols;
@@ -40,6 +41,6 @@ export function ecItemsTable(res, { caption = EC.title } = {}) {
         h('th', { scope: 'row' }, i.title),
         h('td', { class: 'cs-num' }, i.graded ? ratioText(i.completion) : EC.dash),
         h('td', { class: 'cs-num' }, i.graded ? ratioText(i.correct) : EC.dash),
-        h('td', { class: 'cs-num' }, i.qualifies ? h('strong', {}, EC.yes) : i.graded ? EC.no : EC.status[i.status] || EC.notGraded))))));
+        h('td', { class: 'cs-num' }, typeof i.q === 'number' ? h('strong', {}, ratioText(i.q), i.belowMin ? ` ${EC.belowMinMark}` : '') : i.qualifies ? EC.notGraded : EC.status[i.status] || EC.notGraded))))));
 }
 

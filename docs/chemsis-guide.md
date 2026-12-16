@@ -1,6 +1,6 @@
 # ChemSIS guide (9.0.0)
 
-ChemSIS is the tutoring gradebook in the ChemistryWorks family. Its grades look like Aeries but are **not official**; your Aeries grade is the one that counts. The screenshots in `docs/screenshots/v9-wave3/` use made-up students.
+ChemSIS is the tutoring gradebook in the ChemistryWorks family. Its grades look like Aeries but are **not official**; your Aeries grade is the one that counts. The screenshots in `docs/old/screenshots/v9-wave3/` use made-up students.
 
 ## Teachers and peer tutors
 

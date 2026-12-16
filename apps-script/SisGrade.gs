@@ -185,58 +185,86 @@ function sisComputeGrade_(input) {
 }
 
 // ---------------------------------------------------------------------------
-// Effort-based extra credit: mirror of js/lib/sis/ec.js (test/unit/backend-sis-ec-parity.test.mjs keeps them identical).
-//   EC = MIN( max , max × (1 ÷ R) × Σᵢ₌₁ᴿ [ (Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold) ] )
+// Extra credit formula v2: mirror of js/lib/sis/ec.js (test/unit/backend-sis-ec.test.mjs keeps them identical).
+//   EC = max × ( wQ × Quality + wP × Participation ), defaults 70% / 30%; then the +/- adjustment, then normal rounding to step.
+//   Quality: average of qᵢ = wC × ramp(Completion) + (1 − wC) × ramp(Score); under minCompletion complete, qᵢ = 0. See docs/ec-formula-v2.md.
 // ---------------------------------------------------------------------------
 
-var SIS_EC_DEFAULTS_ = { enabled: false, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true };
+var SIS_EC_DEFAULTS_ = {
+  version: 2, enabled: false, max: 2,
+  weights: { quality: 0.7, participation: 0.3 },
+  completionWeight: 0.3, minCompletion: 0.7, rampStart: 0.5, rampFull: 0.9,
+  minParticipation: 0,
+  step: 0.5,
+  onReports: true
+};
 var SIS_EC_EPS_ = 1e-9;
 
 function sisEcNum_(v, d) { var n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : d; }
+function sisEcIn_(v, lo, hi, d) { var n = sisEcNum_(v, NaN); return n >= lo && n <= hi ? n : d; }
+function sisR6_(x) { return Math.round(x * 1e6) / 1e6; }
+function sisClamp01_(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+function sisEcCopy_(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
 
 function sisNormalizeEc_(raw) {
   var r = raw && typeof raw === 'object' ? raw : {}, D = SIS_EC_DEFAULTS_;
-  var required = Math.floor(sisEcNum_(r.required, D.required)), threshold = sisEcNum_(r.threshold, D.threshold), max = sisEcNum_(r.max, D.max), step = sisEcNum_(r.step, D.step);
-  return {
-    enabled: r.enabled === true,
-    required: required >= 1 && required <= 50 ? required : D.required,
-    threshold: threshold > 0 && threshold <= 1 ? threshold : D.threshold,
-    max: max > 0 && max <= 10 ? max : D.max,
-    step: step === 0 || (step >= 0.01 && step <= 10) ? step : D.step, // 0 = no rounding
-    onReports: r.onReports !== false
-  };
+  var out = sisEcCopy_(D);
+  out.weights = sisEcCopy_(D.weights);
+  out.enabled = r.enabled === true; out.max = sisEcIn_(r.max, 0.01, 10, D.max); out.onReports = r.onReports !== false;
+  if (r.version !== 2) {
+    var t = sisEcIn_(r.threshold, 0.01, 1, null);
+    if (t !== null) { var st = Math.max(0, sisR6_(t - 0.2)), fu = Math.min(1, sisR6_(t + 0.2)); if (fu > st) { out.rampStart = st; out.rampFull = fu; } }
+    return out;
+  }
+  var w = r.weights && typeof r.weights === 'object' ? r.weights : {};
+  var wq = sisEcIn_(w.quality, 0, 1, NaN), wp = sisEcIn_(w.participation, 0, 1, NaN);
+  if (isFinite(wq) && isFinite(wp) && Math.abs(wq + wp - 1) <= 0.001) out.weights = { quality: wq, participation: wp };
+  out.completionWeight = sisEcIn_(r.completionWeight, 0, 1, D.completionWeight);
+  out.minCompletion = sisEcIn_(r.minCompletion, 0, 1, D.minCompletion);
+  var rs = sisEcIn_(r.rampStart, 0, 0.99, D.rampStart), rf = sisEcIn_(r.rampFull, 0.01, 1, D.rampFull);
+  if (rf > rs) { out.rampStart = rs; out.rampFull = rf; }
+  out.minParticipation = sisEcIn_(r.minParticipation, 0, 1, D.minParticipation);
+  var step = sisEcNum_(r.step, D.step);
+  out.step = step === 0 || (step >= 0.01 && step <= 10) ? step : D.step;
+  return out;
 }
 
-// Round a non-negative rational DOWN to a multiple of step (0 = leave it). Mirror of floorToStep in js/lib/sis/ec.js.
-function sisFloorToStep_(x, step) {
-  if (!step) return x;
-  var s = sisToRat_(step);
-  var k = (x.n * s.d) / (x.d * s.n);
-  return sisRat_(k * s.n, s.d);
+function sisEcRamp_(x, start, full) { return x === null ? null : sisR6_(sisClamp01_((x - start) / (full - start))); }
+
+function sisRoundEc_(x, step) {
+  if (!step) return sisR6_(Math.max(0, x));
+  return sisR6_(Math.floor(sisR6_(Math.max(0, x) / step) + 0.5 + SIS_EC_EPS_) * step);
 }
 
-function sisEcExact_(qualifying, required, max) {
-  var m = sisToRat_(max);
-  var v = sisRat_(m.n * BigInt(qualifying), m.d * BigInt(required));
-  return v.n * m.d > m.n * v.d ? m : v;
-}
-
-function sisCalcEc_(assignments, opts) {
-  opts = opts || {};
-  var required = Math.max(1, Math.floor(sisEcNum_(opts.required, SIS_EC_DEFAULTS_.required)));
-  var threshold = sisEcNum_(opts.threshold, SIS_EC_DEFAULTS_.threshold), max = sisEcNum_(opts.max, SIS_EC_DEFAULTS_.max);
-  var qualifying = 0;
-  var per = (assignments || []).slice(0, required).map(function (a) {
-    var T = sisEcNum_(a && a.items, 0), M = sisEcNum_(a && a.maxPoints, 0);
-    var A = Math.min(Math.max(sisEcNum_(a && a.answered, 0), 0), T);
-    var P = Math.min(Math.max(sisEcNum_(a && a.points, 0), 0), M);
-    var completion = T > 0 ? A / T : null, correct = M > 0 ? P / M : null;
-    var q = !!(a && a.graded) && completion !== null && correct !== null && completion >= threshold - SIS_EC_EPS_ && correct >= threshold - SIS_EC_EPS_;
-    if (q) qualifying++;
-    return { completion: completion, correct: correct, qualifies: q };
+function sisCalcEc_(assignments, cfg) {
+  var list = assignments || [];
+  var per = list.map(function (a) {
+    var T = sisEcNum_(a.items, 0), M = sisEcNum_(a.maxPoints, 0);
+    var A = Math.min(Math.max(sisEcNum_(a.answered, 0), 0), T);
+    var P = Math.min(Math.max(sisEcNum_(a.points, 0), 0), M);
+    var completion = T > 0 ? sisR6_(A / T) : null, correct = M > 0 ? sisR6_(P / M) : null;
+    var q = null, belowMin = false;
+    if (a.graded && completion !== null && correct !== null) {
+      belowMin = completion < cfg.minCompletion - SIS_EC_EPS_;
+      q = belowMin ? 0 : sisR6_(cfg.completionWeight * sisEcRamp_(completion, cfg.rampStart, cfg.rampFull) + (1 - cfg.completionWeight) * sisEcRamp_(correct, cfg.rampStart, cfg.rampFull));
+    }
+    return { completion: completion, correct: correct, turnedIn: !!a.turnedIn, excused: !!a.excused, q: q, belowMin: belowMin, qualifies: !!a.turnedIn };
   });
-  var exact = sisEcExact_(qualifying, required, max);
-  return { ec: Number(exact.n) / Number(exact.d), exact: exact, qualifying: qualifying, required: required, perAssignment: per };
+  var counted = list.filter(function (a) { return !a.excused; });
+  var turnedIn = counted.filter(function (a) { return a.turnedIn; }).length;
+  var dueCount = counted.filter(function (a) { return a.due; }).length;
+  var qs = per.filter(function (p) { return !p.excused && p.q !== null; }).map(function (p) { return p.q; });
+  var quality = qs.length ? sisR6_(qs.reduce(function (x, y) { return x + y; }, 0) / qs.length) : null;
+  var participation = counted.length ? sisR6_(turnedIn / counted.length) : null;
+  var weights = { quality: cfg.weights.quality, participation: cfg.weights.participation };
+  var parts = { quality: quality, participation: participation };
+  var sum = 0, wsum = 0;
+  ['quality', 'participation'].forEach(function (k) { if (parts[k] !== null && weights[k] > 0) { sum += weights[k] * parts[k]; wsum += weights[k]; } });
+  var score = wsum > 0 ? sisR6_(sum / wsum) : 0;
+  var gated = cfg.minParticipation > 0 && participation !== null && participation < cfg.minParticipation - SIS_EC_EPS_;
+  if (gated) score = 0;
+  var earned = sisR6_(Math.min(cfg.max, cfg.max * score));
+  return { earned: earned, score: score, parts: parts, weights: weights, gated: gated, turnedIn: turnedIn, total: counted.length, dueCount: dueCount, perAssignment: per };
 }
 
 function sisFormatEc_(x) {
@@ -248,8 +276,9 @@ function sisFormatEc_(x) {
   return String(h / hund) + '.' + f + '%';
 }
 
-function sisEcAssignment_(item, row) {
+function sisEcAssignment_(item, row, today) {
   var scored = !!row && row.status === 'scored', cw = item.source === 'cw';
+  var due = sisYmd_(item.dueAt);
   return {
     itemId: item.id, title: item.title,
     items: cw ? sisEcNum_(row && row.questionCount, 0) : 1,
@@ -257,11 +286,14 @@ function sisEcAssignment_(item, row) {
     points: scored ? sisEcNum_(row.points, 0) : 0,
     maxPoints: sisEcNum_(item.pointsPossible, 0),
     graded: scored && !(row && row.pending),
+    turnedIn: scored,
+    excused: !!row && row.status === 'excused',
+    due: !!due && !!today && due <= today,
     status: !row ? 'notTurnedIn' : scored && row.pending ? 'pending' : String(row.status || 'notTurnedIn')
   };
 }
 
-// Every assignment worth points counts toward EC unless the teacher unchecked it (item.ecSkip).
+// Assignments worth points that are ticked "Counts toward extra credit" (on by default; item.ecSkip unticks it).
 function sisEcEligible_(it) { return !!it && Number(it.pointsPossible) > 0 && it.ecSkip !== true; }
 function sisEligibleItems_(items) {
   var list = [];
@@ -273,35 +305,34 @@ function sisEligibleItems_(items) {
 }
 
 // Plain JSON result (exact as strings), the same shape js/lib/sis/ec.js ecPlain(ecResult(...)) gives.
-function sisEcResult_(ec, items, rowOf, student) {
+function sisEcResult_(ec, items, rowOf, student, today) {
   var cfg = sisNormalizeEc_(ec);
   student = student || {};
   if (!cfg.enabled) return { enabled: false };
-  var list = sisEligibleItems_(items).map(function (it) { return sisEcAssignment_(it, rowOf(it.id) || null); });
+  var t = sisYmd_(today) || '';
+  var list = sisEligibleItems_(items).map(function (it) { return sisEcAssignment_(it, rowOf(it.id) || null, t); });
   var calc = sisCalcEc_(list, cfg);
-  var perItem = list.slice(0, cfg.required).map(function (a, i) {
+  var perItem = list.map(function (a, i) {
     var p = calc.perAssignment[i];
-    return { itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, completion: p.completion, correct: p.correct, qualifies: p.qualifies };
+    return { itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, completion: p.completion, correct: p.correct, q: p.q, belowMin: p.belowMin, qualifies: p.qualifies };
   });
-  var out = { enabled: true, required: cfg.required, threshold: cfg.threshold, max: cfg.max, qualifying: calc.qualifying, eligibleCount: list.length, items: perItem,
-    stillNeeded: Math.max(0, cfg.required - calc.qualifying) };
-  var plain = function (e) { return e ? { n: String(e.n), d: String(e.d) } : null; };
-  var ov = student.override;
+  var out = { enabled: true, version: 2, required: calc.total, threshold: cfg.minCompletion, max: cfg.max, qualifying: calc.turnedIn, eligibleCount: list.length, items: perItem,
+    stillNeeded: Math.max(0, calc.total - calc.turnedIn), dueCount: calc.dueCount, parts: sisEcCopy_(calc.parts), weights: sisEcCopy_(calc.weights), gated: calc.gated, score: calc.score, step: cfg.step };
   if (student.excluded) {
-    out.step = cfg.step; out.excluded = true; out.manual = false; out.adjust = 0; out.earned = null; out.earnedDisplay = '—'; out.unrounded = null; out.unroundedDisplay = '—';
-    out.ec = null; out.display = '—'; out.exact = null;
+    out.excluded = true; out.manual = false; out.adjust = 0; out.earned = null; out.earnedDisplay = '—'; out.unrounded = null; out.unroundedDisplay = '—';
+    out.ec = null; out.exact = null; out.display = '—';
     return out;
   }
+  var ov = student.override;
   var manual = ov !== null && ov !== undefined && ov !== '' && isFinite(Number(ov));
-  var earned = manual ? sisToRat_(Number(ov)) : calc.exact;
-  // The teacher's +/- adjustment is added on top of what was earned (formula or manual), never below 0 and not capped.
+  var earned = manual ? sisR6_(Number(ov)) : calc.earned;
   var adj = isFinite(Number(student.adjust)) && student.adjust !== null && student.adjust !== '' ? Number(student.adjust) : 0;
-  var total = earned;
-  if (adj !== 0) { var sum = sisRatAdd_(earned, sisToRat_(adj)); total = sum.n < BigInt(0) ? sisRat_(0) : sum; }
-  var exact = sisFloorToStep_(total, cfg.step); // the total counts in whole steps only (0.5: 0.49 -> 0, 1.75 -> 1.5)
-  out.step = cfg.step; out.excluded = false; out.manual = manual; out.adjust = adj; out.earned = Number(earned.n) / Number(earned.d); out.earnedDisplay = sisFormatEc_(earned);
-  out.unrounded = Number(total.n) / Number(total.d); out.unroundedDisplay = sisFormatEc_(total);
-  out.ec = Number(exact.n) / Number(exact.d); out.display = sisFormatEc_(exact); out.exact = plain(exact);
+  var total = sisR6_(Math.max(0, earned + adj));
+  var ecv = sisRoundEc_(total, cfg.step);
+  var ex = sisToRat_(ecv);
+  out.excluded = false; out.manual = manual; out.adjust = adj; out.earned = earned; out.earnedDisplay = sisFormatEc_(earned);
+  out.unrounded = total; out.unroundedDisplay = sisFormatEc_(total);
+  out.ec = ecv; out.exact = { n: String(ex.n), d: String(ex.d) }; out.display = sisFormatEc_(ecv);
   return out;
 }
 

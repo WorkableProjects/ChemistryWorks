@@ -1,0 +1,26 @@
+<svg viewBox="0 0 100 132" role="img" aria-label="Outline drawing of the ChemWorks flask with a molecule above it">
+          <defs>
+            <path id="fl-neck" d="M29 24 H51 M35 24 V54 M45 24 V50"/>
+            <path id="fl-body" d="M31 50 H48 L91 113 Q99 128 82 128 H40 C16 128 2 114 2 95 C2 76 14 61 31 52 Z"/>
+            <path id="fl-liq" d="M22 86 H67 L80 105 Q86 116 74 116 H42 C29 116 20 108 20 97 C20 92 20 89 22 86 Z"/>
+          </defs>
+          <!-- All bands first, then all holes: the neck and body merge into one hollow outline. -->
+          <use href="#fl-body" class="fl-band" stroke-width="4"/>
+          <path class="fl-band" stroke-width="7" d="M29 24 H51"/>
+          <path class="fl-band fl-butt" stroke-width="7" d="M35 25 V52 M45 25 V50"/>
+          <use href="#fl-body" class="fl-glint" stroke-width="4" pathLength="1000"/>
+          <use href="#fl-body" class="fl-hole" stroke-width="3.6"/>
+          <path class="fl-hole" stroke-width="6.6" d="M29 24 H51"/>
+          <path class="fl-hole fl-butt" stroke-width="6.6" d="M35 25 V53 M45 25 V51"/>
+          <line class="fl-tick" x1="38.9" y1="32" x2="40.9" y2="32"/><line class="fl-tick" x1="38.9" y1="38" x2="40.4" y2="38"/><line class="fl-tick" x1="38.9" y1="44" x2="40.9" y2="44"/>
+          <use href="#fl-liq" class="fl-band fl-band--teal" stroke-width="3"/>
+          <use href="#fl-liq" class="fl-glint fl-glint--teal fl-glint--b" stroke-width="3" pathLength="1000"/>
+          <use href="#fl-liq" class="fl-hole" stroke-width="2.6"/>
+          <circle class="fl-bubble" cx="38" cy="104" r="2.6"/><circle class="fl-bubble" cx="50" cy="107" r="2"/><circle class="fl-bubble" cx="60" cy="104" r="1.6"/>
+          <g class="fl-molecule">
+            <path class="fl-band fl-band--teal" stroke-width="5" d="M54 12 L80 44"/>
+            <path class="fl-hole" stroke-width="4.6" d="M54 12 L80 44"/>
+            <circle class="fl-disc" cx="53" cy="11" r="8"/><circle class="fl-disc-hole" cx="53" cy="11" r="7.6"/>
+            <circle class="fl-disc" cx="81" cy="46" r="6.5"/><circle class="fl-disc-hole" cx="81" cy="46" r="6.1"/>
+          </g>
+        </svg>

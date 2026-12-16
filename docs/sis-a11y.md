@@ -1,6 +1,6 @@
 # ChemSIS accessibility notes (9.0.0)
 
-ChemSIS targets WCAG 2.1 AA, plus 2.2 target size (24 px minimum, 44 px on touch) and focus not obscured. See `docs/v9-sis-ui-plan.md` §13 and §19.
+ChemSIS targets WCAG 2.1 AA, plus 2.2 target size (24 px minimum, 44 px on touch) and focus not obscured. See `docs/old/v9-sis-ui-plan.md` §13 and §19.
 
 ## Checked automatically (e2e, CI)
 

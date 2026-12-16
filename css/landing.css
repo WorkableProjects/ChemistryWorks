@@ -1,70 +1,93 @@
-/* ChemistryWorks — landing. Tokens come from base.css. */
+/* ChemistryWorks sign-in (signed out), Night Lab: X-style split, the hollow-line flask on the right. Tokens come from
+   site-tokens.css (.site, light/dark via .site--follow-theme); the shared bits at the bottom (.gsi-slot, .input--code,
+   .site-version, .tests-block) use base.css tokens because other screens use them too. */
 
-.landing { position: relative; overflow: hidden; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+.landing.site { position: relative; overflow: clip; isolation: isolate; min-height: 100vh; display: flex; flex-direction: column; background: var(--ink-950); color: var(--on-ink); }
 
-/* Top-right controls, styled for the light page. */
-.landing__topbar { position: absolute; top: var(--space-3); right: var(--space-4); z-index: 60; display: flex; align-items: center; gap: var(--space-2); }
-.landing__topbar .theme-ctl__btn { min-width: var(--touch); min-height: var(--touch); text-decoration: none; }
+/* Top-right controls: two equal 44 px squares-in-circles (alignment rule) */
+.landing__topbar { position: absolute; top: var(--s-4); right: var(--gutter); z-index: 60; display: flex; align-items: center; gap: var(--s-2); }
+.landing.site .landing__topbar .theme-ctl__btn {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 999px; text-decoration: none;
+  background: var(--ink-900); border: 1px solid var(--ink-line-2); color: var(--on-ink-2);
+  transition: color var(--d-2) var(--ease), border-color var(--d-2) var(--ease);
+}
+.landing.site .landing__topbar .theme-ctl__btn:hover { color: var(--on-ink); border-color: var(--on-ink-3); }
+.landing.site .landing__topbar svg { display: inline-block; }
 
-/* Hero */
-.landing__hero { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4) var(--space-4); text-align: center; animation: rise var(--dur-slow) var(--ease-out) both; }
-.landing__brand { display: block; height: 56px; }
+/* The split */
+.landing__grid {
+  flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-7); align-items: center;
+  width: min(100% - 2 * var(--gutter), var(--wrap)); margin-inline: auto; padding-block: var(--s-9) var(--s-8);
+}
+.landing__copy { display: grid; gap: var(--s-5); justify-items: start; max-width: 480px; position: relative; z-index: 1; }
+.landing__copy > * { animation: site-rise var(--d-enter) var(--ease-out) both; }
+.landing__copy > :nth-child(2) { animation-delay: 80ms; }
+.landing__copy > :nth-child(3) { animation-delay: 160ms; }
+.landing__copy > :nth-child(4) { animation-delay: 240ms; }
+.landing__brand { display: block; height: 40px; }
 .landing__brand .brand-logo { height: 100%; }
-.landing__intro { margin: 0; font-family: var(--font-display); font-size: 17px; color: var(--text-muted); max-width: 40ch; }
-.landing__pattern { position: absolute; top: var(--space-4); left: 50%; width: min(520px, 90%); transform: translateX(-50%); z-index: -1; pointer-events: none; opacity: 0.5; }
-.landing__pattern polygon { fill: none; stroke: var(--brand-teal); stroke-width: 1.2; opacity: 0.35; }
-@media (prefers-contrast: more) { .landing__pattern, .landing__bubbles { display: none; } }
+.landing__title { margin: 0; font: 600 var(--t-display-l)/0.96 var(--font-sans); letter-spacing: -0.04em; text-wrap: balance; }
+.landing__intro { margin: 0; font-size: var(--t-18); line-height: 1.55; color: var(--on-ink-2); max-width: 30em; }
+.landing__panel { width: 100%; }
 
-/* Bubbles: subtle drifting decoration */
-.landing__bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.6; }
-.landing__bubbles span {
-  position: absolute; left: var(--x); bottom: -40px; width: var(--s); height: var(--s); border-radius: 50%;
-  background: var(--brand-teal-soft);
-  border: 1.5px solid color-mix(in srgb, var(--brand-teal) 30%, transparent);
-  animation: cw-drift var(--t) linear var(--d) infinite both;
+/* The art bleeds off the right edge, X-style */
+.landing__art { position: absolute; z-index: -1; right: calc(-1 * clamp(40px, 6vw, 140px)); top: 50%; translate: 0 -44%; height: min(104%, 940px); aspect-ratio: 100 / 132; pointer-events: none;
+  animation: site-art-in 1600ms var(--ease-out) both 120ms; }
+.landing__art svg { width: 100%; height: 100%; overflow: visible; }
+.landing__pause {
+  position: absolute; left: var(--gutter); bottom: var(--s-5); z-index: 2; width: 40px; height: 40px; border-radius: 999px;
+  display: grid; place-items: center; cursor: pointer; background: var(--ink-900); border: 1px solid var(--ink-line-2); color: var(--on-ink-2);
+  transition: color var(--d-2) var(--ease), border-color var(--d-2) var(--ease);
 }
-@keyframes cw-drift {
-  0% { transform: translate(0, 0); opacity: 0; }
-  10% { opacity: 1; }
-  50% { transform: translate(14px, -55vh); }
-  90% { opacity: 1; }
-  100% { transform: translate(-8px, -110vh); opacity: 0; }
+.landing__pause::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
+.landing__pause:hover { color: var(--on-ink); border-color: var(--on-ink-3); }
+.landing__pause svg { display: inline-block; }
+
+/* The sign-in card: flat, no box, X-style */
+.landing.site .signin-card { display: grid; gap: var(--s-4); padding: 0; background: none; border: 0; box-shadow: none; }
+.landing.site .signin-card .card__title { margin: 0; font: 600 var(--t-20)/1.3 var(--font-sans); color: var(--on-ink); }
+.landing.site .signin-pane { display: grid; gap: var(--s-4); }
+.landing.site .signin-pane .muted { margin: 0; font-size: var(--t-14); color: var(--on-ink-3); }
+.landing.site .signin-roles { display: flex; width: 100%; gap: var(--s-1); padding: var(--s-1); border: 1px solid var(--ink-line-2); border-radius: 999px; background: var(--ink-900); }
+.landing.site .signin-roles .seg__btn {
+  flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--on-ink-2);
+  font: 500 var(--t-14) var(--font-sans); cursor: pointer; transition: background-color var(--d-2) var(--ease), color var(--d-2) var(--ease);
 }
-@media (prefers-reduced-motion: reduce) { .landing__bubbles span { animation: none; opacity: 0; } }
-:root[data-motion="reduce"] .landing__bubbles span { animation: none; opacity: 0; }
+.landing.site .signin-roles .seg__btn:hover { color: var(--on-ink); }
+.landing.site .signin-roles .seg__btn[aria-selected="true"] { background: var(--on-ink); color: var(--ink-950); }
+.landing.site .signin-card .site-btn svg { display: inline-block; }
+.landing.site .input { height: 52px; border-radius: var(--r-control); background: var(--ink-900); border: 1px solid var(--ink-control); color: var(--on-ink); padding: 0 var(--s-4); font: 400 var(--t-16) var(--font-sans); }
+.landing.site .input:focus-visible { outline: none; box-shadow: var(--focus); }
+.landing.site .notice { background: var(--ink-900); border: 1px solid var(--ink-line-2); color: var(--on-ink-2); border-radius: var(--r-control); }
+.landing.site .field-error:empty { display: none; }
+.landing.site .site-version { color: var(--on-ink-3); }
+.landing.site .link-btn { color: var(--teal-hi); }
 
-.landing__inner { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: var(--space-4) var(--space-4) var(--space-7); }
-.landing__panel { width: min(520px, 100%); animation: rise var(--dur-slow) var(--ease-out) 60ms both; }
+.landing__footer { display: flex; justify-content: center; padding: var(--s-5) var(--gutter); font-size: var(--t-14); color: var(--on-ink-3); }
 
-.landing__footer { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; gap: 12px; padding: var(--space-4); font-size: 13px; color: var(--text-faint); }
+[data-paused] .fl-glint, [data-paused] .fl-bubble, [data-paused] .fl-molecule { animation-play-state: paused; }
 
-/* Code / sign-in card: the visual focus */
-.signin-card, .code-card { position: relative; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); box-shadow: var(--shadow-lg); }
-.gsi-slot { min-height: 44px; display: flex; justify-content: center; }
+@media (max-width: 860px) {
+  .landing__grid { grid-template-columns: 1fr; padding-block: var(--s-9) 70vw; }
+  .landing__art { top: auto; bottom: -18vw; translate: 0 0; height: 88vw; right: -14vw; }
+  .landing__pause { left: auto; right: var(--gutter); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing__copy > *, .landing__art { animation: none; }
+}
+:root[data-motion="reduce"] .landing__copy > *, :root[data-motion="reduce"] .landing__art,
+:root[data-motion="reduce"] .fl-glint, :root[data-motion="reduce"] .fl-bubble, :root[data-motion="reduce"] .fl-molecule { animation: none; }
+
+/* ---------- Shared with other screens (base.css tokens) ---------- */
+.gsi-slot { min-height: 44px; display: flex; justify-content: flex-start; }
 /* The Google button iframe has no color-scheme of its own; in dark mode the mismatch makes the browser paint it an
    opaque white backdrop. Matching it keeps the iframe transparent around the pill. */
 .gsi-slot iframe { color-scheme: normal; }
-
 .input--code { height: 56px; font-size: 24px; font-weight: 600; font-family: var(--font-mono); }
 .input--code::placeholder { font-weight: 500; color: var(--text-faint); text-transform: none; font-size: 18px; }
-.site-version { margin: 0; text-align: center; font-size: 12px; color: var(--text-faint); font-family: var(--font-mono); }
-
-/* Your tests / resume: card grids */
+.site-version { margin: 0; text-align: left; font-size: 13px; color: var(--text-faint); font-family: var(--font-mono); }
 .tests-block { display: flex; flex-direction: column; gap: var(--space-3); }
 .tests-block__title { margin: 0; font-family: var(--font-display); font-size: 13px; color: var(--text-muted); }
-
-@media (max-width: 520px) {
-
-  .signin-card, .code-card { padding: var(--space-5); }
-  .landing__brand { height: 44px; }
-  .landing__hero { padding-top: var(--space-7); }
-
-}
-
-/* v5: decoration removed — the page is the code field and the student's work. */
-.landing__pattern, .landing__bubbles { display: none; }
-/* v8: role entry (student / teacher / tutor) */
-.signin-roles { display: flex; width: 100%; }
-.signin-roles .seg__btn { flex: 1; min-height: var(--touch); }
 .signin-pane[hidden] { display: none; }
-.site-version { color: var(--text-faint); font-size: 13px; text-align: center; }
+.code-card { position: relative; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); box-shadow: var(--shadow-lg); }
+@media (max-width: 520px) { .code-card { padding: var(--space-5); } }

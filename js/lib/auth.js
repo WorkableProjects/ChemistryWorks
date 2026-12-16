@@ -4,6 +4,7 @@
 // User shape: { name: string, email: string, picture: string|null, provider: 'google'|'demo', idToken?: string, idTokenExp?: number }
 // v3: the Google ID token is kept (sessionStorage) so the backend can verify the student's email.
 
+import { clearCache } from './swr-cache.js';
 import { load, save, remove } from './storage.js';
 
 const KEY = 'user';
@@ -57,6 +58,7 @@ export function signOut() {
     try { window.google.accounts.id.disableAutoSelect(); } catch { /* ignore */ }
   }
   setUser(null);
+  clearCache();
 }
 
 /** Decode the payload of a Google ID token (JWT). The token is not verified client-side. */

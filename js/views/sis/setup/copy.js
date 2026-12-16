@@ -1,4 +1,4 @@
-// Copy for Gradebook setup (docs/v9-sis-ui-plan.md sections 8.3 and 11). Shared strings (weight messages, term gap and overlap,
+// Copy for Gradebook setup (docs/old/v9-sis-ui-plan.md sections 8.3 and 11). Shared strings (weight messages, term gap and overlap,
 // discard confirm) come from ../copy.js; this file holds what only Setup says. Numbers and dates arrive pre-formatted.
 
 const plural = (n, one, many) => (n === 1 ? one : many);

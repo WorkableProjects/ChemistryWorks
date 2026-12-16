@@ -1,4 +1,4 @@
-// Gradebook grid copy (docs/v9-sis-ui-plan.md sections 7.3, 7.4, 7.6, 8.2, 11). Kept here so js/views/sis/copy.js stays
+// Gradebook grid copy (docs/old/v9-sis-ui-plan.md sections 7.3, 7.4, 7.6, 8.2, 11). Kept here so js/views/sis/copy.js stays
 // the shell agent's file. Voice: plain, direct, sentence case. Numbers arrive pre-formatted; nothing here formats numbers.
 const plural = (n, one, many) => (n === 1 ? one : many);
 

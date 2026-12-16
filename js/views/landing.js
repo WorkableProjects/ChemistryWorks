@@ -1,10 +1,13 @@
-// Landing for signed-out visitors: hero and the sign-in card (Google, or demo sign-in). Signed-in students get the home screen.
+// Landing for signed-out visitors, in the Night Lab system (docs/design-system/chemistryworks-site.md): an X-style split with the
+// claim and the sign-in card (Google, or demo sign-in) on the left and the hollow-line flask on the right. Follows light/dark.
+// Signed-in students get the home screen.
 
 import { h, mount, icon, toast, renderMath, themeControl, brandLogo } from '../ui.js';
 import { getUser, renderGoogleButton, googleConfigured, demoAllowed, demoSignIn } from '../lib/auth.js';
 import { SITE_VERSION } from '../version.js';
 import { load, save } from '../lib/storage.js';
 import * as home from './home/index.js';
+import { flaskOutline } from './parts/flask-outline.js';
 
 function signInCard(ctx, params) {
   const { config } = ctx;
@@ -31,7 +34,7 @@ function signInCard(ctx, params) {
       } } },
         h('div', { class: 'notice notice--info' }, icon('info'), h('span', {}, 'Demo sign-in: Google Sign-In is not configured on this site yet.')),
         name, email,
-        h('button', { class: 'btn btn--primary btn--lg btn--block', type: 'submit', dataset: { testid: 'demo-signin' } }, 'Continue'),
+        h('button', { class: 'site-btn site-btn--lg site-btn--block', type: 'submit', dataset: { testid: 'demo-signin' } }, 'Continue'),
       ),
     );
   } else {
@@ -42,7 +45,7 @@ function signInCard(ctx, params) {
   const studentPane = h('div', { class: 'stack signin-pane', id: 'signin-pane-student', role: 'tabpanel', 'aria-labelledby': 'role-student' },
     h('p', { class: 'muted' }, 'Students sign in here. Your name and email are attached to your work automatically.'), ...body, err);
   const otherPane = (id, text, href, label) => h('div', { class: 'stack signin-pane', id: `signin-pane-${id}`, role: 'tabpanel', 'aria-labelledby': `role-${id}`, hidden: true },
-    h('p', { class: 'muted' }, text), h('a', { class: 'btn btn--primary btn--lg btn--block', href, dataset: { testid: `role-go-${id}` } }, label, icon('right', { size: 18 })));
+    h('p', { class: 'muted' }, text), h('a', { class: 'site-btn site-btn--lg site-btn--block', href, dataset: { testid: `role-go-${id}` } }, label, icon('right', { size: 18 })));
   const panes = [studentPane,
     otherPane('admin', 'Teachers and tutors sign in here. Teachers build tests, grade and open Chem Scheduler. Tutors go straight to Chem Scheduler.', '?admin=true', 'Open the admin panel')];
   const roles = [['student', 'Student'], ['admin', 'Admin']];
@@ -70,62 +73,45 @@ function signInCard(ctx, params) {
   );
 }
 
-/** Decorative bubbles drifting up behind the panel (pure CSS; hidden from assistive tech, still under reduced motion). */
-function bubbles() {
-  const spec = [[6, 18, 0, 14], [14, 34, 3, 18], [23, 12, 7, 12], [31, 26, 1.5, 16], [44, 10, 9, 11], [58, 22, 4.5, 17],
-    [67, 14, 0.8, 13], [76, 30, 6, 19], [85, 16, 2.5, 15], [93, 24, 8, 14]];
-  return h('div', { class: 'landing__bubbles', 'aria-hidden': 'true' },
-    spec.map(([x, size, delay, dur]) => h('span', { style: `--x:${x}%;--s:${size}px;--d:${delay}s;--t:${dur}s` })));
-}
-
-/** Decorative hex/molecule pattern for the hero (inline SVG, aria-hidden). */
-function heroPattern() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('class', 'landing__pattern');
-  svg.setAttribute('viewBox', '0 0 200 120');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const hex = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => {
-    const a = Math.PI / 3 * i + Math.PI / 6;
-    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-  }).join(' ');
-  [[40, 40, 18], [75, 60, 18], [40, 80, 18], [110, 40, 18], [145, 60, 18], [180, 40, 18]].forEach(([x, y, r]) => {
-    const p = document.createElementNS(ns, 'polygon');
-    p.setAttribute('points', hex(x, y, r));
-    svg.appendChild(p);
-  });
-  return svg;
-}
-
-/** Signed-in students get the home screen, so they need its stylesheets; the sign-in screen needs only landing.css. */
+/** Signed-in students get the home screen, so they need its stylesheets; the sign-in screen needs the Night Lab sheets (landing.css is always loaded). */
 export function styles() {
-  return getUser() ? home.styles : [];
+  return getUser() ? home.styles : ['site-tokens', 'site'];
+}
+
+/** The flask loops (a glint, bubbles, a swaying molecule), so it gets a pause button. */
+function pauseButton() {
+  const pauseIcon = icon('pause', { size: 14 }), playIcon = icon('play', { size: 14 });
+  playIcon.setAttribute('hidden', '');
+  const btn = h('button', { type: 'button', class: 'landing__pause', 'aria-pressed': 'false', 'aria-label': 'Pause the flask animation', dataset: { testid: 'landing-pause' },
+    on: { click: () => {
+      const host = btn.closest('[data-pausable]');
+      const paused = !host.hasAttribute('data-paused');
+      host.toggleAttribute('data-paused', paused);
+      btn.setAttribute('aria-pressed', String(paused));
+      btn.setAttribute('aria-label', paused ? 'Play the flask animation' : 'Pause the flask animation');
+      pauseIcon.toggleAttribute('hidden', paused); playIcon.toggleAttribute('hidden', !paused);
+    } } }, pauseIcon, playIcon);
+  return btn;
 }
 
 export function render(root, ctx, params = {}) {
   const user = getUser();
   if (user) return home.render(root, ctx, params); // The student home replaces this screen
-  mount(root,
-    h('main', { class: 'landing' },
-      h('div', { class: 'landing__topbar' },
-        h('a', { href: '?admin=true', class: 'theme-ctl__btn', title: 'Teacher / admin', 'aria-label': 'Teacher / admin panel', dataset: { testid: 'admin-link' } }, icon('home')),
-        themeControl()),
-      bubbles(),
-      h('header', { class: 'landing__hero' },
-        heroPattern(),
-        h('h1', { class: 'sr-only' }, 'ChemistryWorks'),
+  const main = h('main', { class: 'landing site site--follow-theme', dataset: { pausable: '' } },
+    h('div', { class: 'landing__topbar' },
+      h('a', { href: '?admin=true', class: 'theme-ctl__btn', title: 'Teacher / admin', 'aria-label': 'Teacher / admin panel', dataset: { testid: 'admin-link' } }, icon('home')),
+      themeControl()),
+    h('div', { class: 'landing__grid' },
+      h('div', { class: 'landing__copy' },
         h('div', { class: 'landing__brand', dataset: { testid: 'landing-logo' } }, brandLogo('wordmark')),
-        h('p', { class: 'landing__intro' }, 'ChemistryWorks — chemistry tests, study and games'),
-      ),
-      h('div', { class: 'landing__inner' },
-        h('div', { class: 'landing__panel' }, signInCard(ctx, params)),
-      ),
-      h('footer', { class: 'landing__footer' },
-        h('span', {}, '© ChemistryWorks'),
-      ),
-    ),
+        h('h1', { class: 'landing__title' }, 'Chemistry, worked out.'),
+        h('p', { class: 'landing__intro' }, 'Tests, practice games, tutoring and grades, with one school Google sign-in.'),
+        h('div', { class: 'landing__panel' }, signInCard(ctx, params))),
+      h('div', { class: 'landing__art', 'aria-hidden': 'true' }, flaskOutline())),
+    pauseButton(),
+    h('footer', { class: 'landing__footer' }, h('span', {}, '© ChemistryWorks')),
   );
+  mount(root, main);
   renderMath(root);
   if (params.error) toast(params.error, { type: 'error' });
   const focusEl = root.querySelector('[data-testid="demo-name"]');

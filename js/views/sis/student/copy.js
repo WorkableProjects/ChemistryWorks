@@ -1,4 +1,4 @@
-// ChemSIS student pages: copy (docs/v9-sis-ui-plan.md section 11, student column). Plain, direct, a little warm; sentence case; reading level
+// ChemSIS student pages: copy (docs/old/v9-sis-ui-plan.md section 11, student column). Plain, direct, a little warm; sentence case; reading level
 // grade 8 or lower. Numbers and dates arrive pre-formatted by the caller. Shared strings (footer, vocabulary) stay in ../copy.js.
 const plural = (n, one, many) => (n === 1 ? one : many);
 

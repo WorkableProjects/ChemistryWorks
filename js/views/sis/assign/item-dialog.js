@@ -1,4 +1,4 @@
-// Manual assignment dialog (docs/v9-sis-ui-plan.md section 8.4): add or edit an assignment made by hand, and delete one.
+// Manual assignment dialog (docs/old/v9-sis-ui-plan.md section 8.4): add or edit an assignment made by hand, and delete one.
 // openItemDialog(ctx, { item?, settings, onDone? }) -> modal. A linked (ChemWorks) item opens with its title, points and dates locked (they come
 // from ChemWorks): only its category and, while extra credit is on, Counts toward extra credit can change.
 // openDeleteItem(ctx, { item, onDone? }). Backend: sisSaveItem { item }, sisDeleteItem { id }. Both fire onDone() after a save so the page reloads.

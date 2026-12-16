@@ -1,4 +1,4 @@
-// ChemSIS Students (docs/v9-sis-ui-plan.md section 8.5): find a student fast, across classes.
+// ChemSIS Students (docs/old/v9-sis-ui-plan.md section 8.5): find a student fast, across classes.
 // Data: sisGetClass for each class in scope (backend-cached) plus sisHome's attention list, so "Needs attention" means the same here and on Home.
 // The class comes from the command bar ("All classes" by default). Rows are a table above 720 px and cards below.
 import { h, icon } from '../../../ui.js';

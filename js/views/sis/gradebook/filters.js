@@ -1,4 +1,4 @@
-// Gradebook filters, sort and the filter bar (docs/v9-sis-ui-plan.md 7.6). Pure state functions first, DOM builder last.
+// Gradebook filters, sort and the filter bar (docs/old/v9-sis-ui-plan.md 7.6). Pure state functions first, DOM builder last.
 import { h, icon } from '../../../ui.js';
 import { attentionReasons } from './model.js';
 import { GB } from './copy.js';

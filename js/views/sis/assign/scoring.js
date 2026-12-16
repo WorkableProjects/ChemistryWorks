@@ -1,4 +1,4 @@
-// Per-item scoring view (docs/v9-sis-ui-plan.md section 8.4): one assignment, every student of one class, typed straight in.
+// Per-item scoring view (docs/old/v9-sis-ui-plan.md section 8.4): one assignment, every student of one class, typed straight in.
 //   Enter saves and moves to the next student (arrow keys move too), a code select sets Excused or Missing, a comment opens under the row,
 //   "Only blank scores" narrows the table, "Fill blank scores with…" gives every blank row one grade and offers Undo.
 // Saving is sisSaveScores with expectedUpdatedAt, so a score a colleague changed meanwhile is shown, not overwritten. A linked (ChemWorks)

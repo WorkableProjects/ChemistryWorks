@@ -1,4 +1,4 @@
-// Strings for the Assignments by topic report and its Reports page (docs/v9-sis-ui-plan.md sections 8.7, 11 and 14).
+// Strings for the Assignments by topic report and its Reports page (docs/old/v9-sis-ui-plan.md sections 8.7, 11 and 14).
 // Voice and vocabulary follow js/views/sis/copy.js. Numbers and dates arrive pre-formatted; nothing here rounds or formats a number.
 import { VOCAB } from '../copy.js';
 
@@ -86,7 +86,7 @@ export const REPORT = Object.freeze({
 /** Short slug for a file name: "Chemistry (fixture) P2" -> "chemistry-fixture-p2". */
 export const slug = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-// The report picker and the three class reports (Missing work, Grade distribution, Tutoring vs. grade), docs/v9-sis-ui-plan.md 8.7 and 14.
+// The report picker and the three class reports (Missing work, Grade distribution, Tutoring vs. grade), docs/old/v9-sis-ui-plan.md 8.7 and 14.
 export const REPORTS = Object.freeze({
   pickerLabel: 'Reports',
   list: Object.freeze([
@@ -146,8 +146,8 @@ export const REPORTS = Object.freeze({
     titleFor: (mode) => (mode === 'final' ? 'Extra credit: Final report' : 'Extra credit: Progress report'),
     modeLegend: 'Report type',
     modes: Object.freeze({ progress: 'Progress report', final: 'Final report' }),
-    cols: Object.freeze({ student: 'Student', qualifying: '# Qualifying / R', credit: 'Credit Earned (%)', needed: 'Still needed', course: 'Course grade', final: 'Final with EC', note: 'Note' }),
-    leadProgress: 'Where each student stands now. Still needed is how many more qualifying assignments earn the full amount.',
+    cols: Object.freeze({ student: 'Student', qualifying: 'Turned in / Total', credit: 'Credit Earned (%)', needed: 'Not turned in', course: 'Course grade', final: 'Final with EC', note: 'Note' }),
+    leadProgress: 'Where each student stands now. Not turned in is how many of the semester\'s extra credit assignments are still missing.',
     leadFinal: 'Extra credit is added once, as percentage points, on top of the course grade.',
     off: 'Extra credit is off. Turn it on in Setup to use this report.',
     minLegend: 'Minimum to include',
@@ -160,7 +160,7 @@ export const REPORTS = Object.freeze({
     statusTitle: 'Extra credit status',
     statusCaption: 'Extra credit for each student',
     csvTag: 'Extra credit',
-    csv: Object.freeze(['Class', 'Period', 'Student', 'Email', 'Qualifying', 'R', 'Credit Earned (%)', 'Still needed', 'Course percent', 'Final percent', 'Final letter', 'Note']),
+    csv: Object.freeze(['Class', 'Period', 'Student', 'Email', 'Turned in', 'Total', 'Credit Earned (%)', 'Not turned in', 'Course percent', 'Final percent', 'Final letter', 'Note']),
     slug: 'extra-credit',
   }),
 });

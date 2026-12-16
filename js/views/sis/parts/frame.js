@@ -1,4 +1,4 @@
-// sis-frame: the five page states every ChemSIS page implements (docs/v9-sis-ui-plan.md section 6.4).
+// sis-frame: the five page states every ChemSIS page implements (docs/old/v9-sis-ui-plan.md section 6.4).
 //   loading  skeleton blocks in the page's shape, shown only after 150 ms; stale content stays put on a refresh
 //   empty    one line what, one line why, one action
 //   error    notice--error with a Try again button; stale content stays visible under it with "Showing data from 3:40 PM"

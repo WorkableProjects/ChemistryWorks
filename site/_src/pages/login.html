@@ -1,0 +1,20 @@
+<!-- title: Log in · ChemistryWorks | description: Log in to ChemWorks, Chem Scheduler and ChemSIS with your school Google account. | file: login/index.html -->
+  <main id="main">
+    <section class="site-hero site-hero--login" data-pausable>
+      <div class="site-hero__grid">
+        <div class="site-hero__copy" data-enter>
+          <h1 class="site-display">Log in.</h1>
+          <p class="site-lede">One school Google account opens ChemWorks, Chem Scheduler and ChemSIS.</p>
+          <div class="site-hero__actions">
+            <a class="site-btn site-btn--lg" href="{{R}}?signin=1">{{google}} Continue as a student</a>
+            <a class="site-btn site-btn--lg site-btn--ghost" href="{{R}}?admin=true">{{google}} Continue as a teacher</a>
+            <span class="site-hero__or">or</span>
+            <a class="site-btn site-btn--lg site-btn--ghost" href="{{R}}?view=csadmin">Tutor schedule</a>
+          </div>
+          <p class="site-hero__fine">Have a class code from your teacher? Sign in as a student and enter it on your home screen.</p>
+        </div>
+      </div>
+      <div class="site-hero__art">{{flask}}</div>
+      <button class="site-hero__pause" type="button" aria-pressed="false" aria-label="Pause the flask animation">{{pause}}</button>
+    </section>
+  </main>

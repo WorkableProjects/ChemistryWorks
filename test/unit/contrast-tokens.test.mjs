@@ -1,5 +1,5 @@
 // WCAG AA contrast checks for the ChemWorks Lab tokens (V4-00): neutrals, brand, status and every accent, light and dark.
-// See docs/DESIGN.md.
+// See docs/old/DESIGN.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -194,7 +194,7 @@ for (const file of ['runner', 'qtypes', 'qt-matching', 'qt-formula', 'qt-hotspot
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   ChemSIS (docs/v9-sis-ui-plan.md section 5.2): every row of the contrast table, light and dark, plus the missing-cell,
+   ChemSIS (docs/old/v9-sis-ui-plan.md section 5.2): every row of the contrast table, light and dark, plus the missing-cell,
    hover-tint and what-if pairs. Letters A-F map to the five grade bands. */
 {
   const L = ['a', 'b', 'c', 'd', 'f'];

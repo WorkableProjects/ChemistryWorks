@@ -1,4 +1,4 @@
-// ChemSIS backend (Phase 3). Contract: docs/ARCHITECTURE.md "ChemSIS (9.0.0 data contract)". Plan: docs/v9-sis-plan.md.
+// ChemSIS backend (Phase 3). Contract: docs/ARCHITECTURE.md "ChemSIS (9.0.0 data contract)". Plan: docs/old/v9-sis-plan.md.
 //
 // ChemSIS READS ChemistryWorks and Chem Scheduler sheets (never writes them) and owns five sheets: SisGradebooks, SisItems, SisScores,
 // SisNotes, SisAudit (created by getSheet_ on first use). All of this file lives in the one shared Apps Script global scope, so every name
@@ -616,14 +616,6 @@ function sisBuildClass_(classId) {
     rows.forEach(function (r) { scores.push(sisScoreOut_(r)); });
     var g = sisComputeGrade_(sisEngineInput_(items, rows, settings, today));
     results[email] = sisResultOf_(g, rows, settings.categories);
-    if (ec.enabled) {
-      var rowBy = {};
-      rows.forEach(function (r) { rowBy[r.itemId] = r; });
-      var er = sisEcResult_(ec, items, function (id) { return rowBy[id]; }, ecStudents[email] || {});
-      results[email].ec = er;
-      results[email].final = sisFinalWithEc_(g.exact, er);
-      results[email].overall.exact = g.exact;
-    }
     var t = { present: 0, late: 0, absent: 0, cancelled: 0 };
     (bookingsBy[email] || []).slice().sort(function (x, y) { return x._start < y._start ? -1 : x._start > y._start ? 1 : 0; }).forEach(function (b) {
       if (b.status === 'cancelled') t.cancelled++; else if (b.attendance) t[b.attendance]++;
@@ -631,6 +623,14 @@ function sisBuildClass_(classId) {
       bookings.push({ id: b.id, slotId: b.slotId, email: b.email, name: b.name, classId: b.classId, status: b.status, attendance: b.attendance, topic: b.topic });
     });
     totals[email] = t;
+    if (ec.enabled) {
+      var rowBy = {};
+      rows.forEach(function (r) { rowBy[r.itemId] = r; });
+      var er = sisEcResult_(ec, items, function (id) { return rowBy[id]; }, ecStudents[email] || {}, today);
+      results[email].ec = er;
+      results[email].final = sisFinalWithEc_(g.exact, er);
+      results[email].overall.exact = g.exact;
+    }
   });
   var slots = [];
   for (var sid in bk.slots) if (usedSlots[sid]) {
@@ -639,7 +639,7 @@ function sisBuildClass_(classId) {
   }
   slots.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
   return { result: 'success', version: ver, generatedAt: new Date().toISOString(), term: q, class: { id: cls.id, name: cls.name, period: cls.period },
-    settings: settings, items: items, assignments: ci.assignments, students: students, scores: scores, slots: slots, bookings: bookings, attendanceTotals: totals, results: results };
+    settings: settings, items: items, assignments: ci.assignments, students: students, scores: scores, slots: slots, bookings: bookings, attendanceTotals: totals, results: results, today: today };
 }
 
 // The cached staff payload of one class and the active term under the current version stamp.
@@ -707,7 +707,7 @@ function sisProjectStudent_(payload, email) {
     class: sisPick_(payload.class, ['id', 'name', 'period']),
     settings: { categories: payload.settings.categories.map(function (c) { return sisPick_(c, ['id', 'group', 'name', 'weight', 'order']); }),
       terms: payload.settings.terms.map(function (t) { return sisPick_(t, ['id', 'label', 'start', 'end']); }), term: payload.settings.term, missingZero: payload.settings.missingZero,
-      ec: sisPick_(payload.settings.ec || sisNormalizeEc_(null), ['enabled', 'required', 'threshold', 'max', 'step', 'onReports']) },
+      ec: sisPick_(sisNormalizeEc_(payload.settings.ec), ['enabled', 'version', 'max', 'weights', 'completionWeight', 'minCompletion', 'rampStart', 'rampFull', 'minParticipation', 'step', 'onReports']) },
     items: payload.items.filter(function (i) { return visible[i.id]; }).map(function (i) { return sisPick_(i, ['id', 'title', 'categoryId', 'pointsPossible', 'assignedAt', 'dueAt', 'source']); }),
     scores: mine.map(function (r) { return sisPick_(r, ['itemId', 'status', 'points', 'code', 'comment', 'submittedAt', 'late', 'updatedAt']); }),
     accommodations: (student.accommodations || []).map(function (a) { return sisPick_(a, ['testCode', 'extraTime', 'extraAttempts', 'reducedChoices', 'readAloud', 'extensionUntil']); }),
@@ -728,8 +728,8 @@ function sisProjectStudent_(payload, email) {
 // The student's copy of their EC result: numbers as computed for staff, assignments limited to ones the student can see.
 function sisEcStudentView_(ec, visible) {
   if (!ec || !ec.enabled) return { enabled: false };
-  var out = sisPick_(ec, ['enabled', 'required', 'threshold', 'max', 'step', 'qualifying', 'stillNeeded', 'excluded', 'manual', 'adjust', 'earned', 'earnedDisplay', 'unrounded', 'unroundedDisplay', 'ec', 'display', 'exact']);
-  out.items = (ec.items || []).filter(function (i) { return visible[i.itemId]; }).map(function (i) { return sisPick_(i, ['itemId', 'title', 'graded', 'status', 'completion', 'correct', 'qualifies']); });
+  var out = sisPick_(ec, ['enabled', 'version', 'required', 'threshold', 'max', 'step', 'qualifying', 'stillNeeded', 'dueCount', 'parts', 'weights', 'gated', 'score', 'excluded', 'manual', 'adjust', 'earned', 'earnedDisplay', 'unrounded', 'unroundedDisplay', 'ec', 'display', 'exact']);
+  out.items = (ec.items || []).filter(function (i) { return visible[i.itemId]; }).map(function (i) { return sisPick_(i, ['itemId', 'title', 'graded', 'status', 'completion', 'correct', 'q', 'belowMin', 'qualifies']); });
   return out;
 }
 
@@ -832,7 +832,7 @@ function sisGetStudent_(body) {
     tot[email] = p.attendanceTotals[email];
     out.classes.push({ result: 'success', version: p.version, generatedAt: p.generatedAt, term: p.term, class: p.class, settings: p.settings, items: p.items, assignments: p.assignments,
       students: [s], scores: p.scores.filter(function (r) { return r.email === email; }), slots: p.slots.filter(function (x) { return used[x.id]; }), bookings: mine,
-      attendanceTotals: tot, results: res });
+      attendanceTotals: tot, results: res, today: p.today });
   });
   return out;
 }
@@ -1344,6 +1344,9 @@ function sisCurrentRow_(st, item, email) {
         if (x.classId === found[i].id && normalizeCode_(x.testCode) === item.cwKey) { a = x; break; }
       }
     }
+    // A test imported into ChemSIS (sisImportTests) has no Assignments row: its stand-in counts for the classes it was
+    // imported into, the same as the class view (sisImportedAssignment_). Without this every save on it failed (9.2).
+    for (var k = 0; k < found.length && !a; k++) a = sisImportedAssignment_(item, found[k].id);
     if (!a) return { error: 'not_in_class' };
     if (!(item.cwKey in st.tests)) st.tests[item.cwKey] = readTest_(item.cwKey);
     var pts = sisTestPoints_(st.tests[item.cwKey]);
@@ -1503,13 +1506,17 @@ function sisBatch_(body, auth) {
 function sisSaveEc_(body, auth) {
   var e = body.ec;
   if (!e || typeof e !== 'object') return sisErr_('bad_request');
-  var req = sisNum_(e.required), th = sisNum_(e.threshold), mx = sisNum_(e.max);
-  if (req === null || req !== Math.floor(req) || req < 1 || req > 50) return sisErr_('bad_ec');
-  if (th === null || th <= 0 || th > 1) return sisErr_('bad_ec');
-  if (mx === null || mx <= 0 || mx > 10) return sisErr_('bad_ec');
-  var st = e.step === undefined || e.step === null || e.step === '' ? 0.5 : sisNum_(e.step);
-  if (st === null || (st !== 0 && (st < 0.01 || st > 10))) return sisErr_('bad_ec');
-  var cfg = { enabled: e.enabled === true, required: req, threshold: th, max: mx, step: st, onReports: e.onReports !== false };
+  // v2 config (docs/ec-formula-v2.md). Every number is checked; anything out of range is refused, not silently fixed.
+  var inR = function (v, lo, hi) { var n = sisNum_(v); return n !== null && n >= lo && n <= hi; };
+  var w = e.weights || {};
+  if (!inR(e.max, 0.01, 10) || !inR(w.quality, 0, 1) || !inR(w.participation, 0, 1)) return sisErr_('bad_ec');
+  if (Math.abs(sisNum_(w.quality) + sisNum_(w.participation) - 1) > 0.001) return sisErr_('bad_ec');
+  if (!inR(e.rampStart, 0, 0.99) || !inR(e.rampFull, 0.01, 1) || sisNum_(e.rampFull) <= sisNum_(e.rampStart)) return sisErr_('bad_ec');
+  if (!inR(e.completionWeight, 0, 1) || !inR(e.minCompletion, 0, 1) || !inR(e.minParticipation, 0, 1)) return sisErr_('bad_ec');
+  var stp = sisNum_(e.step);
+  if (stp === null || (stp !== 0 && (stp < 0.01 || stp > 10))) return sisErr_('bad_ec');
+  var cfg = sisNormalizeEc_({ version: 2, enabled: e.enabled === true, max: e.max, weights: w, completionWeight: e.completionWeight, minCompletion: e.minCompletion,
+    rampStart: e.rampStart, rampFull: e.rampFull, minParticipation: e.minParticipation, step: stp, onReports: e.onReports });
   return withLock_(function () {
     var old = sisSettings_();
     var rows = sisRead_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS).filter(function (r) { return String(r.id) === 'main'; });
@@ -1517,7 +1524,7 @@ function sisSaveEc_(body, auth) {
     row.ecJson = JSON.stringify(cfg);
     row.updatedBy = text_(sisBy_(auth)); row.updatedAt = new Date();
     sisWrite_(SIS_GRADEBOOK_SHEET, SIS_GRADEBOOK_HEADERS, row);
-    var desc = function (c) { return (c.enabled ? 'on' : 'off') + ', R ' + c.required + ', ' + c.threshold + ', max ' + c.max + ', step ' + c.step; };
+    var desc = function (c) { var n = sisNormalizeEc_(c); return (n.enabled ? 'on' : 'off') + ', v2, Q ' + n.weights.quality + ' P ' + n.weights.participation + ', completion ' + n.completionWeight + ' min ' + n.minCompletion + ', max ' + n.max + ', step ' + n.step; };
     sisAudit_(auth, 'sisSaveEc', 'extra credit', desc(old.ec), desc(cfg), '');
     appendLog_(auth, 'sisSaveEc', 'extra credit', desc(cfg));
     var ver = sisBump_();

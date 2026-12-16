@@ -1,5 +1,5 @@
 // Assignments by topic: the pure report builder (no DOM, no network). Takes a sisTopicReport / sisMyTopicReport reply and the
-// gradebook categories and returns the pages to print (docs/v9-sis-plan.md section 7, docs/v9-sis-ui-plan.md section 14).
+// gradebook categories and returns the pages to print (docs/old/v9-sis-plan.md section 7, docs/old/v9-sis-ui-plan.md section 14).
 // Every percent goes through the grade engine's formatter; the totals come from the reply, which the backend computed with the same
 // engine over only this topic's counted rows (tests check that they agree with js/lib/sis/grade.js).
 import { formatPercent, formatPoints, letterFor } from '../../../lib/sis/grade.js';

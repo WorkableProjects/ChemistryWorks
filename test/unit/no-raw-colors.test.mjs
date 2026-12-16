@@ -21,7 +21,7 @@ const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 test('no colour literals in css/*.css other than base.css', () => {
   const bad = [];
   for (const f of walk(join(root, 'css'), '.css')) {
-    if (f.endsWith('/base.css')) continue;
+    if (f.endsWith('/base.css') || f.endsWith('/site-tokens.css')) continue; // site-tokens.css: the public site's tokens
     strip(readFileSync(f, 'utf8')).split('\n').forEach((line, i) => {
       const hits = line.match(raw());
       if (hits) bad.push(`${f.slice(root.length)}:${i + 1} ${hits.join(' ')}`);

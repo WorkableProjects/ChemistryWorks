@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeSisGas, CLASS_IDS } from './helpers/sis-seed.mjs';
+import { EC_DEFAULTS } from '../../js/lib/sis/ec.js';
 import { buildExtra, ecRows, ecMinOptions, extraTable, extraHtml } from '../../js/views/sis/report/extra.js';
 
-const ON = { enabled: true, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true };
+const ON = { ...JSON.parse(JSON.stringify(EC_DEFAULTS)), enabled: true };
 const record = () => { const g = makeSisGas(); g.staff({ action: 'sisSaveEc', ec: ON }); return g.staff({ action: 'sisGetClass', classId: CLASS_IDS[0] }); };
 
 test('Minimum choices: 0 up to the cap in the Setup steps', () => {

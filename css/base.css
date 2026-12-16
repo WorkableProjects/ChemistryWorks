@@ -1,6 +1,6 @@
-/* ChemWorks — "ChemWorks Lab" design tokens, base elements, shared components.
-   Built from the logo: navy #00224F + teal #01A9AE on cool off-white (light) / deep navy (dark).
-   Full documentation: docs/DESIGN.md. View CSS references tokens only (no hex literals outside this file and
+/* ChemWorks — "Night Lab" design tokens (2027 overhaul, docs/design-system/chemistryworks-site.md), base elements, shared components.
+   Built from the logo: navy #00224F + teal #01A9AE; paper (light) / ink (dark), an ink header in both.
+   Full documentation: docs/old/DESIGN.md. View CSS references tokens only (no hex literals outside this file and
    print.css; asserted by test/unit/v4-brand.test.mjs). */
 
 :root {
@@ -12,12 +12,12 @@
   --brand-teal-soft: rgb(1 169 174 / 0.14);
 
   /* Cool neutrals (light). Contrast of every text/surface pair is asserted by test/unit/v2-contrast.test.mjs. */
-  --bg: #F5F8FB;
+  --bg: #F2F5F8;
   --bg-elev: #FFFFFF;
   --bg-sunken: #EAF0F6;
   --border: #D8E1EB;
   --border-strong: #B9C6D6;
-  --text: #0B1F3A;
+  --text: #07172B;
   --text-muted: #3A4D68;
   --text-faint: #53647D;
   --border-control: #718299; /* form-control / interactive-diagram boundary, >= 3:1 (WCAG 1.4.11) */
@@ -68,18 +68,18 @@
   --glass: rgba(245, 248, 251, 0.9);
   --glass-card: rgba(255, 255, 255, 0.96);
   --overlay: rgba(0, 18, 43, 0.5);
-  --toast-bg: #00224F;
+  --toast-bg: #071729;
   --toast-fg: #FFFFFF;
   --toast-ok: #6EE7B7;
   --toast-err: #FCA5A5;
   --toast-warn: #FCD34D;
   --skeleton-hi: #FFFFFF;
   --img-mat: #FFFFFF;          /* behind pictures with transparency */
-  --header-bg: #00224F;        /* slim navy app bar */
+  --header-bg: #071729;        /* slim ink app bar (Night Lab) */
   --header-fg: #FFFFFF;
   --header-fg-muted: #C5D3E8;
   --header-line: rgba(255, 255, 255, 0.16);
-  --brand-teal-on-header: #2CC5C9; /* 8:1 on the navy bar */
+  --brand-teal-on-header: #3FD0D4; /* 10:1 on the ink bar */
 
   /* Game answer tiles: white text on each is >= 4.5:1 in both themes. */
   --game-tile-0: #B3261E;
@@ -99,9 +99,9 @@
   --pv-dark-muted: #22314D;
   --pv-dark-border: #22314D;
 
-  /* Typography: Plus Jakarta Sans (display, closest Google Font to the wordmark's round C/W/k),
-     Atkinson Hyperlegible (body), IBM Plex Mono (formulas, numbers). */
-  --font-body: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Typography (Night Lab): Plus Jakarta Sans for display and body (the wordmark's face), Atkinson Hyperlegible as the
+     fallback, IBM Plex Mono for formulas and numbers. */
+  --font-body: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
   --font: var(--font-body);
@@ -133,7 +133,7 @@
   --shadow-lg: 0 8px 24px rgba(0, 34, 79, 0.10);
 
   /* Motion: calm and quick, transform/opacity only, nothing longer than ~400 ms. */
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: var(--ease-out); /* no bounce (v5): kept as an alias */
@@ -152,8 +152,8 @@
   --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 30px; --fs-4xl: 36px;
   --fw-regular: 400; --fw-medium: 500; --fw-strong: 600; --fw-bold: 700;
   --radius-xs: 6px;
-  --radius-card: var(--radius);
-  --radius-panel: var(--radius-lg);
+  --radius-card: 16px;
+  --radius-panel: 24px;
   --shadow-1: var(--shadow);
   --shadow-2: 0 4px 12px rgba(0, 34, 79, 0.08);
   --shadow-3: 0 12px 32px rgba(0, 34, 79, 0.14);
@@ -163,7 +163,7 @@
 }
 
 /* Roles: same look for students and admins; admin gets a darker header only. ---------- */
-:root[data-role="admin"] { --header-bg: #001634; }
+:root[data-role="admin"] { --header-bg: #040D1A; }
 
 /* ---------- Accent palettes (light). Navy is the default for students and admins. ---------- */
 :root[data-accent="navy"]   { --primary: #00224F; --primary-hover: #0A3A7A; --primary-soft: #E3ECF7; --primary-line: #B8CAE2; --primary-ink: #00224F; --accent-2: #00797D; }
@@ -185,21 +185,21 @@
   --tag-gray-bg: #E6EBF1; --tag-gray-ink: #3F4B5C;
 }
 
-/* ---------- Dark mode: deep navy. data-theme="dark" is set by js/lib/theme.js. ---------- */
+/* ---------- Dark mode: Night Lab ink. data-theme="dark" is set by js/lib/theme.js. ---------- */
 :root[data-theme="dark"] {
-  --brand-navy: #E7EDF7;
-  --brand-teal: #2CC5C9;
-  --brand-teal-ink: #2CC5C9;
+  --brand-navy: #E9EEF5;
+  --brand-teal: #3FD0D4;
+  --brand-teal-ink: #3FD0D4;
   --brand-teal-soft: rgb(44 197 201 / 0.16);
 
-  --bg: #0B1424;
-  --bg-elev: #14213A;
-  --bg-sunken: #08101D;
-  --border: #22314D;
-  --border-strong: #31446A;
-  --text: #E7EDF7;
-  --text-muted: #B3C0D6;
-  --text-faint: #91A1BB;
+  --bg: #040D1A;
+  --bg-elev: #0A1A2F;
+  --bg-sunken: #02080F;
+  --border: #1A2C47;
+  --border-strong: #2A3F5E;
+  --text: #E9EEF5;
+  --text-muted: #A3B3C8;
+  --text-faint: #8A9CB5;
   --border-control: #6F82A3;
   --grid-ink: 231 237 247;
 
@@ -224,32 +224,32 @@
   --grade-c: #F2D35B; --grade-c-soft: #332B0C;
   --grade-d: #FFA766; --grade-d-soft: #3A220F;
   --grade-f: #FF7A7A; --grade-f-soft: #3D1010;
-  --grade-on: #0B1424;
+  --grade-on: #040D1A;
   --grade-f-solid: #B3121F; --grade-f-on: #FFFFFF;
   --warning-ink: #FCD34D;
   --warning-line: #92400E;
 
-  --glass: rgba(11, 20, 36, 0.88);
-  --glass-card: rgba(20, 33, 58, 0.96);
+  --glass: rgba(4, 13, 26, 0.88);
+  --glass-card: rgba(10, 26, 47, 0.96);
   --overlay: rgba(2, 6, 14, 0.7);
-  --toast-bg: #E7EDF7;
-  --toast-fg: #0B1424;
+  --toast-bg: #E9EEF5;
+  --toast-fg: #040D1A;
   --toast-ok: #047857;
   --toast-err: #B91C1C;
   --toast-warn: #B45309;
-  --skeleton-hi: #1E2E4D;
+  --skeleton-hi: #12294A;
   --img-mat: #FFFFFF;
-  --header-bg: #08101D;
-  --header-fg: #E7EDF7;
-  --header-fg-muted: #B3C0D6;
-  --header-line: #22314D;
+  --header-bg: #040D1A;
+  --header-fg: #E9EEF5;
+  --header-fg-muted: #A3B3C8;
+  --header-line: #1A2C47;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
   color-scheme: dark;
 }
-/* ChemSIS: tokens for the tutoring gradebook (docs/v9-sis-ui-plan.md section 4.2). Light first, then dark overrides. */
+/* ChemSIS: tokens for the tutoring gradebook (docs/old/v9-sis-ui-plan.md section 4.2). Light first, then dark overrides. */
 :root {
   --grade-a-ink: var(--grade-a); --grade-b-ink: #137638; --grade-c-ink: #7F6200; --grade-d-ink: #A94A09; --grade-f-ink: var(--grade-f);
   --sis-tint-a: var(--grade-a-soft); --sis-tint-b: var(--grade-b-soft); --sis-tint-c: var(--grade-c-soft);
@@ -261,9 +261,9 @@
 :root[data-theme="dark"] {
   --grade-b-ink: var(--grade-b); --grade-c-ink: var(--grade-c); --grade-d-ink: var(--grade-d);
 }
-:root[data-theme="dark"][data-role="admin"] { --header-bg: #050B16; }
+:root[data-theme="dark"][data-role="admin"] { --header-bg: #02070F; }
 /* Dark accents are lighter; --on-primary is dark ink so text on them keeps AA contrast. Navy becomes teal. */
-:root[data-theme="dark"] { --primary: #2CC5C9; --primary-hover: #5ED6D9; --accent-2: #9DB4F8; }
+:root[data-theme="dark"] { --primary: #3FD0D4; --primary-hover: #6FDDE0; --accent-2: #9DB4F8; }
 :root[data-theme="dark"] {
   --tag-blue-bg: #1E2B54; --tag-blue-ink: #BFD0FB;
   --tag-violet-bg: #2E2150; --tag-violet-ink: #DDD0FE;
@@ -273,7 +273,7 @@
   --tag-rose-bg: #4A1A27; --tag-rose-ink: #FDB4C2;
   --tag-gray-bg: #243046; --tag-gray-ink: #C9D4E3;
 }
-:root[data-theme="dark"][data-accent="navy"]   { --primary: #2CC5C9; --primary-hover: #5ED6D9; --accent-2: #9DB4F8; }
+:root[data-theme="dark"][data-accent="navy"]   { --primary: #3FD0D4; --primary-hover: #6FDDE0; --accent-2: #9DB4F8; }
 :root[data-theme="dark"][data-accent="blue"]   { --primary: #7B9AF5; --primary-hover: #9DB4F8; --accent-2: #A5B4FC; }
 :root[data-theme="dark"][data-accent="violet"] { --primary: #A78BFA; --primary-hover: #C4B5FD; --accent-2: #F0ABFC; }
 :root[data-theme="dark"][data-accent="teal"]   { --primary: #2DD4BF; --primary-hover: #5EEAD4; --accent-2: #7DD3FC; }
@@ -328,8 +328,8 @@ img { max-width: 100%; }
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 40px; padding: 0 16px; border-radius: var(--radius-control); border: 1px solid transparent;
-  font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; user-select: none;
+  height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid transparent;
+  font-weight: 500; font-size: 15px; cursor: pointer; white-space: nowrap; user-select: none;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
               transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -613,7 +613,12 @@ input[type="number"], .input[inputmode="decimal"] { font-family: var(--font-mono
 
 /* V3 polish: notices with an inline action */
 
-.app-header .icon-btn, .app-header .theme-ctl__btn { min-width: 44px; min-height: 44px; }
+.app-header .icon-btn { min-width: 44px; min-height: 44px; }
+/* The settings button matches the user badge beside it: a 38 px circle (30 px avatar + padding + border), so their edges line up.
+   An invisible 3 px ring keeps the tap target at 44 px. */
+.app-header .theme-ctl__btn { width: 38px; height: 38px; min-width: 38px; min-height: 38px; border-radius: 999px; }
+.app-header .theme-ctl__btn::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
+.app-header .theme-ctl__dot { top: 3px; right: 3px; }
 
 /* ---------- Brand (assets/brand) ---------- */
 
@@ -810,7 +815,7 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 }
 
 
-/* ---------- v8 shared tokens (docs/v8-plan.md, Phase 0): event pastels, ultra-light grid, segmented control ---------- */
+/* ---------- v8 shared tokens (docs/old/v8-plan.md, Phase 0): event pastels, ultra-light grid, segmented control ---------- */
 :root {
   /* Calendar events: soft pastel fill + high-contrast ink (asserted AA in test/unit/contrast-tokens.test.mjs). */
   --ev-holiday-bg: #FEF3C7; --ev-holiday-ink: #92400E;
@@ -957,3 +962,7 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 .slot { display: flex; align-items: center; justify-content: center; min-width: var(--touch); min-height: var(--touch); padding: var(--space-2) var(--space-3); border: 2px dashed var(--border-control); border-radius: var(--radius-sm); background: var(--bg-sunken); color: var(--text-muted); }
 .slot.is-filled { border-style: solid; border-color: var(--primary-line); background: var(--bg-elev); color: var(--text); }
 .slot.is-over, .slot:focus-visible { border-color: var(--primary); background: var(--primary-soft); outline: none; }
+
+/* Headings and regions that receive focus from script (tabindex="-1", for screen readers after a page change) aren't
+   controls, so they don't draw a focus ring. Real controls keep theirs. */
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }

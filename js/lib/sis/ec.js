@@ -1,92 +1,119 @@
-// ChemSIS effort-based extra credit (EC). Pure: no DOM, no storage, inputs never mutated. Mirrored in apps-script/SisGrade.gs
-// (sisCalcEc_, sisEcAssignments_, sisEcResult_): test/unit/backend-sis-ec-parity.test.mjs runs both over every seeded student.
+// ChemSIS extra credit (EC), formula v2 (docs/ec-formula-v2.md). Pure: no DOM, no storage, inputs never mutated.
+// Mirrored line for line in apps-script/SisGrade.gs (sisEc*_): test/unit/backend-sis-ec.test.mjs runs both over every seeded student.
 //
-//   EC = MIN( max , max × (1 ÷ R) × Σᵢ₌₁ᴿ [ (Aᵢ ÷ Tᵢ ≥ threshold) × (Pᵢ ÷ Mᵢ ≥ threshold) ] )
+//   EC = max × ( wQ × Quality + wP × Participation )                       defaults wQ 70%, wP 30%
 //
-// Every assignment worth points counts automatically, unless the teacher unchecks "Counts toward extra credit" when editing it
-// (item.ecSkip). For each of the first R of them, by due date: did the student finish at least `threshold` of it (Completion %) AND earn at least
-// `threshold` of the points (Correct %)? Each yes-and-yes is worth max ÷ R percentage points. Defaults: R 8, threshold 0.70, max 2.0.
-// The total (formula or manual amount, plus the teacher's +/- adjustment) is rounded DOWN to `step` (default 0.5: 0, 0.5, 1.0, 1.5, 2.0),
-// so 0 to 0.49 counts as 0. Everything else keeps full precision (exact rationals); formatEc rounds to 2 decimals for display only.
+//   Quality        the average, over turned-in graded EC assignments, of
+//                  qᵢ = wC × ramp(Completionᵢ) + (1 − wC) × ramp(Scoreᵢ)    defaults wC 30% (score 70%)
+//                  An assignment under minCompletion (70%) complete has qᵢ = 0. It is still one entry in the average, so it
+//                  lowers Quality but never wipes it out: the parts are averaged, then added by weight, never multiplied.
+//                  ramp: 0 below rampStart, 1 at rampFull or above, even in between (no cliff). No late factor.
+//   Participation  turned in ÷ EC assignments in the semester (excused left out)
+//   Effort is not part of the formula: it is the reason a teacher gives a +/- adjustment.
+//   A part with no data yet (nothing graded) hands its weight to the other.
+// Then the teacher's +/- adjustment, then normal rounding to the nearest `step` (0.5: 1.24 -> 1.0, 1.25 -> 1.5).
+// Numbers are kept to 6 decimals (r6) so both sides round identically.
 import { rat, ratAdd, toRat, formatPercent, letterFor } from './scale.js';
 import { ymd } from './terms.js';
 
-export const EC_DEFAULTS = Object.freeze({ enabled: false, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true });
-const EPS = 1e-9; // a ratio that is exactly the threshold (7 of 10 at 0.70) qualifies; 69.9% does not
+export const EC_DEFAULTS = Object.freeze({
+  version: 2, enabled: false, max: 2,
+  weights: Object.freeze({ quality: 0.7, participation: 0.3 }),
+  completionWeight: 0.3, minCompletion: 0.7, rampStart: 0.5, rampFull: 0.9,
+  minParticipation: 0,
+  step: 0.5,
+  onReports: true,
+});
+const EPS = 1e-9;
 
 const num = (v, d) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : d; };
+const inRange = (v, lo, hi, d) => { const n = num(v, NaN); return n >= lo && n <= hi ? n : d; };
+export const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
-/** Settings as stored (`settings.ec`) -> a complete, safe config. Unknown or out-of-range values fall back to the defaults. */
+/** Settings as stored (`settings.ec`) -> a complete, safe config. An older config keeps on/off, the cap and reports; a v1
+ *  threshold becomes the middle of the ramp (threshold − 20 to threshold + 20). Weights that don't add up to 100% fall back. */
 export function normalizeEc(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const required = Math.floor(num(r.required, EC_DEFAULTS.required));
-  const threshold = num(r.threshold, EC_DEFAULTS.threshold);
-  const max = num(r.max, EC_DEFAULTS.max);
-  const step = num(r.step, EC_DEFAULTS.step);
-  return {
-    enabled: r.enabled === true,
-    required: required >= 1 && required <= 50 ? required : EC_DEFAULTS.required,
-    threshold: threshold > 0 && threshold <= 1 ? threshold : EC_DEFAULTS.threshold,
-    max: max > 0 && max <= 10 ? max : EC_DEFAULTS.max,
-    step: step === 0 || (step >= 0.01 && step <= 10) ? step : EC_DEFAULTS.step, // 0 = no rounding
-    onReports: r.onReports !== false,
-  };
+  const D = EC_DEFAULTS;
+  const out = { ...D, weights: { ...D.weights }, enabled: r.enabled === true, max: inRange(r.max, 0.01, 10, D.max), onReports: r.onReports !== false };
+  if (r.version !== 2) {
+    const t = inRange(r.threshold, 0.01, 1, null);
+    if (t !== null) { const st = Math.max(0, r6(t - 0.2)), fu = Math.min(1, r6(t + 0.2)); if (fu > st) { out.rampStart = st; out.rampFull = fu; } }
+    return out;
+  }
+  const w = r.weights && typeof r.weights === 'object' ? r.weights : {};
+  const weights = { quality: inRange(w.quality, 0, 1, NaN), participation: inRange(w.participation, 0, 1, NaN) };
+  if (Number.isFinite(weights.quality) && Number.isFinite(weights.participation) && Math.abs(weights.quality + weights.participation - 1) <= 0.001) out.weights = weights;
+  out.completionWeight = inRange(r.completionWeight, 0, 1, D.completionWeight);
+  out.minCompletion = inRange(r.minCompletion, 0, 1, D.minCompletion);
+  const rs = inRange(r.rampStart, 0, 0.99, D.rampStart), rf = inRange(r.rampFull, 0.01, 1, D.rampFull);
+  if (rf > rs) { out.rampStart = rs; out.rampFull = rf; }
+  out.minParticipation = inRange(r.minParticipation, 0, 1, D.minParticipation);
+  const step = num(r.step, D.step);
+  out.step = step === 0 || (step >= 0.01 && step <= 10) ? step : D.step;
+  return out;
 }
 
-/** Round a non-negative rational DOWN to a multiple of `step` (0 = leave it). Exact: floor(x / step) × step. */
-export function floorToStep(x, step) {
-  if (!step) return x;
-  const s = toRat(step);
-  const k = (x.n * s.d) / (x.d * s.n); // BigInt division truncates; x is never negative
-  return rat(k * s.n, s.d);
-}
+/** 0 below start, 1 at full or above, even in between. */
+export const ramp = (x, start, full) => (x === null ? null : r6(clamp01((x - start) / (full - start))));
 
-/** The EC points as an exact rational: min(max, max × qualifying ÷ R). */
-function ecExact(qualifying, required, max) {
-  const m = toRat(max);
-  const v = rat(m.n * BigInt(qualifying), m.d * BigInt(required));
-  return v.n * m.d > m.n * v.d ? m : v;
+/** Normal rounding to the nearest multiple of step (halves round up). step 0 = leave it. Never below 0. */
+export function roundEc(x, step) {
+  if (!step) return r6(Math.max(0, x));
+  return r6(Math.floor(r6(Math.max(0, x) / step) + 0.5 + EPS) * step);
 }
 
 /**
- * @param assignments [{ items: Tᵢ, answered: Aᵢ, points: Pᵢ, maxPoints: Mᵢ, graded }] in order; only the first `required` count.
- * @returns {{ ec, exact, qualifying, required, perAssignment: [{ completion, correct, qualifies }] }}
+ * The formula for one student.
+ * @param assignments [{ items, answered, points, maxPoints, graded, turnedIn, excused, due }] every EC assignment of the semester
+ * @param cfg normalizeEc() config
  */
-export function calcEC(assignments, opts = {}) {
-  const required = Math.max(1, Math.floor(num(opts.required, EC_DEFAULTS.required)));
-  const threshold = num(opts.threshold, EC_DEFAULTS.threshold);
-  const max = num(opts.max, EC_DEFAULTS.max);
-  let qualifying = 0;
-  const perAssignment = (assignments || []).slice(0, required).map((a) => {
-    const T = num(a && a.items, 0), M = num(a && a.maxPoints, 0);
-    const A = Math.min(Math.max(num(a && a.answered, 0), 0), T); // clamp: answered can't exceed the items
-    const P = Math.min(Math.max(num(a && a.points, 0), 0), M); // clamp: overrides and bonus points can't inflate it
-    const completion = T > 0 ? A / T : null;
-    const correct = M > 0 ? P / M : null;
-    const qualifies = !!(a && a.graded) && completion !== null && correct !== null && completion >= threshold - EPS && correct >= threshold - EPS;
-    if (qualifies) qualifying++;
-    return { completion, correct, qualifies };
+export function calcEC(assignments, cfg) {
+  const list = assignments || [];
+  const per = list.map((a) => {
+    const T = num(a.items, 0), M = num(a.maxPoints, 0);
+    const A = Math.min(Math.max(num(a.answered, 0), 0), T);
+    const P = Math.min(Math.max(num(a.points, 0), 0), M);
+    const completion = T > 0 ? r6(A / T) : null;
+    const correct = M > 0 ? r6(P / M) : null;
+    let q = null, belowMin = false;
+    if (a.graded && completion !== null && correct !== null) {
+      belowMin = completion < cfg.minCompletion - EPS;
+      q = belowMin ? 0 : r6(cfg.completionWeight * ramp(completion, cfg.rampStart, cfg.rampFull) + (1 - cfg.completionWeight) * ramp(correct, cfg.rampStart, cfg.rampFull));
+    }
+    return { completion, correct, turnedIn: !!a.turnedIn, excused: !!a.excused, q, belowMin, qualifies: !!a.turnedIn };
   });
-  const exact = ecExact(qualifying, required, max);
-  return { ec: Number(exact.n) / Number(exact.d), exact, qualifying, required, perAssignment };
+  const counted = list.filter((a) => !a.excused);
+  const turnedIn = counted.filter((a) => a.turnedIn).length;
+  const dueCount = counted.filter((a) => a.due).length;
+  const qs = per.filter((p) => !p.excused && p.q !== null).map((p) => p.q);
+  const quality = qs.length ? r6(qs.reduce((x, y) => x + y, 0) / qs.length) : null;
+  const participation = counted.length ? r6(turnedIn / counted.length) : null;
+  const weights = { quality: cfg.weights.quality, participation: cfg.weights.participation };
+  const parts = { quality, participation };
+  let sum = 0, wsum = 0;
+  for (const k of ['quality', 'participation']) if (parts[k] !== null && weights[k] > 0) { sum += weights[k] * parts[k]; wsum += weights[k]; }
+  let score = wsum > 0 ? r6(sum / wsum) : 0;
+  const gated = cfg.minParticipation > 0 && participation !== null && participation < cfg.minParticipation - EPS;
+  if (gated) score = 0;
+  const earned = r6(Math.min(cfg.max, cfg.max * score));
+  return { earned, score, parts, weights, gated, turnedIn, total: counted.length, dueCount, perAssignment: per };
 }
 
 /** EC points for display: rounded half up to 2 decimals, with a % sign ("1.50%"); an em dash for none. */
 export function formatEc(x) {
   if (x === null || x === undefined) return '—';
   const r = toRat(x);
-  const h = (r.n * 200n + r.d) / (2n * r.d); // round half up, in hundredths (EC is never negative)
+  const h = (r.n * 200n + r.d) / (2n * r.d);
   return `${h / 100n}.${String(h % 100n).padStart(2, '0')}%`;
 }
 
-/**
- * One EC assignment from an item and the student's effective score row (contract "Score row and status").
- * Linked ChemistryWorks items: Tᵢ = questions on the student's test, Aᵢ = questions answered. Manual items: one item, answered when scored.
- * A score still waiting for teacher grading (`pending`) or not scored (missing, excused, not turned in, held back) is not graded.
- */
-export function ecAssignment(item, row) {
+/** One EC assignment from an item and the student's effective score row. */
+export function ecAssignment(item, row, today) {
   const scored = !!row && row.status === 'scored';
   const cw = item.source === 'cw';
+  const due = ymd(item.dueAt);
   return {
     itemId: item.id, title: item.title,
     items: cw ? num(row && row.questionCount, 0) : 1,
@@ -94,14 +121,17 @@ export function ecAssignment(item, row) {
     points: scored ? num(row.points, 0) : 0,
     maxPoints: num(item.pointsPossible, 0),
     graded: scored && !(row && row.pending),
+    turnedIn: scored,
+    excused: !!row && row.status === 'excused',
+    due: !!due && !!today && due <= today,
     status: !row ? 'notTurnedIn' : scored && row.pending ? 'pending' : String(row.status || 'notTurnedIn'),
   };
 }
 
-/** Does an item count toward EC? Every assignment worth points does, unless the teacher unchecked it (ecSkip). */
+/** Does an item count toward EC? Assignments worth points that are ticked "Counts toward extra credit" (on by default). */
 export const ecEligible = (it) => !!it && Number(it.pointsPossible) > 0 && it.ecSkip !== true;
 
-/** The EC items of a class in the order EC reads them: due date (undated last), then the items' own order. */
+/** The EC items of a class: due date (undated last), then the items' own order. */
 export function eligibleItems(items) {
   const list = (items || []).map((it, i) => ({ it, i })).filter((x) => ecEligible(x.it));
   return list.sort((a, b) => {
@@ -112,37 +142,33 @@ export function eligibleItems(items) {
 
 /**
  * EC for one student.
- * @param ec       normalizeEc() config
- * @param items    the class's items (active term)
- * @param rowOf    itemId -> the student's score row
- * @param student  { excluded, override } (override: number or null; a manual teacher value that wins over the formula)
- * @returns { enabled, excluded, manual, ec, exact, display, qualifying, required, threshold, max, stillNeeded, items: [...] }
+ * @param ec normalizeEc() config (or raw)   @param items the class's items   @param rowOf itemId -> score row
+ * @param student { excluded, override, adjust }   @param today 'YYYY-MM-DD'
  */
-export function ecResult(ec, items, rowOf, student = {}) {
+export function ecResult(ec, items, rowOf, student = {}, today = '') {
   const cfg = normalizeEc(ec);
   if (!cfg.enabled) return { enabled: false };
-  const list = eligibleItems(items).map((it) => ecAssignment(it, rowOf(it.id) || null));
+  const t = ymd(today) || '';
+  const list = eligibleItems(items).map((it) => ecAssignment(it, rowOf(it.id) || null, t));
   const calc = calcEC(list, cfg);
-  const perItem = list.slice(0, cfg.required).map((a, i) => ({ itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, ...calc.perAssignment[i] }));
-  const base = { enabled: true, required: cfg.required, threshold: cfg.threshold, max: cfg.max, qualifying: calc.qualifying, eligibleCount: list.length, items: perItem,
-    stillNeeded: Math.max(0, cfg.required - calc.qualifying) };
-  if (student.excluded) return { ...base, step: cfg.step, excluded: true, manual: false, adjust: 0, earned: null, earnedDisplay: '—', unrounded: null, unroundedDisplay: '—', ec: null, exact: null, display: '—' };
+  const perItem = list.map((a, i) => ({ itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, completion: calc.perAssignment[i].completion,
+    correct: calc.perAssignment[i].correct, q: calc.perAssignment[i].q, belowMin: calc.perAssignment[i].belowMin, qualifies: calc.perAssignment[i].qualifies }));
+  const base = { enabled: true, version: 2, required: calc.total, threshold: cfg.minCompletion, max: cfg.max, qualifying: calc.turnedIn, eligibleCount: list.length, items: perItem,
+    stillNeeded: Math.max(0, calc.total - calc.turnedIn), dueCount: calc.dueCount, parts: { ...calc.parts }, weights: { ...calc.weights }, gated: calc.gated, score: calc.score, step: cfg.step };
+  if (student.excluded) return { ...base, excluded: true, manual: false, adjust: 0, earned: null, earnedDisplay: '—', unrounded: null, unroundedDisplay: '—', ec: null, exact: null, display: '—' };
   const ov = student.override;
   const manual = ov !== null && ov !== undefined && ov !== '' && Number.isFinite(Number(ov));
-  const earned = manual ? toRat(Number(ov)) : calc.exact;
-  // The teacher's +/- adjustment is added on top of what was earned (formula or manual), never below 0 and not capped.
-  const adj = Number.isFinite(Number(student.adjust)) ? Number(student.adjust) : 0;
-  let total = earned;
-  if (adj !== 0) { const sum = ratAdd(earned, toRat(adj)); total = sum.n < 0n ? rat(0n) : sum; }
-  const exact = floorToStep(total, cfg.step); // the total counts in whole steps only (0.5: 0.49 -> 0, 1.75 -> 1.5)
-  return { ...base, step: cfg.step, excluded: false, manual, adjust: adj, earned: Number(earned.n) / Number(earned.d), earnedDisplay: formatEc(earned),
-    unrounded: Number(total.n) / Number(total.d), unroundedDisplay: formatEc(total), ec: Number(exact.n) / Number(exact.d), exact, display: formatEc(exact) };
+  const earned = manual ? r6(Number(ov)) : calc.earned;
+  const adj = Number.isFinite(Number(student.adjust)) && student.adjust !== null && student.adjust !== '' ? Number(student.adjust) : 0;
+  const total = r6(Math.max(0, earned + adj));
+  const ecv = roundEc(total, cfg.step);
+  return { ...base, excluded: false, manual, adjust: adj, earned, earnedDisplay: formatEc(earned), unrounded: total, unroundedDisplay: formatEc(total), ec: ecv, exact: toRat(ecv), display: formatEc(ecv) };
 }
 
 /** Course grade + EC, added once as percentage points. null when either is missing. */
 export function finalWithEc(overallExact, ecRes) {
   if (!overallExact || !ecRes || !ecRes.enabled || !ecRes.exact) return null;
-  const exact = ratAdd(toRat(overallExact), ecRes.exact);
+  const exact = ratAdd(toRat(overallExact), toRat(ecRes.exact.n !== undefined && typeof ecRes.exact.n === 'string' ? rat(BigInt(ecRes.exact.n), BigInt(ecRes.exact.d)) : ecRes.exact));
   return { exact, percent: Number(exact.n) / Number(exact.d), display: formatPercent(exact), letter: letterFor(exact) };
 }
 
@@ -152,7 +178,7 @@ export function ecForStudent(rec, email) {
   const rows = new Map();
   for (const s of (rec && rec.scores) || []) if (s.email === email) rows.set(s.itemId, s);
   const st = ((rec && rec.students) || []).find((s) => s.email === email);
-  return ecResult(ec, (rec && rec.items) || [], (id) => rows.get(id), (st && st.ec) || {});
+  return ecResult(ec, (rec && rec.items) || [], (id) => rows.get(id), (st && st.ec) || {}, rec && (rec.today || rec.generatedAt));
 }
 
 /** Plain JSON copy of a result (no BigInt), the shape the backend sends. */
