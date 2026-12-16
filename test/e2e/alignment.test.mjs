@@ -10,7 +10,7 @@ let env;
 before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
-const ROWS = ['.app-header', '.app-header__right', '.site-nav__row', '.site-nav__end', '.status-page__actions', '.site-hero__actions'];
+const ROWS = ['.landing__topbar', '.signin-roles', '.app-header', '.app-header__right', '.site-nav__row', '.site-nav__end', '.status-page__actions', '.site-hero__actions'];
 
 /** Every misaligned pair in the rows on the page, as readable strings. */
 function misalignments(page) {
@@ -45,6 +45,9 @@ for (const width of [1440, 390]) {
     s.serveTest('SINGLE1', { ...DEMO, code: 'SINGLE1', singleSubmission: true });
     try {
       await s.page.goto(s.url + '/');
+      await s.page.locator(tid('signin-card')).waitFor();
+      await s.page.waitForTimeout(1000);
+      assert.deepEqual(await misalignments(s.page), [], 'sign-in screen');
       await signIn(s.page);
       assert.deepEqual(await misalignments(s.page), [], 'student home');
       await s.page.locator(tid('home-code-input')).fill('SINGLE1');

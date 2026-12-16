@@ -405,6 +405,7 @@ self.CW_SW = {
     "js/views/notifications.js",
     "js/views/orbital-view.js",
     "js/views/palette-student.js",
+    "js/views/parts/flask-outline.js",
     "js/views/portfolio.js",
     "js/views/practice-card.js",
     "js/views/profile.js",
