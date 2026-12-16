@@ -1,4 +1,4 @@
-// ChemSIS Gradebook page (Phase 5 read-only grid, Phase 6 editing). Plan: docs/v9-sis-ui-plan.md 7.3, 7.4, 7.6, 8.2, 9.
+// ChemSIS Gradebook page (Phase 5 read-only grid, Phase 6 editing). Plan: docs/old/v9-sis-ui-plan.md 7.3, 7.4, 7.6, 8.2, 9.
 // Page contract: `mount(root, ctx)`; ctx = { api(action, body), classId, term, classes, settings, go(page, params),
 // setStatus(state, msg), onChange(fn), setHeader?({ meta }) }. The shell owns the title, the meta line and the loading / empty /
 // error / offline / denied frames; this file fills `root` with the filter bar, the grid (phones: cards) and the legend.

@@ -1,4 +1,4 @@
-// ChemSIS Assignments (docs/v9-sis-ui-plan.md section 8.4): every ChemWorks and hand-made assignment with its category, due date, points,
+// ChemSIS Assignments (docs/old/v9-sis-ui-plan.md section 8.4): every ChemWorks and hand-made assignment with its category, due date, points,
 // how many scores are in and whether it is released. Filters (search, Needs category, Source), an inline category select per row (and per card
 // on phones), a bulk bar to set a category on several at once, "Add assignment" for a manual one, per-row Score / Grade in bulk / Edit / Delete,
 // and the per-item scoring view (?item=<id>, js/views/sis/assign/scoring.js).

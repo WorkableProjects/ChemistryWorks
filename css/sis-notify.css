@@ -1,6 +1,6 @@
 /* ChemSIS: notify (tokens only; no hex) */
 
-/* Reports page: picker and the three class reports (docs/v9-sis-ui-plan.md 8.7). Markup: js/views/sis/pages/reports.js, js/views/sis/report/extra*.js. */
+/* Reports page: picker and the three class reports (docs/old/v9-sis-ui-plan.md 8.7). Markup: js/views/sis/pages/reports.js, js/views/sis/report/extra*.js. */
 .sis-rpt-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .sis-rpt-panel { min-width: 0; }
 .sis-rpt-pick { display: grid; gap: var(--space-1); padding: var(--space-1); background: var(--cs-surface-2); border-radius: var(--cs-r-control); }

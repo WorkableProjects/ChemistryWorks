@@ -1,4 +1,4 @@
-// Strings for the Assignments by topic report and its Reports page (docs/v9-sis-ui-plan.md sections 8.7, 11 and 14).
+// Strings for the Assignments by topic report and its Reports page (docs/old/v9-sis-ui-plan.md sections 8.7, 11 and 14).
 // Voice and vocabulary follow js/views/sis/copy.js. Numbers and dates arrive pre-formatted; nothing here rounds or formats a number.
 import { VOCAB } from '../copy.js';
 
@@ -86,7 +86,7 @@ export const REPORT = Object.freeze({
 /** Short slug for a file name: "Chemistry (fixture) P2" -> "chemistry-fixture-p2". */
 export const slug = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-// The report picker and the three class reports (Missing work, Grade distribution, Tutoring vs. grade), docs/v9-sis-ui-plan.md 8.7 and 14.
+// The report picker and the three class reports (Missing work, Grade distribution, Tutoring vs. grade), docs/old/v9-sis-ui-plan.md 8.7 and 14.
 export const REPORTS = Object.freeze({
   pickerLabel: 'Reports',
   list: Object.freeze([

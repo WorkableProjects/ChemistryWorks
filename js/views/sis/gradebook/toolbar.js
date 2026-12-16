@@ -1,4 +1,4 @@
-// Editing toolbar under the filter bar (docs/v9-sis-ui-plan.md 9.4, 11.2): Undo, Redo, Score details, the save status, and the
+// Editing toolbar under the filter bar (docs/old/v9-sis-ui-plan.md 9.4, 11.2): Undo, Redo, Score details, the save status, and the
 // short messages the keyboard actions give back ("Filled 5 blank cells"). `sis-save-status` is a polite live region; the error line
 // is an alert so a rejected entry is heard at once.
 import { h, icon } from '../../../ui.js';

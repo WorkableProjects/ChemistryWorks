@@ -1,4 +1,4 @@
-// ChemSIS inspector, score mode (docs/v9-sis-ui-plan.md 7.5): the right panel (a bottom sheet on phones) for one score. Score, status
+// ChemSIS inspector, score mode (docs/old/v9-sis-ui-plan.md 7.5): the right panel (a bottom sheet on phones) for one score. Score, status
 // code, comment, an override reason for ChemWorks items, revert to the ChemWorks score, what it does to the grade, conflicts, and the
 // history of changes. Everything is built with h() (text nodes), so nothing typed by a person is parsed as HTML.
 import { h, icon, openModal } from '../../../ui.js';

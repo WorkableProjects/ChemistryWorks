@@ -1,4 +1,4 @@
-// Gradebook editing controller (docs/v9-sis-ui-plan.md 9.4, 9.5, 7.5): optimistic edits, a debounced batch queue to sisSaveScores with
+// Gradebook editing controller (docs/old/v9-sis-ui-plan.md 9.4, 9.5, 7.5): optimistic edits, a debounced batch queue to sisSaveScores with
 // expectedUpdatedAt, conflicts, failed saves with retry, undo/redo (50), revert to the ChemWorks score, and this session's history.
 // No DOM. Grades live in memory only (no localStorage: privacy). `onChange()` tells the page to repaint.
 import { applyToRow, inverseOf, describeRow, keyOf, mergeChange, chunk, BISECT_ERRORS, UNDO_LIMIT } from './edit-model.js';

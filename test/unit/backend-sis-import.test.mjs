@@ -61,3 +61,23 @@ test('an unassigned test imported for one class shows there with live scores, du
   const me = g.as(STU, { action: 'sisMyRecord' });
   assert.ok(me.classes[0].items.some((i) => i.title === 'Scientific notation review'));
 });
+
+test('scores can be saved on an imported test (no Class Hub assignment): typed, excused and reverted', () => {
+  // 9.2 bug: sisCurrentRow_ looked only at Assignments rows, so every save on an imported column failed with not_in_class
+  // ("Couldn't save 1 score" in the gradebook).
+  const g = makeSisGas();
+  addTest(g, 'SCINOT', 'Scientific notation review');
+  const item = g.staff({ action: 'sisImportTests', codes: ['SCINOT'], classIds: [P2], categoryId: 'cat_notebook', dueAt: '2026-10-10' }).items[0];
+  const other = F.staff[P2].students[1].email;
+  const typed = g.staff({ action: 'sisSaveScores', changes: [{ itemId: item.id, email: STU, points: 5, reason: 'Paper copy' }] });
+  assert.equal(typed.result, 'success', JSON.stringify(typed)); assert.equal(typed.saved, 1);
+  assert.equal(g.staff({ action: 'sisSaveScores', changes: [{ itemId: item.id, email: other, code: 'excused' }] }).saved, 1);
+  const rec = g.staff({ action: 'sisGetClass', classId: P2 });
+  const row = rec.scores.find((s) => s.itemId === item.id && s.email === STU);
+  assert.equal(row.points, 5); assert.equal(row.status, 'scored');
+  assert.equal(rec.scores.find((s) => s.itemId === item.id && s.email === other).status, 'excused');
+  assert.equal(g.staff({ action: 'sisRevertScore', itemId: item.id, email: STU }).result, 'success');
+  // a student who isn't in an importing class is still refused
+  const p5 = F.staff[P5].students[0].email;
+  assert.equal(g.staff({ action: 'sisSaveScores', changes: [{ itemId: item.id, email: p5, code: 'excused' }] }).error, 'not_in_class');
+});

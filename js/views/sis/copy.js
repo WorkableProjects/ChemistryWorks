@@ -1,4 +1,4 @@
-// ChemSIS copy deck (docs/v9-sis-ui-plan.md section 11). Every user-facing string lives here so it is testable and consistent.
+// ChemSIS copy deck (docs/old/v9-sis-ui-plan.md section 11). Every user-facing string lives here so it is testable and consistent.
 // Voice: plain, direct, a little warm. Sentence case. No exclamation marks, no emoji. Numbers arrive pre-formatted by the caller
 // (the app's formatter); this file never rounds or formats numbers. Templated strings are functions.
 

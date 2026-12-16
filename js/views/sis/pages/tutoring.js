@@ -1,4 +1,4 @@
-// ChemSIS staff Tutoring page (docs/v9-sis-ui-plan.md section 8.4a): one class, every student, one column per tutoring session.
+// ChemSIS staff Tutoring page (docs/old/v9-sis-ui-plan.md section 8.4a): one class, every student, one column per tutoring session.
 // Read-only: attendance is marked in Chem Scheduler and only read here (sisGetClass: slots, bookings, attendanceTotals). Attendance never changes a grade.
 // Wide screens get the matrix (frozen Student and Overall columns on the left, Totals on the right); phones get one card per student.
 import { h, icon } from '../../../ui.js';

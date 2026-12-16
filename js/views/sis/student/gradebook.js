@@ -1,4 +1,4 @@
-// ChemSIS student Gradebook details (docs/v9-sis-ui-plan.md 8.9, 10.1, 10.2): the class summary, the items table, the Totals table,
+// ChemSIS student Gradebook details (docs/old/v9-sis-ui-plan.md 8.9, 10.1, 10.2): the class summary, the items table, the Totals table,
 // "Only missing", the missing cost line and the practice-mode what-if. Reads only the student's own released work.
 // What-if is memory only: no fetch, no storage. Leaving the page, picking another class or pressing Done drops it.
 import { h, icon, openModal, toast } from '../../../ui.js';

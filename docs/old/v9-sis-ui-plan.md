@@ -1,6 +1,6 @@
 # ChemSIS 9.0.0 — UI redesign plan
 
-Companion to `docs/v9-sis-plan.md` (what ChemSIS does, data, grade rules, phases). This file is **how it looks, feels and
+Companion to `docs/old/v9-sis-plan.md` (what ChemSIS does, data, grade rules, phases). This file is **how it looks, feels and
 behaves**: every page, component, state, key, string and breakpoint, written so a Sonnet or Haiku subagent can build it
 with no follow-up questions. Where the two plans disagree, §1 lists the change to make in `v9-sis-plan.md`.
 
@@ -41,11 +41,11 @@ lines, slop audit, template check), **dtch-dutch-designer** (logo brief and gate
 
 ---
 
-## 1. Edits to make in `docs/v9-sis-plan.md` once approved
+## 1. Edits to make in `docs/old/v9-sis-plan.md` once approved
 
 | Where | Change |
 |---|---|
-| Intro table (phases) | Add row note: "UI per `docs/v9-sis-ui-plan.md`; each phase's UI section is its acceptance list" |
+| Intro table (phases) | Add row note: "UI per `docs/old/v9-sis-ui-plan.md`; each phase's UI section is its acceptance list" |
 | §8 Grade colors | Replace the plus/minus token table and the "chip fill carries the difference" paragraph with: reuse `.grade--*-plus/-minus` as is; add `--grade-{a,b,c,d,f}-ink` (light B/C/D darkened, dark = existing) and `--sis-tint-*`; extend `contrast-tokens.test.mjs` (UI plan §5.2) |
 | §8 New components | Add `sis-scale`, `sis-shell`, `sis-cmdbar`, `sis-filterbar`, `sis-bulkbar`, `sis-cellstate`, `sis-banner`, `sis-whatif`, `sis-weightbar` rows (UI plan §7) |
 | §7 Staff pages | Add **Students** page row (UI plan §8.7). Add Home "Semester has not started" and "Semester has ended" states |

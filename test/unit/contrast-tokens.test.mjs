@@ -194,7 +194,7 @@ for (const file of ['runner', 'qtypes', 'qt-matching', 'qt-formula', 'qt-hotspot
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   ChemSIS (docs/v9-sis-ui-plan.md section 5.2): every row of the contrast table, light and dark, plus the missing-cell,
+   ChemSIS (docs/old/v9-sis-ui-plan.md section 5.2): every row of the contrast table, light and dark, plus the missing-cell,
    hover-tint and what-if pairs. Letters A-F map to the five grade bands. */
 {
   const L = ['a', 'b', 'c', 'd', 'f'];

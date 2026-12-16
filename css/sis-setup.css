@@ -1,4 +1,4 @@
-/* ChemSIS: setup (tokens only; no hex). Markup: js/views/sis/setup/. Plan: docs/v9-sis-ui-plan.md sections 7.9 and 8.3 */
+/* ChemSIS: setup (tokens only; no hex). Markup: js/views/sis/setup/. Plan: docs/old/v9-sis-ui-plan.md sections 7.9 and 8.3 */
 .sis-setup { display: grid; gap: var(--space-4); max-width: 1080px; }
 .sis-setup__card { display: grid; gap: var(--space-4); padding: var(--space-5); }
 .sis-setup__cardhead { display: grid; gap: var(--space-1); }

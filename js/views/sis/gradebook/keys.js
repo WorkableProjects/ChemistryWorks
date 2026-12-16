@@ -1,4 +1,4 @@
-// Gradebook keyboard model (docs/v9-sis-ui-plan.md 9.1, 9.2), navigation mode only. Pure: a reducer from (position, key) to the
+// Gradebook keyboard model (docs/old/v9-sis-ui-plan.md 9.1, 9.2), navigation mode only. Pure: a reducer from (position, key) to the
 // next position, so Phase 6 can add edit mode on top (it will add `mode` to the state and handle Enter, digits, E, M, Esc, Tab
 // before calling this). Columns: 0 = student name, 1 = Overall, 2.. = assignments. Rows: 0..rows-1 (students as displayed).
 import { FROZEN_COLS } from './model.js';

@@ -1,4 +1,4 @@
-// ChemSIS staff Tutoring page copy (docs/v9-sis-ui-plan.md section 8.4a). Attendance is read-only here: Chem Scheduler is the only place it is marked.
+// ChemSIS staff Tutoring page copy (docs/old/v9-sis-ui-plan.md section 8.4a). Attendance is read-only here: Chem Scheduler is the only place it is marked.
 const plural = (n, one, many) => (n === 1 ? one : many);
 
 export const TUTORING = Object.freeze({

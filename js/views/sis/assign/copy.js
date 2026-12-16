@@ -1,5 +1,5 @@
 // ChemSIS Assignments copy: list, filters, category changes, the manual item dialog and the per-item scoring view
-// (docs/v9-sis-ui-plan.md sections 8.4 and 11). Kept here so js/views/sis/copy.js stays the shell file.
+// (docs/old/v9-sis-ui-plan.md sections 8.4 and 11). Kept here so js/views/sis/copy.js stays the shell file.
 // Voice: plain, direct, sentence case, no exclamation marks. Numbers arrive formatted by the caller (nothing here rounds).
 const plural = (n, one, many) => (n === 1 ? one : many);
 const things = (n, one, many) => `${n} ${plural(n, one, many)}`;

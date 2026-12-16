@@ -1,4 +1,4 @@
-// ChemSIS what-if (docs/v9-sis-ui-plan.md 10.2): practice scores, left-out items and practice assignments over the real grade engine.
+// ChemSIS what-if (docs/old/v9-sis-ui-plan.md 10.2): practice scores, left-out items and practice assignments over the real grade engine.
 // It is purely client-side: nothing here may call fetch or write to any storage, and the real input is never mutated.
 import test from 'node:test';
 import assert from 'node:assert/strict';

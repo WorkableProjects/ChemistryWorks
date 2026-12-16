@@ -1,4 +1,4 @@
-// ChemSIS what-if (docs/v9-sis-ui-plan.md 10.2): practice scores, left-out items and practice assignments, all in memory.
+// ChemSIS what-if (docs/old/v9-sis-ui-plan.md 10.2): practice scores, left-out items and practice assignments, all in memory.
 // Nothing here touches the network or storage: the state lives in this closure and is gone when the page is. The math is the
 // grade engine's whatIf() (js/lib/sis/grade.js), which never mutates its input.
 import { computeGrade, whatIf } from '../../../lib/sis/grade.js';

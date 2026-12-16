@@ -88,7 +88,7 @@
 .export-doc .q-media--below .q-image { max-width: 60%; }
 .export-doc .q-image img { display: block; max-width: 100%; max-height: 220px; height: auto; }
 
-/* ChemSIS Assignments by topic (`sis-report`, docs/v9-sis-ui-plan.md section 14). Markup: js/views/sis/report/markup.js.
+/* ChemSIS Assignments by topic (`sis-report`, docs/old/v9-sis-ui-plan.md section 14). Markup: js/views/sis/report/markup.js.
    Ink on paper, no tints (the letter band is text), one topic per page, the page header and a footer repeat on every page. */
 @media print {
   #print-root .sis-report { display: block; width: auto; min-width: 0; }

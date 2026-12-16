@@ -1,4 +1,4 @@
-// ChemSIS never formats numbers by hand (docs/v9-sis-ui-plan.md section 4.3): percentages floor through the shared formatter,
+// ChemSIS never formats numbers by hand (docs/old/v9-sis-ui-plan.md section 4.3): percentages floor through the shared formatter,
 // so `toFixed(` and `Math.round(` are banned under js/views/sis/**.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// Legend under the grid (docs/v9-sis-ui-plan.md 7.3): the five tints with their ranges and the status words and icons.
+// Legend under the grid (docs/old/v9-sis-ui-plan.md 7.3): the five tints with their ranges and the status words and icons.
 import { h, icon } from '../../../ui.js';
 import { GB } from './copy.js';
 

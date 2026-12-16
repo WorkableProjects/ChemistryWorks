@@ -3725,7 +3725,7 @@ function autoSyncSavedGrade_(body, res, auth) {
 }
 
 // ===========================================================================
-// Chem Scheduler (CS): peer tutoring. Actions start with "cs". See docs/chem-scheduler-plan.md.
+// Chem Scheduler (CS): peer tutoring. Actions start with "cs". See docs/old/chem-scheduler-plan.md.
 // ===========================================================================
 
 var CS_SCHEDULERS_SHEET = 'Schedulers';

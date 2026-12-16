@@ -1,4 +1,4 @@
-// Gradebook grid rendering, read-only (docs/v9-sis-ui-plan.md 7.3, 7.4, 9.1, 9.6). Builds HTML strings (everything escaped) for
+// Gradebook grid rendering, read-only (docs/old/v9-sis-ui-plan.md 7.3, 7.4, 9.1, 9.6). Builds HTML strings (everything escaped) for
 // speed: 36 students x 60 items renders as one string. Poll merges patch only the cells whose markup changed.
 import { icon } from '../../../ui.js';
 import { escapeHtml as esc } from '../../../lib/html.js';

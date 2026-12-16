@@ -1,4 +1,4 @@
-// ChemSIS Gradebook setup page (docs/v9-sis-ui-plan.md section 8.3): categories and weights, semesters (and which one this sheet is for),
+// ChemSIS Gradebook setup page (docs/old/v9-sis-ui-plan.md section 8.3): categories and weights, semesters (and which one this sheet is for),
 // rules and the read-only letter scale. One Save changes button in a sticky footer; blocked while weights are not exactly 100 % or a
 // semester date is wrong. Unsaved work is guarded on reload and on in-app navigation.
 import { h, icon, openModal } from '../../../ui.js';

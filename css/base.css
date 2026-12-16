@@ -249,7 +249,7 @@
   --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
   color-scheme: dark;
 }
-/* ChemSIS: tokens for the tutoring gradebook (docs/v9-sis-ui-plan.md section 4.2). Light first, then dark overrides. */
+/* ChemSIS: tokens for the tutoring gradebook (docs/old/v9-sis-ui-plan.md section 4.2). Light first, then dark overrides. */
 :root {
   --grade-a-ink: var(--grade-a); --grade-b-ink: #137638; --grade-c-ink: #7F6200; --grade-d-ink: #A94A09; --grade-f-ink: var(--grade-f);
   --sis-tint-a: var(--grade-a-soft); --sis-tint-b: var(--grade-b-soft); --sis-tint-c: var(--grade-c-soft);
@@ -815,7 +815,7 @@ input[type="range"] { max-width: 100%; margin-left: 0; margin-right: 0; }
 }
 
 
-/* ---------- v8 shared tokens (docs/v8-plan.md, Phase 0): event pastels, ultra-light grid, segmented control ---------- */
+/* ---------- v8 shared tokens (docs/old/v8-plan.md, Phase 0): event pastels, ultra-light grid, segmented control ---------- */
 :root {
   /* Calendar events: soft pastel fill + high-contrast ink (asserted AA in test/unit/contrast-tokens.test.mjs). */
   --ev-holiday-bg: #FEF3C7; --ev-holiday-ink: #92400E;

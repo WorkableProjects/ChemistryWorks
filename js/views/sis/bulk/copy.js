@@ -1,4 +1,4 @@
-// ChemSIS bulk grading copy (docs/v9-sis-ui-plan.md sections 8.4 and 11). Kept here so js/views/sis/copy.js stays the shell file.
+// ChemSIS bulk grading copy (docs/old/v9-sis-ui-plan.md sections 8.4 and 11). Kept here so js/views/sis/copy.js stays the shell file.
 // Voice: plain, direct, sentence case, no exclamation marks. Numbers arrive as the caller formats them (nothing here rounds).
 const plural = (n, one, many) => (n === 1 ? one : many);
 const students = (n) => `${n} ${plural(n, 'student', 'students')}`;

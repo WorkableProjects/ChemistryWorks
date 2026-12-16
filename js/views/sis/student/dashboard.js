@@ -1,4 +1,4 @@
-// ChemSIS student Dashboard (docs/v9-sis-ui-plan.md 8.8): the next tutoring session, then one grade card per class.
+// ChemSIS student Dashboard (docs/old/v9-sis-ui-plan.md 8.8): the next tutoring session, then one grade card per class.
 // A card is a link to Gradebook details (the class name carries the link, stretched over the card); "2 missing" opens the same page
 // with Only missing on. Never shown here: other students, tutor notes, unreleased work, any official-grade claim.
 import { h, icon } from '../../../ui.js';

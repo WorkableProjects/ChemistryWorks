@@ -1,6 +1,6 @@
 // sis-scale: neutral 50 to 100 percent ruler with a marker, as an HTML string. The engine supplies positions (0 to 100 along
 // the ruler, already clamped) and the ARIA sentence; this helper does no math. Styles: css/sis.css `/* scale */`.
-// Plan: docs/v9-sis-ui-plan.md section 7.2.
+// Plan: docs/old/v9-sis-ui-plan.md section 7.2.
 import { escapeHtml as esc } from '../../../lib/html.js';
 
 const SIZES = new Set(['sm', 'lg']);

@@ -1,4 +1,4 @@
-// Gradebook row/column model and cell states (docs/v9-sis-ui-plan.md 7.3, 7.4). Pure: no DOM, no clock, no storage.
+// Gradebook row/column model and cell states (docs/old/v9-sis-ui-plan.md 7.3, 7.4). Pure: no DOM, no clock, no storage.
 // Input is the `sisGetClass` record. Display numbers come from js/lib/sis/grade.js (never toFixed or Math.round here).
 import { computeGrade, formatPoints, formatPercent, letterFor } from '../../../lib/sis/grade.js';
 import { toRat, rat, ratAdd, bandFamily, percentDigits, spokenLetter } from '../../../lib/sis/scale.js';

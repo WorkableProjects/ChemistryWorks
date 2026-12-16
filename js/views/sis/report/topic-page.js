@@ -1,4 +1,4 @@
-// ChemSIS Reports (docs/v9-sis-ui-plan.md section 8.7): the printable Assignments by topic report.
+// ChemSIS Reports (docs/old/v9-sis-ui-plan.md section 8.7): the printable Assignments by topic report.
 // Pick Student × topic or Class × topic, a class, a student and topics; the preview is the page that prints. Print and CSV.
 // Data: sisTopicReport (staff). The topic list is every ChemistryWorks tag that has rows in this class this semester
 // (one sisTopicOptions call); assignments that carry no topic are counted for the note under the picker.

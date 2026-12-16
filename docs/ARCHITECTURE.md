@@ -601,7 +601,7 @@ Tests depend on these. Keep existing ones when changing a view; rename only toge
 
 ## ChemSIS (9.0.0 data contract)
 
-Source of truth for Phases 1 to 10. Plan: `docs/v9-sis-plan.md`. Seed data: `test/fixtures/sis/seed.json` (built by `scripts/build-sis-fixture.mjs`, checked by `test/unit/sis-schema.test.mjs`). ChemSIS is tutoring-only: nothing here is an official grade. It **reads** ChemistryWorks and Chem Scheduler sheets and **never writes** to them. All dates are ISO 8601 with offset; ids are opaque strings; emails are trimmed and lower-cased everywhere (the merge key).
+Source of truth for Phases 1 to 10. Plan: `docs/old/v9-sis-plan.md`. Seed data: `test/fixtures/sis/seed.json` (built by `scripts/build-sis-fixture.mjs`, checked by `test/unit/sis-schema.test.mjs`). ChemSIS is tutoring-only: nothing here is an official grade. It **reads** ChemistryWorks and Chem Scheduler sheets and **never writes** to them. All dates are ISO 8601 with offset; ids are opaque strings; emails are trimmed and lower-cased everywhere (the merge key).
 
 ### New sheets (created by `getSheet_`)
 

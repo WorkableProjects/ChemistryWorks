@@ -388,7 +388,7 @@
 .csa-skel span { background: var(--cs-surface); animation: csa-pulse 1.2s ease-in-out infinite alternate; }
 @keyframes csa-pulse { to { background: var(--cs-surface-2); } }
 
-/* ---------- Chem Scheduler v2 (8.0): rail | content | inspector. docs/v8-plan.md "Chem Scheduler v2 redesign". ---------- */
+/* ---------- Chem Scheduler v2 (8.0): rail | content | inspector. docs/old/v8-plan.md "Chem Scheduler v2 redesign". ---------- */
 .csa-v2 { --rail-w: 88px; --insp-w: 360px; --top-h: 60px; }
 .csa-v2 .csa-top { height: var(--top-h); flex-wrap: nowrap; padding: 0 var(--cs-s-4); background: var(--cs-surface); border-bottom: 1px solid var(--grid-line); }
 .csa-v2 .csa-top__right { gap: var(--cs-s-2); }

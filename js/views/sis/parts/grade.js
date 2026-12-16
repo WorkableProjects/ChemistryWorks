@@ -1,5 +1,5 @@
 // sis-grade: letter chip plus percent, as an HTML string. All values arrive already computed and formatted by the engine
-// (no math, no number formatting here). Styles: css/sis.css `/* grade */`. Plan: docs/v9-sis-ui-plan.md section 7.1.
+// (no math, no number formatting here). Styles: css/sis.css `/* grade */`. Plan: docs/old/v9-sis-ui-plan.md section 7.1.
 import { escapeHtml as esc } from '../../../lib/html.js';
 
 const SIZES = new Set(['sm', 'lg']);

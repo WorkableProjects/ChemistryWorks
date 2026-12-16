@@ -1,4 +1,4 @@
-// sis-weightbar (docs/v9-sis-ui-plan.md section 7.9): one navy-ramp segment per category, a 0 to 100 scale, a labelled legend and
+// sis-weightbar (docs/old/v9-sis-ui-plan.md section 7.9): one navy-ramp segment per category, a 0 to 100 scale, a labelled legend and
 // a live total. update(rows, status) repaints without rebuilding the node, so typing in a weight input keeps its focus.
 import { h, icon } from '../../../ui.js';
 import { SETUP } from './copy.js';

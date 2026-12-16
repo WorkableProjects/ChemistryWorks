@@ -1,4 +1,4 @@
-// ChemSIS backend (Phase 3). Contract: docs/ARCHITECTURE.md "ChemSIS (9.0.0 data contract)". Plan: docs/v9-sis-plan.md.
+// ChemSIS backend (Phase 3). Contract: docs/ARCHITECTURE.md "ChemSIS (9.0.0 data contract)". Plan: docs/old/v9-sis-plan.md.
 //
 // ChemSIS READS ChemistryWorks and Chem Scheduler sheets (never writes them) and owns five sheets: SisGradebooks, SisItems, SisScores,
 // SisNotes, SisAudit (created by getSheet_ on first use). All of this file lives in the one shared Apps Script global scope, so every name
@@ -1344,6 +1344,9 @@ function sisCurrentRow_(st, item, email) {
         if (x.classId === found[i].id && normalizeCode_(x.testCode) === item.cwKey) { a = x; break; }
       }
     }
+    // A test imported into ChemSIS (sisImportTests) has no Assignments row: its stand-in counts for the classes it was
+    // imported into, the same as the class view (sisImportedAssignment_). Without this every save on it failed (9.2).
+    for (var k = 0; k < found.length && !a; k++) a = sisImportedAssignment_(item, found[k].id);
     if (!a) return { error: 'not_in_class' };
     if (!(item.cwKey in st.tests)) st.tests[item.cwKey] = readTest_(item.cwKey);
     var pts = sisTestPoints_(st.tests[item.cwKey]);
