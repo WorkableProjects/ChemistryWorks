@@ -60,7 +60,7 @@
 .sis-scoring__fill { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .sis-scoring__filllabel { font-size: var(--fs-sm); color: var(--cs-text-2); }
 .sis-scoring__fillkind { width: auto; min-width: 140px; }
-.sis-scoring__count { margin: 0 0 0 auto; }
+.sis-scoring__count { margin: 0 0 0 auto; color: var(--text-muted); }
 .sis-scoring__tabs { max-width: 100%; overflow-x: auto; }
 .sis-scoring__scroll { position: relative; overflow-x: auto; max-width: 100%; }
 .sis-scoring__table { min-width: 640px; }
