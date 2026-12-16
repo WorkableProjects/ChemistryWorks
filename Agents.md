@@ -1,4 +1,4 @@
-# ChemistryWorks — notes for Claude
+# Agent Instructions: Follow ALL instructions as said in ~/Claude.md
 
 ## Agent Routing & Task Check (T3 Code)
 
@@ -91,7 +91,7 @@ When asked to create issues, make each one ready to implement without more quest
 - **Title:** `(<issue number>) <area>: <plain summary>`, e.g. `(58) Chem Scheduler: preset locations setting for sessions`. The number isn't known until the issue exists, so create it, then rename it with its number right away. Keep the prefix when editing a title. Areas: `Chem Scheduler`, `Test console`, `Builder`, `Backend`, `CI`, `Tests`, `Docs`.
 - **Body sections** (leave out ones that don't apply):
   - `## Goal` or `## Problem`: what's wrong or missing, and who notices (teachers, tutors, students).
-  - `## Current behavior`: how it works now, with file paths and functions (e.g. `slotForm()` in `js/views/scheduler/admin.js`).
+  - `## Current behavior`: how it works with file paths and functions (e.g. `slotForm()` in `js/views/scheduler/admin.js`).
   - `## Proposed changes` / `## To do`: concrete steps as `- [ ]` checkboxes, including edge cases and validation.
   - `## Done when` / `## Acceptance criteria`: testable checks, including which unit/e2e tests to add.
   - Say whether a **backend redeploy** (`apps-script/Code.gs`, `BACKEND_VERSION`) is needed, and the expected version bump (patch, minor or major).
