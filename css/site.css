@@ -575,3 +575,7 @@ html.site, .site body { background: var(--ink-950); }
 @media (prefers-reduced-motion: reduce) {
   .site-dialog, .site-dialog[open] { transform: none; }
 }
+
+/* Light-mode app pages: the paper pill would turn white on hover, so it steps to the brand navy instead. */
+:root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal):hover { --bg: var(--ink-brand); --fg: var(--paper-raised); }
+:root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal)::after { display: none; }
