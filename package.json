@@ -2,7 +2,7 @@
   "name": "chemistryworks",
   "version": "9.2.0",
   "private": true,
-  "description": "ChemistryWorks — serverless chemistry testing platform (static HTML on GitHub Pages + Google Apps Script).",
+  "description": "ChemistryWorks \u2014 serverless chemistry testing platform (static HTML on GitHub Pages + Google Apps Script).",
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
@@ -16,7 +16,8 @@
     "gas:push": "clasp push --force",
     "gas:deploy": "clasp deploy -i \"$GAS_DEPLOYMENT_ID\" --description \"$npm_package_version\"",
     "validate:tests": "node scripts/validate-tests.mjs",
-    "screenshots:sis": "node scripts/sis-screenshots.mjs"
+    "screenshots:sis": "node scripts/sis-screenshots.mjs",
+    "build:site": "node scripts/build-site.mjs"
   },
   "engines": {
     "node": ">=20"

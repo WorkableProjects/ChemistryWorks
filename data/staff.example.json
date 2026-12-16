@@ -1,0 +1,12 @@
+{
+  "_help": "EXAMPLE ONLY. Made-up people that show the layout at /site/staff/?mock=1. Never copy these into staff.json.",
+  "groups": ["Teachers", "Tutors"],
+  "people": [
+    { "name": "Ms. Dana Whitfield", "role": "Chemistry teacher", "group": "Teachers", "bio": "Teaches Chemistry and AP Chemistry and writes most of the ChemWorks question bank.", "tags": ["Chemistry", "AP Chemistry"], "photo": "" },
+    { "name": "Mr. Owen Park", "role": "Chemistry teacher", "group": "Teachers", "bio": "Runs the lab sections and the ChemSIS gradebook for second period.", "tags": ["Chemistry", "Labs"], "photo": "" },
+    { "name": "Priya N.", "role": "Peer tutor · Senior", "group": "Tutors", "bio": "Took AP Chemistry last year. Best at stoichiometry and limiting reactants.", "tags": ["Stoichiometry", "Moles"], "photo": "" },
+    { "name": "Marcus L.", "role": "Peer tutor · Junior", "group": "Tutors", "bio": "Likes naming compounds and drawing Lewis structures.", "tags": ["Nomenclature", "Bonding"], "photo": "" },
+    { "name": "Sofia R.", "role": "Peer tutor · Senior", "group": "Tutors", "bio": "Gas laws, heating curves and anything with a graph.", "tags": ["Gas laws", "Thermochemistry"], "photo": "" },
+    { "name": "Jayden M.", "role": "Peer tutor · Junior", "group": "Tutors", "bio": "Helps with electron configurations and Bohr models.", "tags": ["Atomic structure"], "photo": "" }
+  ]
+}

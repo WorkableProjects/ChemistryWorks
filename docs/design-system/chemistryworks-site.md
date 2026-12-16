@@ -162,3 +162,22 @@ Only `transform`, `opacity`, `clip-path`, colour and `stroke-dashoffset` are ani
 | No console errors | Pass |
 | Reduced motion rests and nothing stays hidden | Built in CSS, still to check in the browser in chunk 2 |
 | tasteskill finish gate, axe and 320 px walk | Chunk 2 (public shell) |
+
+## Pages and motion (chunk 2)
+
+**Pages:** `/site/` (Home), `/site/services/`, `/site/staff/` and `/site/login/`. They're built from `site/_src` (shared head, nav, footer, mark, flask and room, plus one source file per page) with `npm run build:site`. Edit the sources and rebuild; never edit the generated HTML. The pages move to the site root in the route chunk (plan step 4). Staff profiles come from `data/staff.json` (DEPLOYMENT.md, "Staff page").
+
+| Element | Motion |
+|---|---|
+| Nav | Slides down on load. A pill slides under whichever link is hovered or focused, and settles back on the current page. The Log in link draws its underline. The menu icon morphs into an X, and phone menu items rise in turn |
+| Brand mark | On hover the molecule tilts 14° and the liquid rises |
+| Entry reveals | Every heading row, card, tile, step, FAQ block, staff card and close rises 18 px and fades in once as it enters, 70 ms apart among its siblings. Only with JS and full motion; otherwise everything shows at once |
+| Paper buttons | A sheen sweeps across on hover; arrows nudge; press scales to 98% |
+| Cards | Lift 3 px. A teal light follows the cursor around the edge (fine pointers only). The mark tilts, row arrows move up and right, and a teal line draws under the hovered row |
+| Tiles | Corners soften. Each illustration moves: the Bohr electrons orbit, the booked slot hops between days, the gradebook bars grow in turn, the equation lifts |
+| Steps | The number ring fills teal |
+| FAQ and footer | Chevrons turn and panels open smoothly where the browser supports it; links draw their underline |
+| Page heads | The graduation ruler draws in from the left |
+| Staff | Initials rings turn on hover |
+
+The user asked for entry animations on every grid item. That overrides tasteskill's "no fade-in on scroll" rule (precedence 1). The reveals play once, are short, and never hide content without JS or under reduced motion.

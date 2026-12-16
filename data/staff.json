@@ -1,0 +1,5 @@
+{
+  "_help": "Staff page profiles. See DEPLOYMENT.md, section 'Staff page'. Leave 'people' empty until each person approves their profile.",
+  "groups": ["Teachers", "Tutors"],
+  "people": []
+}

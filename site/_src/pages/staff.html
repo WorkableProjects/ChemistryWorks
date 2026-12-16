@@ -1,0 +1,32 @@
+<!-- title: Staff · ChemistryWorks | description: The teachers and tutors who run ChemistryWorks. | file: staff/index.html -->
+  <main id="main">
+    <section class="site-page-head">
+      <div class="site-wrap" data-enter>
+        <span class="site-tag">Staff</span>
+        <h1 class="site-display">The people behind the work.</h1>
+        <p class="site-lede">The teachers who set it and the tutors who help with it.</p>
+      </div>
+      <div class="site-ruler" aria-hidden="true"></div>
+    </section>
+
+    <!-- Profiles come from data/staff.json (see DEPLOYMENT.md, "Staff page"). ?mock=1 shows data/staff.example.json. -->
+    <section class="site-sec site-rule" id="staff" data-staff-src="{{R}}data/">
+      <div class="site-wrap">
+        <div class="site-staff" data-staff-list aria-live="polite"></div>
+        <div class="site-empty" data-staff-empty hidden>
+          <h2 class="site-h3">Profiles are on the way</h2>
+          <p class="site-muted">Staff profiles appear here once each person has approved theirs.</p>
+          <a class="site-btn site-btn--ghost" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
+        </div>
+        <noscript><p class="site-muted">Turn on JavaScript to see staff profiles.</p></noscript>
+      </div>
+    </section>
+
+    <section class="site-cta site-rule" id="cta">
+      <div class="site-wrap" data-reveal>
+        <h2 class="site-display">Want help from a tutor?</h2>
+        <p class="site-lede">Book an open time in Chem Scheduler.</p>
+        <div class="site-cta__actions"><a class="site-btn site-btn--lg" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a></div>
+      </div>
+    </section>
+  </main>

@@ -349,7 +349,63 @@ Test JSON reference (short): a test has `code`, `title`, optional settings (`tim
 
 ---
 
-## 7. Verify end to end
+## 7. Staff page (public site)
+
+The public Staff page (`/site/staff/`) is built from one file, `data/staff.json`. Photos go in `assets/staff/`. You don't need to rebuild anything or redeploy the backend: once you commit and GitHub Pages publishes (about a minute), the page shows the change.
+
+**Before you add anyone:** get each person's OK for their name, role, bio and photo. For students (tutors), use a first name and last initial, and check your school's rules on student photos. Leave a photo out if you're not sure. The page then shows their initials in a ring instead.
+
+### Add a person
+
+1. Open `data/staff.json` on GitHub and click the pencil icon (**Edit this file**).
+2. Add one entry to the `people` list for each person. Put a comma between entries:
+
+   ```json
+   {
+     "groups": ["Teachers", "Tutors"],
+     "people": [
+       {
+         "name": "Ms. Dana Whitfield",
+         "role": "Chemistry teacher",
+         "group": "Teachers",
+         "bio": "Teaches Chemistry and AP Chemistry.",
+         "tags": ["Chemistry", "AP Chemistry"],
+         "photo": "dana-whitfield.jpg"
+       }
+     ]
+   }
+   ```
+
+   | Field | Required | What it does |
+   |---|---|---|
+   | `name` | Yes | Shown as the card title. Entries without a name are skipped |
+   | `role` | No | One line under the name, e.g. "Peer tutor · Senior" |
+   | `group` | No | Which heading the card sits under. Use a name from `groups`; if it's missing the card goes under "Staff" |
+   | `bio` | No | One or two short sentences |
+   | `tags` | No | A list of short labels (topics, courses) |
+   | `photo` | No | A file name in `assets/staff/`. Leave it `""` to show initials |
+
+3. `groups` sets the order of the headings. Add a new name (e.g. `"Lab assistants"`) to create a new section.
+4. Click **Commit changes**. GitHub checks nothing for you, so keep the quotes, commas and brackets exactly as in the example. If the file has a mistake, the page shows "Profiles are on the way" instead of the list. Paste the file into any JSON checker (search "JSON validator") to find the error.
+
+### Add a photo
+
+1. Make the photo square, at least 400 × 400 px, as a `.jpg` or `.webp` under 200 KB.
+2. Name it with lowercase letters and dashes, e.g. `dana-whitfield.jpg`.
+3. On GitHub, open the `assets/staff/` folder, click **Add file > Upload files**, drop the photo in and commit.
+4. Put the same file name in that person's `"photo"` field.
+
+### Remove or change a person
+
+Edit or delete their entry in `data/staff.json` and commit. To remove a photo, also delete the file from `assets/staff/`.
+
+### Check it
+
+- Open `<your site>/site/staff/` after GitHub Pages finishes (the **Actions** tab shows a green tick).
+- Locally: `npm start`, then open http://localhost:3000/site/staff/.
+- `?mock=1` (e.g. `/site/staff/?mock=1`) shows the made-up example profiles from `data/staff.example.json`, to preview the layout. Never copy those into `staff.json`.
+
+## 8. Verify end to end
 
 - [ ] Local: `npm start` works; `npm test` and `npm run test:e2e` pass.
 - [ ] `YOUR_EXEC_URL?action=ping` returns `success` and a version.
@@ -364,7 +420,7 @@ Test JSON reference (short): a test has `code`, `title`, optional settings (`tim
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 **Google button missing or "Error 400: origin_mismatch" / "The given origin is not allowed for the given client ID".** The page's exact origin is not in the OAuth client's Authorized JavaScript origins. Origins must match scheme, host and port exactly (`http://localhost:3000` is different from `http://127.0.0.1:3000` and from `https://...`). Fix it in Cloud Console, wait a few minutes, and hard-reload.
 
@@ -388,7 +444,7 @@ Test JSON reference (short): a test has `code`, `title`, optional settings (`tim
 
 ---
 
-## 9. Limitations and security
+## 10. Limitations and security
 
 - **Answer keys are client-side.** Grading happens in the browser, so the correct answers are in the downloaded test file and a determined student can find them with developer tools. Treat ChemistryWorks as a **formative, low/medium-stakes** tool (practice, quizzes, checks for understanding), not a proctored exam.
 - **Scores are self-reported by the browser.** A student could forge a submission to the Apps Script URL. Compare against the review responses and use the tab-switch and auto-submit flags only as hints.
