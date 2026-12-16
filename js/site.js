@@ -209,6 +209,26 @@
       });
   }
 
+  // ---------- Signed in? (2027 overhaul) ----------
+  // The ChemWorks app keeps the signed-in student in this tab's sessionStorage (cw:user). When it's there, the public
+  // pages greet them like the ChemWorks home ("Good afternoon, Caden") and point Log in links back into the app.
+  try {
+    const user = JSON.parse(sessionStorage.getItem('cw:user') || 'null');
+    if (user && (user.name || user.email)) {
+      const first = String(user.name || user.email.split('@')[0]).trim().split(/\s+/)[0];
+      const hr = new Date().getHours();
+      const greeting = `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${first ? `, ${first}` : ''}.`;
+      document.querySelectorAll('[data-greet]').forEach((el) => { el.textContent = greeting; });
+      document.querySelectorAll('[data-signed-in-text]').forEach((el) => { el.textContent = el.getAttribute('data-signed-in-text'); });
+      document.querySelectorAll('[data-signed-in-href]').forEach((a) => {
+        a.setAttribute('href', a.getAttribute('data-signed-in-href'));
+        const label = a.querySelector('[data-label]');
+        if (label && a.hasAttribute('data-signed-in-label')) label.textContent = a.getAttribute('data-signed-in-label');
+      });
+      document.documentElement.setAttribute('data-signed-in', '');
+    }
+  } catch { /* storage blocked: the signed-out page is fine */ }
+
   reveal();
   lightCards();
 

@@ -20,6 +20,9 @@ const DEFAULTS = {
   // Optional: restrict Google sign-in to these email domains, e.g. ['myschool.org'].
   ALLOWED_EMAIL_DOMAINS: [],
 
+  // PUBLIC_HOME (read by js/public-home.js from window.CHEMISTRYWORKS_CONFIG, default on): signed-out visitors who open the
+  // bare site root go to the public site (site/). Set window.CHEMISTRYWORKS_CONFIG = { PUBLIC_HOME: false } to keep them in the app.
+
   // Default question layout: 'focus' (one question at a time) or 'scroll' (all on one page).
   DEFAULT_MODE: 'focus',
 

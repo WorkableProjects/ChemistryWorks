@@ -34,7 +34,7 @@
         <li class="site-nav__menu-only"><a href="./login/">Log in</a></li>
       </ul>
       <div class="site-nav__end">
-        <a class="site-nav__login" href="./login/">Log in</a>
+        <a class="site-nav__login" href="./login/" data-signed-in-href="../" data-signed-in-label="Open ChemWorks"><span data-label>Log in</span></a>
         <a class="site-btn site-btn--sm" href="../Scheduler/">Book tutoring</a>
         <button class="site-nav__menu" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path class="mn-top" d="M4 8h16"/><path class="mn-bot" d="M4 16h16"/></svg>
@@ -46,12 +46,12 @@
     <section class="site-hero" id="top" data-pausable>
       <div class="site-hero__grid">
         <div class="site-hero__copy" data-enter>
-          <h1 class="site-display">Chemistry, worked out.</h1>
-          <p class="site-lede">Practice tests that read formulas, peer tutoring you can book after a tough quiz, and a gradebook that matches what you see.</p>
+          <h1 class="site-display" data-greet>Chemistry, worked out.</h1>
+          <p class="site-lede" data-signed-in-text="Pick up where you left off: your tests, tutoring and grades are one click away.">Practice tests that read formulas, peer tutoring you can book after a tough quiz, and a gradebook that matches what you see.</p>
           <div class="site-hero__actions">
             <a class="site-btn site-btn--lg" href="../Scheduler/">Book tutoring <svg class="site-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <span class="site-hero__or">or</span>
-            <a class="site-btn site-btn--lg site-btn--ghost" href="./login/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2-1.9 3.2-4.7 3.2-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.6H2.1v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.6l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"/></svg> Log in with Google</a>
+            <a class="site-btn site-btn--lg site-btn--ghost" href="./login/" data-signed-in-href="../" data-signed-in-label="Open ChemWorks"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2-1.9 3.2-4.7 3.2-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.6H2.1v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.6l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"/></svg> <span data-label>Log in with Google</span></a>
           </div>
           <p class="site-hero__fine">Teaching chemistry? <a href="../?admin=true">Open the teacher console</a></p>
         </div>
@@ -114,10 +114,10 @@
             <h3 class="site-h3">ChemWorks</h3>
             <p>Assignments that read chemical formulas, Bohr models and gas laws, with autosave, offline mode and ten practice games.</p>
             <div class="site-card__rows">
-              <div class="site-card__row"><span>Practice</span><span class="site-card__links"><a href="../index.html">Game modes <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></span></div>
-              <div class="site-card__row"><span>Class Hub</span><span class="site-card__links"><a href="../index.html">Due dates <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></span></div>
+              <div class="site-card__row"><span>Practice</span><span class="site-card__links"><a href="../?signin=1">Game modes <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></span></div>
+              <div class="site-card__row"><span>Class Hub</span><span class="site-card__links"><a href="../?signin=1">Due dates <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></span></div>
             </div>
-            <a class="site-btn site-btn--tonal site-btn--block" href="../index.html">Open ChemWorks <svg class="site-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <a class="site-btn site-btn--tonal site-btn--block" href="../?signin=1">Open ChemWorks <svg class="site-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </article>
           <article class="site-card" data-reveal>
             <div class="site-card__meta"><img class="site-card__mark" src="../assets/brand/cs/cs-mark-dark.svg" alt="" /><span class="site-tag">Peer tutoring</span></div>
@@ -232,7 +232,7 @@
         <div><a class="site-brand site-footer__brand" href="./"><svg class="site-mark" viewBox="0 0 100 132" aria-hidden="true"><path class="m-glass" fill="none" stroke-width="7" stroke-linecap="round" d="M29 24 H51 M35 24 V54 M45 24 V50"/><path class="m-glass-fill" d="M31 50 H48 L91 113 Q99 128 82 128 H40 C16 128 2 114 2 95 C2 76 14 61 31 52 Z"/><path class="m-liquid" stroke-width="4" d="M22 86 H67 L80 105 Q86 116 74 116 H42 C29 116 20 108 20 97 C20 92 20 89 22 86 Z"/><g class="m-molecule"><path class="m-bond" fill="none" stroke-width="5" stroke-linecap="round" d="M54 12 L80 44"/><circle class="m-atom" cx="53" cy="11" r="8"/><circle class="m-atom" cx="81" cy="46" r="6.5"/></g></svg><span>Chem<b>Works</b></span></a></div>
         <div data-reveal>
           <details><summary>Products<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><ul>
-            <li><a class="f-link" href="../index.html">ChemWorks</a></li>
+            <li><a class="f-link" href="../?signin=1">ChemWorks</a></li>
             <li><a class="f-link" href="../Scheduler/">Chem Scheduler</a></li>
             <li><a class="f-link" href="../?view=sis">ChemSIS</a></li></ul></details>
           <details><summary>Services<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><ul>
@@ -250,7 +250,7 @@
         <div>© 2026 ChemistryWorks</div>
         <div><span class="site-label">What this is</span><p>ChemistryWorks is where chemistry students practise, get help from a peer tutor and see their grades, with one sign-in for all of it.</p></div>
         <div><span class="site-label">Log in</span>
-          <a class="f-link" href="../index.html">ChemWorks <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+          <a class="f-link" href="../?signin=1">ChemWorks <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
           <a class="f-link" href="../Scheduler/">Chem Scheduler <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
           <a class="f-link" href="../?view=sis">ChemSIS <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div>
       </div>

@@ -3,12 +3,12 @@
     <section class="site-hero" id="top" data-pausable>
       <div class="site-hero__grid">
         <div class="site-hero__copy" data-enter>
-          <h1 class="site-display">Chemistry, worked out.</h1>
-          <p class="site-lede">Practice tests that read formulas, peer tutoring you can book after a tough quiz, and a gradebook that matches what you see.</p>
+          <h1 class="site-display" data-greet>Chemistry, worked out.</h1>
+          <p class="site-lede" data-signed-in-text="Pick up where you left off: your tests, tutoring and grades are one click away.">Practice tests that read formulas, peer tutoring you can book after a tough quiz, and a gradebook that matches what you see.</p>
           <div class="site-hero__actions">
             <a class="site-btn site-btn--lg" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
             <span class="site-hero__or">or</span>
-            <a class="site-btn site-btn--lg site-btn--ghost" href="{{S}}login/">{{google}} Log in with Google</a>
+            <a class="site-btn site-btn--lg site-btn--ghost" href="{{S}}login/" data-signed-in-href="{{R}}" data-signed-in-label="Open ChemWorks">{{google}} <span data-label>Log in with Google</span></a>
           </div>
           <p class="site-hero__fine">Teaching chemistry? <a href="{{R}}?admin=true">Open the teacher console</a></p>
         </div>
@@ -46,10 +46,10 @@
             <h3 class="site-h3">ChemWorks</h3>
             <p>Assignments that read chemical formulas, Bohr models and gas laws, with autosave, offline mode and ten practice games.</p>
             <div class="site-card__rows">
-              <div class="site-card__row"><span>Practice</span><span class="site-card__links"><a href="{{R}}index.html">Game modes {{out}}</a></span></div>
-              <div class="site-card__row"><span>Class Hub</span><span class="site-card__links"><a href="{{R}}index.html">Due dates {{out}}</a></span></div>
+              <div class="site-card__row"><span>Practice</span><span class="site-card__links"><a href="{{R}}?signin=1">Game modes {{out}}</a></span></div>
+              <div class="site-card__row"><span>Class Hub</span><span class="site-card__links"><a href="{{R}}?signin=1">Due dates {{out}}</a></span></div>
             </div>
-            <a class="site-btn site-btn--tonal site-btn--block" href="{{R}}index.html">Open ChemWorks {{arrow}}</a>
+            <a class="site-btn site-btn--tonal site-btn--block" href="{{R}}?signin=1">Open ChemWorks {{arrow}}</a>
           </article>
           <article class="site-card" data-reveal>
             <div class="site-card__meta"><img class="site-card__mark" src="{{R}}assets/brand/cs/cs-mark-dark.svg" alt="" /><span class="site-tag">Peer tutoring</span></div>

@@ -71,7 +71,8 @@ export async function newSession(env, { config = {}, viewport, acceptDownloads =
   const overrides = new Map(); // pathname -> body object
 
   // Tests always use demo sign-in, whatever Google settings js/config.js has for the live site.
-  const cfg = { GAS_WEB_APP_URL: GAS_URL, GOOGLE_CLIENT_ID: '', ALLOW_DEMO_SIGNIN: true, ...config };
+  // PUBLIC_HOME: the suite opens the app at / directly; test/e2e/public-home.test.mjs turns the public-site redirect back on.
+  const cfg = { GAS_WEB_APP_URL: GAS_URL, GOOGLE_CLIENT_ID: '', ALLOW_DEMO_SIGNIN: true, PUBLIC_HOME: false, ...config };
   await context.addInitScript((c) => { window.CHEMISTRYWORKS_CONFIG = c; }, cfg);
 
   const origin = new URL(env.url).origin;

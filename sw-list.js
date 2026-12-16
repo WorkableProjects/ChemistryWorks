@@ -277,6 +277,7 @@ self.CW_SW = {
     "js/lib/version-check.js",
     "js/lib/versions.js",
     "js/lib/xp.js",
+    "js/public-home.js",
     "js/site.js",
     "js/theme-boot.js",
     "js/ui.js",

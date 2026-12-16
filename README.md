@@ -8,6 +8,10 @@
 
 ChemistryWorks lets teachers create and manage chemistry assessments, review student work, and share feedback. Students can complete assignments online, with support for chemical formulas, diagrams, and other chemistry-specific answers.
 
+## Public website
+
+Signed-out visitors see the public site (`site/`: Home, Services, Staff, Log in), built from `site/_src` with `npm run build:site`. The app stays at the root, so every existing link works. Routes: [docs/public-site-routes.md](docs/public-site-routes.md). Design system: [docs/design-system/chemistryworks-site.md](docs/design-system/chemistryworks-site.md). Staff profiles: DEPLOYMENT.md, section 7.
+
 ## Features
 
 ### For teachers
