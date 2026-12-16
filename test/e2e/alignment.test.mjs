@@ -4,13 +4,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { startEnv, newSession, signIn, tid } from './helpers.mjs';
+import { startEnv, newSession, signIn, tid, unlockAdmin } from './helpers.mjs';
+import { makeSisGas } from '../unit/helpers/sis-seed.mjs';
 
 let env;
 before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
-const ROWS = ['.landing__topbar', '.signin-roles', '.app-header', '.app-header__right', '.site-nav__row', '.site-nav__end', '.status-page__actions', '.site-hero__actions'];
+const ROWS = ['.ash-top__right', '.sis-top__right', '.sis-top__left', '.landing__topbar', '.signin-roles', '.app-header', '.app-header__right', '.site-nav__row', '.site-nav__end', '.status-page__actions', '.site-hero__actions'];
 
 /** Every misaligned pair in the rows on the page, as readable strings. */
 function misalignments(page) {
@@ -69,3 +70,18 @@ for (const width of [1440, 390]) {
     } finally { await s.close(); }
   });
 }
+
+test('teacher console and ChemSIS headers line up', async () => {
+  const s = await newSession(env, { viewport: { width: 1440, height: 900 } });
+  try {
+    await unlockAdmin(s.page, s.url, { dashboard: true });
+    await s.page.waitForTimeout(800);
+    assert.deepEqual(await misalignments(s.page), [], 'teacher console');
+    const g = makeSisGas();
+    s.onGas = (b) => (/^sis/.test(String(b.action)) ? g.staff(b) : null);
+    await s.page.goto(`${s.url}/?admin=true&app=sis&page=home`);
+    await s.page.locator(tid('sis-top')).waitFor();
+    await s.page.waitForTimeout(800);
+    assert.deepEqual(await misalignments(s.page), [], 'ChemSIS');
+  } finally { await s.close(); }
+});
