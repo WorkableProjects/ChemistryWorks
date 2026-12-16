@@ -43,13 +43,13 @@ Excused work is left out of both the top and the bottom. Assignments not yet due
 
 ### 3. Effort (30%): the most detailed part
 
-Effort is built from **5 pillars and 14 factors**, all from data ChemistryWorks already records. Each factor gives a value from 0 to 1. Within a pillar the factors are averaged; the pillars are then combined with their weights.
+Effort is built from **4 pillars and 11 factors**, all from data ChemistryWorks already records. Each factor gives a value from 0 to 1. Within a pillar the factors are averaged; the pillars are then combined with their weights.
 
 ```
 Effort = Σ pillar weight × average(factors in the pillar that apply to this class)
 ```
 
-#### Pillar A: Getting help (30% of Effort)
+#### Pillar A: Getting help (40% of Effort)
 
 | # | Factor | Value from 0 to 1 | Data |
 |---|---|---|---|
@@ -57,22 +57,14 @@ Effort = Σ pillar weight × average(factors in the pillar that apply to this cl
 | A2 | **Reliability** | 1 − no-shows ÷ sessions booked. No bookings: the factor is skipped, not scored 0 | Bookings, no-shows |
 | A3 | **Came back** | Share of weeks with a low EC score (below the ramp's full-credit point) that were followed by a tutoring session within 7 days | Scores, due dates and attendance together |
 
-#### Pillar B: Learning from mistakes (25%)
-
-| # | Factor | Value from 0 to 1 | Data |
-|---|---|---|---|
-| B1 | **Test corrections** | Corrections submitted ÷ corrections possible on EC tests that allow them, weighted by approval: an approved correction counts 1, a pending one 0.5, a rejected one 0.25 | Corrections sheet |
-| B2 | **Reflections** | Reflections written ÷ target (default 2 a term) | Portfolio reflections |
-| B3 | **Retake growth** | On retaken EC tests: (new score − old score) ÷ (100% − old score), average. No retakes: skipped | Submissions (attempts) |
-
-#### Pillar C: Practice (15%)
+#### Pillar B: Practice (20%)
 
 | # | Factor | Value from 0 to 1 | Data |
 |---|---|---|---|
 | C1 | **Practice coverage** | EC tests the student also practised in Game mode ÷ EC tests with Game mode on | Leaderboard |
 | C2 | **Practice depth** | Average of (best game score ÷ that game's cap) on the tests practised | Leaderboard |
 
-#### Pillar D: Work habits (20%)
+#### Pillar C: Work habits (26.7%)
 
 | # | Factor | Value from 0 to 1 | Data |
 |---|---|---|---|
@@ -81,7 +73,7 @@ Effort = Σ pillar weight × average(factors in the pillar that apply to this cl
 | D3 | **Finished in full** | Share with every question answered | Completion |
 | D4 | **Time on task** | Average of min(1, time spent ÷ (60% of the class median time on that test)). It rewards not rushing and never punishes taking longer. Extended-time accommodations are applied first | Duration, accommodations |
 
-#### Pillar E: Growth (10%)
+#### Pillar D: Growth (13.3%)
 
 | # | Factor | Value from 0 to 1 | Data |
 |---|---|---|---|
@@ -90,7 +82,7 @@ Effort = Σ pillar weight × average(factors in the pillar that apply to this cl
 
 #### Rules that keep Effort fair
 
-- **Skipped, not zero:** a factor that doesn't apply (the class never uses corrections, Game mode is off, no retakes) is left out, and its weight is shared among the rest of its pillar. A pillar with no factors that apply hands its weight to the other pillars. Nobody loses points for a feature their class doesn't use.
+- **Skipped, not zero:** a factor that doesn't apply (the class never uses corrections, Game mode is off, no retakes) is left out, and its weight is shared among the rest of its pillar. There's no test-corrections pillar: ChemistryWorks has no corrections mechanism, so its 25% was shared across the other four (40 / 20 / 26.7 / 13.3). A pillar with no factors that apply hands its weight to the other pillars. Nobody loses points for a feature their class doesn't use.
 - **Accommodations first:** extended time adjusts D4, and excused assignments drop out of every factor.
 - **No integrity signals:** tab switches and auto-submit are recorded but **never** used for extra credit. They belong to integrity review, not effort.
 - **Capped targets:** count factors stop at their target, so a student can't farm one factor (ten tutoring sessions don't outweigh everything else).
@@ -112,10 +104,10 @@ Effort = Σ pillar weight × average(factors in the pillar that apply to this cl
 | Inside an assignment | Completion 40%, Score 60% | One slider |
 | Ramp | Starts at 50%, full credit at 90% | Replaces the single 70% threshold |
 | Late multiplier | 0.75 | 1.0 = lateness doesn't matter |
-| Effort pillars | A 30%, B 25%, C 15%, D 20%, E 10% | Sliders locked to 100%; each pillar and factor on or off |
-| Effort targets | Tutoring 4, reflections 2 a term | Per factor |
+| Effort pillars | Getting help 40%, Practice 20%, Work habits 26.7%, Growth 13.3% | Sliders locked to 100%; each pillar and factor on or off |
+| Effort targets | Tutoring 4 a term | Per factor |
 | Minimum participation | Off | Optional gate |
-| Rounding | Down to 0.25 | v1 rounds down to 0.5. Options: 0.25, 0.5, none, or **nearest** instead of down |
+| Rounding | Whole points; a fraction of .80 or more rounds up, anything below rounds down | Step and the round-up point are settings |
 | Show on reports | On | As now |
 
 A **live preview** on the settings page shows the formula with the current values and three example students (strong, average, struggling) with their EC, so the teacher sees what a change does before saving.
@@ -132,15 +124,14 @@ Defaults, max 2.0. Eight EC assignments are due; the student turned in six.
 
 | Pillar (weight) | Factors | Pillar value |
 |---|---|---|
-| A Getting help (30%) | A1 3 of 4 sessions = 0.75 · A2 1 no-show in 4 bookings = 0.75 · A3 came back after 1 of 2 low weeks = 0.50 | 0.667 |
-| B Mistakes (25%) | B1 2 of 3 corrections approved = 0.667 · B2 1 of 2 reflections = 0.50 · B3 no retakes, skipped | 0.583 |
-| C Practice (15%) | C1 practised 4 of 8 = 0.50 · C2 average best score 70% of cap = 0.70 | 0.600 |
-| D Habits (20%) | D1 5 of 6 on time = 0.833 · D2 2 of 6 early = 0.333 · D3 5 of 6 finished = 0.833 · D4 time on task = 0.90 | 0.725 |
-| E Growth (10%) | E1 trend +8 points = 0.40 · E2 above own average on 3 of 6 = 0.50 | 0.450 |
+| Getting help (40%) | A1 3 of 4 sessions = 0.75 · A2 1 no-show in 4 bookings = 0.75 · A3 came back after 1 of 2 low weeks = 0.50 | 0.667 |
+| Practice (20%) | C1 practised 4 of 8 = 0.50 · C2 average best score 70% of cap = 0.70 | 0.600 |
+| Work habits (26.7%) | D1 5 of 6 on time = 0.833 · D2 2 of 6 early = 0.333 · D3 5 of 6 finished = 0.833 · D4 time on task = 0.90 | 0.725 |
+| Growth (13.3%) | E1 trend +8 points = 0.40 · E2 above own average on 3 of 6 = 0.50 | 0.450 |
 
-Effort = 0.3 × 0.667 + 0.25 × 0.583 + 0.15 × 0.600 + 0.2 × 0.725 + 0.1 × 0.450 = **0.626**
+Effort = 0.4 × 0.667 + 0.2 × 0.600 + 0.267 × 0.725 + 0.133 × 0.450 = **0.640**
 
-**EC** = 2 × (0.5 × 0.746 + 0.2 × 0.750 + 0.3 × 0.626) = 2 × 0.7108 = **1.42**, rounded down to 0.25 = **1.25 points**.
+**EC** = 2 × (0.5 × 0.746 + 0.2 × 0.750 + 0.3 × 0.640) = 2 × 0.715 = **1.43**, which counts as **1 point** (whole points, rounding up only from .80). With 8 due, the taper actually moves Participation to 15% and Effort to 35%; the engine does that automatically.
 
 v1 for the same student gives **1.0**. It sees only "5 assignments passed 70/70".
 
