@@ -35,6 +35,22 @@ When you bump the version, do all of these in the same change:
 - `npm start` — local server on http://localhost:3000 (`?admin=true`, code `chemadmin`)
 - `npm test` — unit tests; `npm run test:e2e` — Playwright browser tests
 
+## Updating the Apps Script backend (GAS)
+
+Whenever a change touches `apps-script/*.gs` (and so raises `BACKEND_VERSION` and `VERSION`), end the PR body and your reply to the user with these steps, so the teacher can redeploy. The site warns that the backend is out of date until they do. Fill in what the release adds (new sheets or columns, triggers, permissions, script properties), or say "none".
+
+1. `npm install` (`clasp` is a dev dependency, so it is not a global command).
+2. One time per clone: create `.clasp.json` in the repository root (it is gitignored, so a fresh clone never has it). The Script ID is in the Apps Script editor under **Project Settings**:
+   ```bash
+   printf '{"scriptId":"YOUR_SCRIPT_ID","rootDir":"apps-script"}\n' > .clasp.json
+   ```
+3. One time per computer: turn on the Apps Script API at script.google.com/home/usersettings, then `npx clasp login`.
+4. `npm run gas:push` (pushes every `.gs` file and `appsscript.json`).
+5. Deploy a new version on the existing deployment so the `/exec` URL stays the same: in the editor, **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**, or `GAS_DEPLOYMENT_ID=YOUR_DEPLOYMENT_ID npm run gas:deploy`.
+6. Check: `<web app URL>?action=ping` answers with the new `version`.
+
+The **Deploy Apps Script** workflow (`.github/workflows/gas-deploy.yml`, run by hand) does steps 4 to 6 when the `CLASPRC_JSON`, `GAS_SCRIPT_ID`, `GAS_DEPLOYMENT_ID` and `GAS_WEB_APP_URL` secrets are set (see DEPLOYMENT.md).
+
 ## Screenshot Suite
 
 When asked for "Screenshot Suite" (ChemSIS screenshots), run `npm run screenshots:sis` (`scripts/sis-screenshots.mjs`). It uses the seed fixture (made-up students, "now" 2026-12-12) at 2x and writes to `docs/screenshots/chemsis-<version>/`:
