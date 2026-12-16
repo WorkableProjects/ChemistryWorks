@@ -1,5 +1,35 @@
 {
-  "_help": "Staff page profiles. See DEPLOYMENT.md, section 'Staff page'. Leave 'people' empty until each person approves their profile.",
+  "_help": "Staff page profiles. See DEPLOYMENT.md, section 7 'Staff page'. Only add people who have approved their profile.",
   "groups": ["Teachers", "Tutors"],
-  "people": []
+  "people": [
+    {
+      "name": "Mrs. Ponce",
+      "role": "Chemistry teacher",
+      "group": "Teachers",
+      "bio": "The best chemistry teacher.",
+      "details": "",
+      "tags": ["Chemistry"],
+      "photo": ""
+    },
+    {
+      "name": "Caden Erwin",
+      "role": "Chemistry peer tutor",
+      "group": "Tutors",
+      "bio": "Got over 100% in both semesters last year.",
+      "details": "",
+      "tags": ["Chemistry"],
+      "photo": "",
+      "book": true
+    },
+    {
+      "name": "Jayden McCarthy",
+      "role": "Chemistry peer tutor",
+      "group": "Tutors",
+      "bio": "Got over 100% in both semesters last year.",
+      "details": "",
+      "tags": ["Chemistry", "AP student"],
+      "photo": "",
+      "book": true
+    }
+  ]
 }

@@ -510,3 +510,68 @@ html.site, .site body { background: var(--ink-950); }
 @media (prefers-reduced-motion: reduce) {
   .site-nav, .site-ruler { animation: none; }
 }
+
+/* ---------- Staff: the whole card opens the profile ---------- */
+.site-person { cursor: pointer; }
+.site-person__open {
+  all: unset; cursor: pointer; font: inherit; color: inherit;
+}
+.site-person__open::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-card); z-index: 1; }
+.site-person__open:focus-visible { box-shadow: none; }
+.site-person__open:focus-visible::after { box-shadow: var(--focus); }
+.site-person__more {
+  display: inline-flex; align-items: center; gap: var(--s-2); margin-top: auto; padding-top: var(--s-2);
+  font-size: var(--t-14); font-weight: 500; color: var(--on-ink-3); transition: color var(--d-2) var(--ease), gap var(--d-3) var(--ease-out);
+}
+.site-person__more::after { content: '→'; transition: transform var(--d-3) var(--ease-out); }
+.site-person:hover .site-person__more { color: var(--teal-hi); }
+.site-person:hover .site-person__more::after { transform: translateX(4px); }
+.site-person:hover .site-h3 { color: var(--teal-hi); }
+.site-person .site-h3 { transition: color var(--d-2) var(--ease); }
+.site-person__tags:empty { display: none; }
+
+/* ---------- Profile dialog: grows out of the card that opened it ---------- */
+.site-dialog {
+  width: min(560px, 100% - 2 * var(--gutter)); max-height: min(720px, 100% - 2 * var(--gutter));
+  padding: var(--s-7); border: 1px solid var(--ink-line-2); border-radius: var(--r-panel);
+  background: var(--ink-900); color: var(--on-ink); overflow: auto;
+  display: grid; gap: var(--s-6);
+  opacity: 0; transform: translate(var(--ox, 0), var(--oy, 0)) scale(0.4);
+  transition: opacity 260ms var(--ease), transform 520ms var(--ease-out), overlay 520ms allow-discrete, display 520ms allow-discrete;
+}
+.site-dialog:not([open]) { display: none; }
+.site-dialog[open] { opacity: 1; transform: none; }
+@starting-style { .site-dialog[open] { opacity: 0; transform: translate(var(--ox, 0), var(--oy, 0)) scale(0.4); } }
+.site-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink-950) 72%, transparent); backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity 300ms var(--ease), overlay 300ms allow-discrete, display 300ms allow-discrete;
+}
+.site-dialog[open]::backdrop { opacity: 1; }
+@starting-style { .site-dialog[open]::backdrop { opacity: 0; } }
+.site-dialog > * { animation: site-rise 600ms var(--ease-out) both; }
+.site-dialog > :nth-child(2) { animation-delay: 80ms; }
+.site-dialog > :nth-child(3) { animation-delay: 140ms; }
+.site-dialog > :nth-child(4) { animation-delay: 200ms; }
+.site-dialog__close {
+  position: absolute; top: var(--s-4); right: var(--s-4); width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; background: transparent; border: 1px solid var(--ink-line-2); color: var(--on-ink-2); cursor: pointer;
+  transition: color var(--d-2) var(--ease), border-color var(--d-2) var(--ease), transform var(--d-3) var(--ease-out);
+}
+.site-dialog__close:hover { color: var(--on-ink); border-color: var(--on-ink-3); transform: rotate(90deg); }
+.site-dialog__close svg { width: 18px; height: 18px; }
+.site-dialog__head { display: flex; align-items: center; gap: var(--s-5); padding-right: var(--s-7); }
+.site-dialog__head .site-h2 { font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem); }
+.site-dialog__head .site-person__role { display: block; margin-top: var(--s-2); }
+.site-person__mono.is-big, .site-person__photo.is-big { width: 120px; height: 120px; flex: none; font-size: var(--t-32); }
+.site-dialog__body { display: grid; gap: var(--s-4); justify-items: start; }
+.site-dialog__body p { margin: 0; color: var(--on-ink-2); }
+.site-dialog__body .site-lede { color: var(--on-ink); }
+.site-dialog__actions { display: flex; flex-wrap: wrap; gap: var(--s-3); padding-top: var(--s-5); border-top: 1px solid var(--ink-line); }
+@media (max-width: 520px) {
+  .site-dialog { padding: var(--s-6) var(--s-5); }
+  .site-dialog__head { flex-direction: column; align-items: start; }
+  .site-dialog__actions .site-btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-dialog, .site-dialog[open] { transform: none; }
+}

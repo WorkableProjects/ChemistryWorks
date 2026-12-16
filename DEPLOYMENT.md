@@ -351,7 +351,7 @@ Test JSON reference (short): a test has `code`, `title`, optional settings (`tim
 
 ## 7. Staff page (public site)
 
-The public Staff page (`/site/staff/`) is built from one file, `data/staff.json`. Photos go in `assets/staff/`. You don't need to rebuild anything or redeploy the backend: once you commit and GitHub Pages publishes (about a minute), the page shows the change.
+The public Staff page (`/site/staff/`) is built from one file, `data/staff.json`. Photos go in `assets/staff/`. Each card shows the short version; clicking it opens a profile with the longer `details` text. You don't need to rebuild anything or redeploy the backend: once you commit and GitHub Pages publishes (about a minute), the page shows the change.
 
 **Before you add anyone:** get each person's OK for their name, role, bio and photo. For students (tutors), use a first name and last initial, and check your school's rules on student photos. Leave a photo out if you're not sure. The page then shows their initials in a ring instead.
 
@@ -370,7 +370,9 @@ The public Staff page (`/site/staff/`) is built from one file, `data/staff.json`
          "group": "Teachers",
          "bio": "Teaches Chemistry and AP Chemistry.",
          "tags": ["Chemistry", "AP Chemistry"],
-         "photo": "dana-whitfield.jpg"
+         "photo": "dana-whitfield.jpg",
+         "details": "Office hours are Tuesdays after school.",
+         "book": false
        }
      ]
    }
@@ -384,6 +386,8 @@ The public Staff page (`/site/staff/`) is built from one file, `data/staff.json`
    | `bio` | No | One or two short sentences |
    | `tags` | No | A list of short labels (topics, courses) |
    | `photo` | No | A file name in `assets/staff/`. Leave it `""` to show initials |
+   | `details` | No | Longer text shown only in the profile that opens when someone clicks the card |
+   | `book` | No | `true` adds a **Book a session** button (to Chem Scheduler) in the profile. Use it for tutors |
 
 3. `groups` sets the order of the headings. Add a new name (e.g. `"Lab assistants"`) to create a new section.
 4. Click **Commit changes**. GitHub checks nothing for you, so keep the quotes, commas and brackets exactly as in the example. If the file has a mistake, the page shows "Profiles are on the way" instead of the list. Paste the file into any JSON checker (search "JSON validator") to find the error.

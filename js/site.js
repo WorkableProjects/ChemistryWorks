@@ -92,7 +92,78 @@
     const mock = new URLSearchParams(location.search).has('mock');
     const base = staff.getAttribute('data-staff-src');
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const icon = (d, cls) => {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('aria-hidden', 'true');
+      if (cls) svg.setAttribute('class', cls);
+      const path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); svg.append(path);
+      return svg;
+    };
     const initials = (name) => name.replace(/^(Mr|Ms|Mrs|Mx|Dr)\.?\s+/i, '').split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
+    const avatar = (p, big) => {
+      if (p.photo) {
+        const img = el('img', `site-person__photo${big ? ' is-big' : ''}`);
+        img.src = `${base}../assets/staff/${p.photo}`;
+        img.alt = big ? `Photo of ${p.name}` : '';
+        img.loading = 'lazy';
+        return img;
+      }
+      const mono = el('span', `site-person__mono${big ? ' is-big' : ''}`, initials(p.name));
+      mono.setAttribute('aria-hidden', 'true');
+      return mono;
+    };
+    const tagList = (p) => {
+      const tags = el('div', 'site-person__tags');
+      (Array.isArray(p.tags) ? p.tags : []).forEach((t) => tags.append(el('span', 'site-tag', String(t))));
+      return tags;
+    };
+
+    // Profile dialog: one native <dialog>, filled per person. It grows out of the card that opened it.
+    const dlg = el('dialog', 'site-dialog');
+    dlg.setAttribute('aria-labelledby', 'site-dialog-name');
+    document.body.append(dlg);
+    let opener = null;
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => { opener?.querySelector('.site-person__open')?.focus(); });
+    const showProfile = (p, card) => {
+      opener = card;
+      const r = card.getBoundingClientRect();
+      dlg.style.setProperty('--ox', `${r.left + r.width / 2 - innerWidth / 2}px`);
+      dlg.style.setProperty('--oy', `${r.top + r.height / 2 - innerHeight / 2}px`);
+      dlg.replaceChildren();
+      const close = el('button', 'site-dialog__close');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'Close profile');
+      close.append(icon('M6 6l12 12M18 6 6 18'));
+      close.addEventListener('click', () => dlg.close());
+      const head = el('div', 'site-dialog__head');
+      const who = el('div');
+      const name = el('h2', 'site-h2', p.name);
+      name.id = 'site-dialog-name';
+      who.append(name);
+      if (p.role) who.append(el('span', 'site-person__role', p.role));
+      head.append(avatar(p, true), who);
+      const body = el('div', 'site-dialog__body');
+      if (p.group) body.append(el('span', 'site-tag', p.group));
+      if (p.bio) body.append(el('p', 'site-lede', p.bio));
+      if (p.details) body.append(el('p', '', p.details));
+      body.append(tagList(p));
+      const actions = el('div', 'site-dialog__actions');
+      if (p.book) {
+        const a = el('a', 'site-btn', 'Book a session');
+        a.href = `${base}../Scheduler/`;
+        a.append(icon('M5 12h14M13 6l6 6-6 6', 'site-arrow'));
+        actions.append(a);
+      }
+      const done = el('button', 'site-btn site-btn--ghost', 'Close');
+      done.type = 'button';
+      done.addEventListener('click', () => dlg.close());
+      actions.append(done);
+      dlg.append(close, head, body, actions);
+      dlg.showModal();
+    };
     fetch(`${base}${mock ? 'staff.example.json' : 'staff.json'}`, { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : { people: [] }))
       .catch(() => ({ people: [] }))
@@ -113,25 +184,21 @@
           for (const p of inGroup) {
             const card = el('article', 'site-person');
             card.setAttribute('data-reveal', '');
-            if (p.photo) {
-              const img = el('img', 'site-person__photo');
-              img.src = `${base}../assets/staff/${p.photo}`;
-              img.alt = `Photo of ${p.name}`;
-              img.loading = 'lazy';
-              card.append(img);
-            } else {
-              const mono = el('span', 'site-person__mono', initials(p.name));
-              mono.setAttribute('aria-hidden', 'true');
-              card.append(mono);
-            }
-            card.append(el('h3', 'site-h3', p.name));
+            card.append(avatar(p));
+            // The name is the button; its ::after stretches over the whole card, so any click opens the profile.
+            const h = el('h3', 'site-h3');
+            const open = el('button', 'site-person__open', p.name);
+            open.type = 'button';
+            open.setAttribute('aria-haspopup', 'dialog');
+            open.addEventListener('click', () => showProfile(p, card));
+            h.append(open);
+            card.append(h);
             if (p.role) card.append(el('span', 'site-person__role', p.role));
             if (p.bio) card.append(el('p', '', p.bio));
-            if (Array.isArray(p.tags) && p.tags.length) {
-              const tags = el('div', 'site-person__tags');
-              p.tags.forEach((t) => tags.append(el('span', 'site-tag', String(t))));
-              card.append(tags);
-            }
+            card.append(tagList(p));
+            const more = el('span', 'site-person__more', 'View profile');
+            more.setAttribute('aria-hidden', 'true');
+            card.append(more);
             grid.append(card);
           }
           sec.append(head, grid);
