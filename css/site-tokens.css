@@ -1,0 +1,65 @@
+/* ChemistryWorks public site: "Night Lab" tokens (2027 overhaul, chunk 1).
+   The only CSS file besides base.css and print.css allowed to hold hex values (brand-names.test.mjs).
+   Every rule is scoped to .site so nothing leaks into the app. Spec: docs/design-system/chemistryworks-site.md
+
+   Three colours, as on the T3 reference: ink (navy, darkened from the logo's #00224F), teal (the logo's #01A9AE)
+   and paper. Everything else is a step of one of those three. */
+
+.site {
+  /* Ink: dark-first ground, tinted toward the logo navy */
+  --ink-950: #040D1A;   /* page */
+  --ink-900: #0A1A2F;   /* raised: cards, nav pill, footer rows */
+  --ink-850: #102641;   /* hover / selected surface */
+  --ink-brand: #00224F; /* the logo navy, used as a full brand band (final CTA) */
+  --ink-line: rgba(233, 238, 245, 0.09);    /* hairlines on ink (decorative) */
+  --ink-line-2: rgba(233, 238, 245, 0.16);  /* hover hairline */
+  --ink-control: #5B7090;                   /* control edges on ink, 3.9:1 */
+
+  /* Text on ink */
+  --on-ink: #E9EEF5;        /* 16.7:1 on page, 13.1 on hover surface */
+  --on-ink-2: #A3B3C8;      /* 9.1 / 7.2 */
+  --on-ink-3: #8A9CB5;      /* 7.0 / 5.5, meta and mono labels */
+
+  /* Teal */
+  --teal: #01A9AE;          /* fills, strokes, dots, the tick. Text only on ink (6.8:1), never on paper */
+  --teal-hi: #3FD0D4;       /* teal text and links on ink, 10.4:1; the light on the hero strokes */
+  --teal-ink: #00777B;      /* teal text on paper, 4.9:1 */
+  --teal-wash: rgba(1, 169, 174, 0.12);
+
+  /* Paper: the light sections (Anthropic-style reading surfaces) */
+  --paper: #F2F5F8;
+  --paper-raised: #FFFFFF;
+  --paper-line: rgba(7, 23, 43, 0.10);
+  --on-paper: #07172B;      /* 16.5:1 */
+  --on-paper-2: #465A74;    /* 6.5:1 */
+
+  /* Type */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --t-12: 0.75rem;  --t-14: 0.875rem; --t-16: 1rem;    --t-18: 1.125rem;
+  --t-20: 1.25rem;  --t-24: 1.5rem;   --t-32: 2rem;
+  --t-display-s: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);   /* section heads: 36 to 56 */
+  --t-display-l: clamp(2.75rem, 1.5rem + 3.6vw, 4.5rem);   /* hero: 44 to 72 */
+
+  /* Space: 4 px grid */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 128px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --wrap: 1280px;
+
+  /* Shape */
+  --r-tag: 6px; --r-control: 10px; --r-card: 16px; --r-panel: 24px; --r-pill: 999px;
+
+  /* Motion: one curve for UI, one for the big moments */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --d-1: 150ms; --d-2: 200ms; --d-3: 300ms; --d-enter: 900ms;
+
+  /* Depth: on ink, steps and hairlines; on paper, one soft neutral shadow */
+  --shadow-paper: 0 1px 2px rgba(7, 23, 43, 0.06), 0 8px 24px rgba(7, 23, 43, 0.06);
+  --focus: 0 0 0 2px var(--ink-950), 0 0 0 4px var(--teal-hi);
+}
+
+.site .on-paper, .site.on-paper {
+  --focus: 0 0 0 2px var(--paper), 0 0 0 4px var(--teal-ink);
+}

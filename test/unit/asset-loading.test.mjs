@@ -68,7 +68,8 @@ test('every stylesheet except base and landing is loaded by something', () => {
     for (const m of src.matchAll(/styles\s*=\s*\[([^\]]*)\]/g)) for (const n of m[1].matchAll(/'([\w-]+)'/g)) named.add(n[1]);
     for (const m of src.matchAll(/ensureCss\('([\w-]+)'/g)) named.add(m[1]);
   }
-  for (const css of cssFiles.filter((n) => !['base', 'landing'].includes(n))) assert.ok(named.has(css), `css/${css}.css is never loaded`);
+  // site-tokens and site: linked from the public site's HTML pages, not from app JS.
+  for (const css of cssFiles.filter((n) => !['base', 'landing', 'site-tokens', 'site'].includes(n))) assert.ok(named.has(css), `css/${css}.css is never loaded`);
 });
 
 test('QT_SHEETS matches the css/qt-*.css files', () => {
