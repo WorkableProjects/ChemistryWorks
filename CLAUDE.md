@@ -1,5 +1,14 @@
 # ChemistryWorks — notes for Claude
 
+## Agent Routing & Task Check (T3 Code)
+
+Before starting a task in **T3 Code**, briefly assess its scope, complexity, and likely workload, then ask how I want to route or run it. This is especially important for larger, multi-step, or high-volume tasks so I can preserve my usage limits across providers. Keep the check lightweight for small tasks; for larger tasks, recommend the best-fit route and briefly explain why. Do not silently switch providers or delegate substantial work before I choose.
+
+- **Claude (Opus / Sonnet / Haiku):** Deep logic, multi-file architecture, and tricky refactors (or sub-agent delegation when helpful).
+- **Antigravity (Gemini 4 Hydrogen):** Broad repo audits, cross-file checks, and UI/frontend passes.
+- **Codex (GPT-6 Luna):** High-volume scaffolding, boilerplate, migrations, and unit tests.
+- **Copilot Auto:** Quick PR diffs, commit summaries, and second-pass reviews.
+
 ## Releases and the changelog (required on every version bump)
 
 Every new version gets its own release notes file. Users read them in **Settings → What's new**.
