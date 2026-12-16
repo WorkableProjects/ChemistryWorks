@@ -79,3 +79,17 @@
   --teal-hi: #00777B;      /* teal text on paper, 4.9:1 */
   --focus: 0 0 0 2px #F2F5F8, 0 0 0 4px #00777B;
 }
+
+/* The public homepage is light by default. Explicit dark preference restores Night Lab. */
+:root:not([data-theme="dark"]) .site--follow-theme .site-expand__frame,
+:root:not([data-theme="dark"]) .site--follow-theme .g-navy { background: var(--ink-brand); color: var(--on-ink); }
+:root:not([data-theme="dark"]) .site--follow-theme .g-ink { background: #E6ECF2; color: #00777B; }
+:root:not([data-theme="dark"]) .site--follow-theme .site-footer { background: #E6ECF2; }
+:root:not([data-theme="dark"]) .site--follow-theme .site-cta { background: #FFFFFF; }
+:root:not([data-theme="dark"]) .site--follow-theme .site-btn { --bg: var(--ink-brand); --fg: #FFFFFF; }
+:root:not([data-theme="dark"]) .site--follow-theme .site-btn--ghost { --bg: transparent; --fg: var(--on-ink); --bd: var(--ink-line-2); }
+:root:not([data-theme="dark"]) .site--follow-theme .site-btn--tonal { --bg: #E6ECF2; --fg: var(--on-ink); }
+:root:not([data-theme="dark"]) .site--follow-theme .site-nav__links { background: #FFFFFF; }
+:root:not([data-theme="dark"]) .site--follow-theme .site-nav__links a:hover,
+:root:not([data-theme="dark"]) .site--follow-theme .site-nav__links a[aria-current="page"] { background: #E6ECF2; }
+:root:not([data-theme="dark"]) .site--follow-theme .site-hero__card { background: color-mix(in srgb, #FFFFFF 90%, transparent); }
