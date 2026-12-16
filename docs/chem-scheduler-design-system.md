@@ -1,4 +1,4 @@
-# Chem Scheduler design system (v2)
+# Chem Scheduler design system (v2) SUGGESTIONS
 
 These are the visual rules for Chem Scheduler. The same rules are also the baseline for the UI refresh across `/WorkableProjects`: copy the tokens and change only the brand colors.
 
