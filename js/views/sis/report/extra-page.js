@@ -3,7 +3,8 @@
 // Data: sisGetClass per class (staff). Nothing is written.
 import { h, icon, toast } from '../../../ui.js';
 import { REPORT, REPORTS } from './copy.js';
-import { buildExtra, extraTable, extraFilename, EC_MODES } from './extra.js';
+import { buildExtra, extraTable, extraFilename, EC_MODES, ecMinOptions } from './extra.js';
+import { formatEc } from '../../../lib/sis/ec.js';
 import { reportHtml } from './markup.js';
 import { toCsv } from './csv.js';
 import { printReport, downloadText } from './output.js';
@@ -15,13 +16,15 @@ export async function mountExtra(root, ctx, kind) {
   const classes = ctx.classes || [];
   let current = null; // { report }
   let ecMode = EC_MODES.includes(ctx.params && ctx.params.ecmode) ? ctx.params.ecmode : 'progress'; // Extra credit: Progress or Final report
+  const minChoices = ecMinOptions(ctx.settings && ctx.settings.ec);
+  let ecMin = minChoices.includes(Number(ctx.params && ctx.params.ecmin)) ? Number(ctx.params.ecmin) : 0; // Extra credit: EC under this counts as 0
 
   const scope = h('p', { class: 'cs-meta', dataset: { testid: 'sis-rpt-scope' } });
   const reason = h('p', { class: 'cs-meta sis-rpt__reason', id: 'sis-rpt-reason', dataset: { testid: 'sis-rpt-reason' } });
   const printBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--primary', 'aria-describedby': 'sis-rpt-reason', disabled: true, dataset: { testid: 'sis-rpt-print' }, on: { click: onPrint } }, icon('printer', { size: 16 }), T.print);
   const csvBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--secondary', 'aria-describedby': 'sis-rpt-reason', disabled: true, dataset: { testid: 'sis-rpt-csv' }, on: { click: onCsv } }, icon('download', { size: 16 }), T.csv);
   const builder = h('section', { class: 'cs-card sis-rpt__builder', 'aria-labelledby': 'sis-rpt-h' },
-    h('h2', { class: 'sis-rpt__title', id: 'sis-rpt-h' }, C.name), h('p', { class: 'cs-meta' }, C.help), scope, kind === 'ec' ? modePicker() : null,
+    h('h2', { class: 'sis-rpt__title', id: 'sis-rpt-h' }, C.name), h('p', { class: 'cs-meta' }, C.help), scope, kind === 'ec' ? modePicker() : null, kind === 'ec' ? minPicker() : null,
     h('div', { class: 'sis-rpt__actions' }, printBtn, csvBtn), reason);
   const summary = h('p', { class: 'cs-meta sis-rpt__summary', role: 'status', dataset: { testid: 'sis-rpt-summary' } });
   const paper = h('div', { class: 'sis-rpt__paper', tabindex: '0', role: 'region', 'aria-label': T.pagesLabel, dataset: { testid: 'sis-rpt-preview' } });
@@ -37,6 +40,14 @@ export async function mountExtra(root, ctx, kind) {
           on: { change: () => { ecMode = m; const u = new URL(location.href); u.searchParams.set('ecmode', m); history.replaceState(history.state, '', u); load(); } } });
         return h('label', { class: 'sis-setup__radio', for: id }, input, h('span', {}, C.modes[m]));
       })));
+  }
+
+  function minPicker() {
+    const id = 'sis-rpt-ecmin';
+    const sel = h('select', { class: 'cs-select', id, 'aria-describedby': `${id}-help`, dataset: { testid: 'sis-rpt-ecmin' },
+      on: { change: () => { ecMin = Number(sel.value) || 0; const u = new URL(location.href); if (ecMin) u.searchParams.set('ecmin', String(ecMin)); else u.searchParams.delete('ecmin'); history.replaceState(history.state, '', u); load(); } } },
+    ...minChoices.map((v) => h('option', { value: String(v), selected: v === ecMin }, v ? formatEc(v) : C.minNone)));
+    return h('div', { class: 'sis-rpt__field' }, h('label', { class: 'sis-rpt__label', for: id }, C.minLegend), sel, h('p', { class: 'cs-meta', id: `${id}-help` }, C.minHelp));
   }
 
   const ids = () => (ctx.classId ? [ctx.classId] : classes.map((c) => c.id));
@@ -63,7 +74,7 @@ export async function mountExtra(root, ctx, kind) {
       if (bad && bad.error === 'forbidden') return ctx.setStatus('denied');
       return ctx.setStatus(bad && bad.offline ? 'offline' : 'error', { retry: load });
     }
-    const report = buildExtra(kind, replies, { allClasses: !ctx.classId, ecMode });
+    const report = buildExtra(kind, replies, { allClasses: !ctx.classId, ecMode, ecMin });
     current = { report };
     paper.innerHTML = reportHtml(report);
     paper.setAttribute('aria-busy', 'false');

@@ -216,7 +216,7 @@ test('student sees only their own record (matches the fixture student variant, a
       assert.deepEqual(c.class, fc.class);
       const { ec, ...settings } = c.settings;
       assert.deepEqual(settings, fc.settings);
-      assert.deepEqual(ec, { enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true }, 'EC config only, no eligible list');
+      assert.deepEqual(ec, { enabled: false, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true }, 'EC config only, no eligible list');
       assert.deepEqual(c.ec, { enabled: false });
       assert.deepEqual(c.items, fc.items);
       assert.deepEqual(c.scores, fc.scores);

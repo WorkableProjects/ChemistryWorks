@@ -21,7 +21,8 @@ export function ecHeadline(res, { course = null, final = null } = {}) {
     h('p', { class: 'sis-ec__value' }, h('span', { class: 'sis-ec__num cs-num', dataset: { testid: 'sis-ec-value' } }, res.display), ' ', ecBadge(res)),
     h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-qualifying' } }, EC.qualifyingLong(res.qualifying, res.required)),
   ];
-  if (!res.excluded && res.adjust) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-adjust-line' } }, EC.adjustLine(res.earnedDisplay, res.adjust, res.display)));
+  if (!res.excluded && res.adjust) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-adjust-line' } }, EC.adjustLine(res.earnedDisplay, res.adjust, res.unroundedDisplay || res.display)));
+  if (!res.excluded && res.unroundedDisplay && res.unroundedDisplay !== res.display) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-step-line' } }, EC.stepLine(res.unroundedDisplay, res.display, maxText(res.step))));
   if (res.excluded) rows.push(h('p', { class: 'cs-meta' }, EC.excludedLong));
   else if (!res.manual) rows.push(h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-needed' } }, EC.stillNeeded(res.stillNeeded)));
   if (course && final) rows.push(h('p', { class: 'sis-ec__final', dataset: { testid: 'sis-ec-final' } }, EC.finalLine(course.display, res.display, final.display, final.letter)));

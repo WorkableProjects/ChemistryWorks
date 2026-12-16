@@ -16,6 +16,8 @@ export const EC_SETUP = Object.freeze({
   threshold: 'Effort threshold (%)',
   thresholdHelp: 'Both Completion % and Correct % must reach this.',
   max: 'Most extra credit (percentage points)',
+  step: 'Count in steps of',
+  stepHelp: 'The total is rounded down to a step, so with 0.5 it is 0, 0.5, 1.0, 1.5 or 2.0. Use 0 for no rounding.',
   onReports: 'Show extra credit status at the bottom of reports',
   onReportsHelp: 'Adds each student\'s extra credit to Assignments by topic, Missing work, Grade distribution and Tutoring vs. grade.',
   which: (n) => `Every assignment worth points counts automatically${n ? ` (${n} left out)` : ''}. To leave one out, edit it on the Assignments page and uncheck Counts toward extra credit.`,
@@ -24,7 +26,7 @@ export const EC_SETUP = Object.freeze({
   saved: 'Extra credit saved.',
   unsaved: 'Unsaved extra credit changes.',
   failed: "Couldn't save. Check the numbers and try again.",
-  defaults: (r, t, m) => `Defaults: R ${r}, ${t}, up to ${m} points.`,
+  defaults: (r, t, m, s) => `Defaults: R ${r}, ${t}, up to ${m} points, in steps of ${s}.`,
 });
 
 let uid = 0;
@@ -38,9 +40,9 @@ export function ecCard({ settings, items, api, onSaved }) {
   const S = EC_SETUP;
   const id = (k) => `sis-ec-${k}-${++uid}`;
 
-  function toDraft(c) { return { enabled: c.enabled, required: String(c.required), threshold: thresholdText(c.threshold).replace(/%$/, ''), max: String(c.max), onReports: c.onReports }; }
-  const payload = () => ({ enabled: draft.enabled, required: Number(draft.required), threshold: Number(draft.threshold) / 100, max: Number(draft.max), onReports: draft.onReports });
-  const valid = () => { const p = payload(); return Number.isInteger(p.required) && p.required >= 1 && p.required <= 50 && p.threshold > 0 && p.threshold <= 1 && p.max > 0 && p.max <= 10; };
+  function toDraft(c) { return { enabled: c.enabled, required: String(c.required), threshold: thresholdText(c.threshold).replace(/%$/, ''), max: String(c.max), step: String(c.step), onReports: c.onReports }; }
+  const payload = () => ({ enabled: draft.enabled, required: Number(draft.required), threshold: Number(draft.threshold) / 100, max: Number(draft.max), step: Number(draft.step), onReports: draft.onReports });
+  const valid = () => { const p = payload(); return Number.isInteger(p.required) && p.required >= 1 && p.required <= 50 && p.threshold > 0 && p.threshold <= 1 && p.max > 0 && p.max <= 10 && (p.step === 0 || (p.step >= 0.01 && p.step <= 10)); };
 
   const status = h('p', { class: 'cs-meta sis-setup__status', role: 'status', 'aria-live': 'polite', dataset: { testid: 'sis-ec-status' } });
   const save = h('button', { type: 'button', class: 'cs-btn cs-btn--primary', dataset: { testid: 'sis-ec-save' }, on: { click: onSave } }, S.save);
@@ -68,11 +70,12 @@ export function ecCard({ settings, items, api, onSaved }) {
     const parts = [sw('enabled', S.enable, S.enableHelp, 'sis-ec-enabled')];
     if (draft.enabled) {
       parts.push(
-        h('p', { class: 'cs-meta' }, S.defaults(EC_DEFAULTS.required, thresholdText(EC_DEFAULTS.threshold), maxText(EC_DEFAULTS.max))),
+        h('p', { class: 'cs-meta' }, S.defaults(EC_DEFAULTS.required, thresholdText(EC_DEFAULTS.threshold), maxText(EC_DEFAULTS.max), String(EC_DEFAULTS.step))),
         h('div', { class: 'sis-ec__fields' },
           numField('required', S.required, S.requiredHelp, { min: '1', max: '50', step: '1', inputmode: 'numeric' }, 'sis-ec-required'),
           numField('threshold', S.threshold, S.thresholdHelp, { min: '1', max: '100', step: '0.5', inputmode: 'decimal' }, 'sis-ec-threshold'),
-          numField('max', S.max, '', { min: '0.25', max: '10', step: '0.25', inputmode: 'decimal' }, 'sis-ec-max')),
+          numField('max', S.max, '', { min: '0.25', max: '10', step: '0.25', inputmode: 'decimal' }, 'sis-ec-max'),
+          numField('step', S.step, S.stepHelp, { min: '0', max: '10', step: '0.25', inputmode: 'decimal' }, 'sis-ec-step')),
         sw('onReports', S.onReports, S.onReportsHelp, 'sis-ec-on-reports'),
         count);
     }

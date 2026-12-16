@@ -6,11 +6,12 @@
 // Every assignment worth points counts automatically, unless the teacher unchecks "Counts toward extra credit" when editing it
 // (item.ecSkip). For each of the first R of them, by due date: did the student finish at least `threshold` of it (Completion %) AND earn at least
 // `threshold` of the points (Correct %)? Each yes-and-yes is worth max ÷ R percentage points. Defaults: R 8, threshold 0.70, max 2.0.
-// Full precision is kept (exact rationals); only formatEc rounds, to 2 decimals, for display.
+// The total (formula or manual amount, plus the teacher's +/- adjustment) is rounded DOWN to `step` (default 0.5: 0, 0.5, 1.0, 1.5, 2.0),
+// so 0 to 0.49 counts as 0. Everything else keeps full precision (exact rationals); formatEc rounds to 2 decimals for display only.
 import { rat, ratAdd, toRat, formatPercent, letterFor } from './scale.js';
 import { ymd } from './terms.js';
 
-export const EC_DEFAULTS = Object.freeze({ enabled: false, required: 8, threshold: 0.7, max: 2, onReports: true });
+export const EC_DEFAULTS = Object.freeze({ enabled: false, required: 8, threshold: 0.7, max: 2, step: 0.5, onReports: true });
 const EPS = 1e-9; // a ratio that is exactly the threshold (7 of 10 at 0.70) qualifies; 69.9% does not
 
 const num = (v, d) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : d; };
@@ -21,13 +22,23 @@ export function normalizeEc(raw) {
   const required = Math.floor(num(r.required, EC_DEFAULTS.required));
   const threshold = num(r.threshold, EC_DEFAULTS.threshold);
   const max = num(r.max, EC_DEFAULTS.max);
+  const step = num(r.step, EC_DEFAULTS.step);
   return {
     enabled: r.enabled === true,
     required: required >= 1 && required <= 50 ? required : EC_DEFAULTS.required,
     threshold: threshold > 0 && threshold <= 1 ? threshold : EC_DEFAULTS.threshold,
     max: max > 0 && max <= 10 ? max : EC_DEFAULTS.max,
+    step: step === 0 || (step >= 0.01 && step <= 10) ? step : EC_DEFAULTS.step, // 0 = no rounding
     onReports: r.onReports !== false,
   };
+}
+
+/** Round a non-negative rational DOWN to a multiple of `step` (0 = leave it). Exact: floor(x / step) × step. */
+export function floorToStep(x, step) {
+  if (!step) return x;
+  const s = toRat(step);
+  const k = (x.n * s.d) / (x.d * s.n); // BigInt division truncates; x is never negative
+  return rat(k * s.n, s.d);
 }
 
 /** The EC points as an exact rational: min(max, max × qualifying ÷ R). */
@@ -115,16 +126,17 @@ export function ecResult(ec, items, rowOf, student = {}) {
   const perItem = list.slice(0, cfg.required).map((a, i) => ({ itemId: a.itemId, title: a.title, graded: a.graded, status: a.status, ...calc.perAssignment[i] }));
   const base = { enabled: true, required: cfg.required, threshold: cfg.threshold, max: cfg.max, qualifying: calc.qualifying, eligibleCount: list.length, items: perItem,
     stillNeeded: Math.max(0, cfg.required - calc.qualifying) };
-  if (student.excluded) return { ...base, excluded: true, manual: false, adjust: 0, earned: null, earnedDisplay: '—', ec: null, exact: null, display: '—' };
+  if (student.excluded) return { ...base, step: cfg.step, excluded: true, manual: false, adjust: 0, earned: null, earnedDisplay: '—', unrounded: null, unroundedDisplay: '—', ec: null, exact: null, display: '—' };
   const ov = student.override;
   const manual = ov !== null && ov !== undefined && ov !== '' && Number.isFinite(Number(ov));
   const earned = manual ? toRat(Number(ov)) : calc.exact;
   // The teacher's +/- adjustment is added on top of what was earned (formula or manual), never below 0 and not capped.
   const adj = Number.isFinite(Number(student.adjust)) ? Number(student.adjust) : 0;
-  let exact = earned;
-  if (adj !== 0) { const sum = ratAdd(earned, toRat(adj)); exact = sum.n < 0n ? rat(0n) : sum; }
-  return { ...base, excluded: false, manual, adjust: adj, earned: Number(earned.n) / Number(earned.d), earnedDisplay: formatEc(earned),
-    ec: Number(exact.n) / Number(exact.d), exact, display: formatEc(exact) };
+  let total = earned;
+  if (adj !== 0) { const sum = ratAdd(earned, toRat(adj)); total = sum.n < 0n ? rat(0n) : sum; }
+  const exact = floorToStep(total, cfg.step); // the total counts in whole steps only (0.5: 0.49 -> 0, 1.75 -> 1.5)
+  return { ...base, step: cfg.step, excluded: false, manual, adjust: adj, earned: Number(earned.n) / Number(earned.d), earnedDisplay: formatEc(earned),
+    unrounded: Number(total.n) / Number(total.d), unroundedDisplay: formatEc(total), ec: Number(exact.n) / Number(exact.d), exact, display: formatEc(exact) };
 }
 
 /** Course grade + EC, added once as percentage points. null when either is missing. */
