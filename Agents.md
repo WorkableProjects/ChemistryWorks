@@ -1,1 +1,1 @@
-# Agent Instructions: Follow ALL instructions as said in ~/Claude.md
+# Agent Instructions: Follow ALL instructions as said in Claude.md in project root.
