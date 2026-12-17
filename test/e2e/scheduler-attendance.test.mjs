@@ -17,7 +17,8 @@ const slotAt = (id, tutor, start, mins, extra = {}) => ({ id, tutor_email: tutor
 test('inspector: mark Present / Late / Absent per student, Mark all present, revert on error, and nothing before the session starts', async () => {
   const s = await newSession(env, { viewport: { width: 1280, height: 900 } });
   try {
-    const start = new Date(Date.now() - 20 * 60000), end = new Date(Date.now() + 40 * 60000);
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0); // keep the session on today's agenda when CI runs just after midnight
+    const start = new Date(Math.max(Date.now() - 20 * 60000, midnight.getTime())), end = new Date(Date.now() + 40 * 60000);
     const bk = (id, name) => ({ id, slot_id: 'p1', student_email: `${id}@x.org`, student_name: name, status: 'booked', class_id: 'c1', topic: 'Moles', start: start.toISOString(), end: end.toISOString(), tutor_email: 'ana@x.org', tutors: ['ana@x.org'] });
     const st = mockScheduler(s, { slots: [{ id: 'p1', tutor_email: 'ana@x.org', start: start.toISOString(), end: end.toISOString(), location: 'Rm 12', status: 'open', blocked: false, tutors: ['ana@x.org'] }],
       bookings: [bk('b1', 'Sam Student'), bk('b2', 'Sue Two'), bk('b3', 'Tom Three')] });
