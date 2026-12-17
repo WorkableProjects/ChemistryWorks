@@ -480,6 +480,8 @@ test('axe: list, scoring view and dialogs at 1366 (light) and a phone width (dar
       await page.locator(tid('sis-item-dialog')).waitFor({ state: 'detached' });
       await page.goto(s.url + `${APP}&item=it_nb1`);
       await page.locator(tid('sis-scoring-table')).waitFor();
+      // the view fades in; axe must not read mid-animation colours (a half-faded header fails contrast)
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
       assert.deepEqual(await axe(page, '[data-testid="sis-scoring"]', `${theme} scoring`), []);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no page scroll (scoring)');
       assert.deepEqual(noCsp(s.errors), []);
