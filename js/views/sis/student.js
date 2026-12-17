@@ -15,7 +15,7 @@ import { termIndicator, setTerm } from './parts/term.js';
 import { publicCall } from '../../lib/api.js';
 import { bell } from '../notifications.js';
 
-export const styles = ['scheduler', 'sis', 'sis-student'];
+export const styles = ['scheduler', 'sis', 'sis-student', 'hub'];
 
 const TABS = ['dashboard', 'gradebook', 'tutoring', 'profile'];
 const PAGES = { dashboard: mountDashboard, gradebook: mountGradebook, tutoring: mountTutoring, profile: mountProfile };
@@ -96,7 +96,7 @@ export function render(root, ctx, params = {}) {
   }
 
   const bellEl = user ? bell({ ...ctx, user }, () => null) : null; // the same bell as ChemWorks home: ChemSIS items only here
-  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: user ? h('div', { class: 'sis-my-hdr' }, bellEl, userBadge(user)) : null });
+  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: user ? h('div', { class: 'sis-my-hdr app-header__group' }, bellEl, userBadge(user)) : null });
   const main = h('main', { class: 'sis-student__main', dataset: { tab } },
     h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title), termEl),
     nav, frame.el,

@@ -433,11 +433,14 @@ img { max-width: 100%; }
   border-bottom: 1px solid var(--header-line);
   box-shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 6px 18px -14px rgb(0 18 43 / 0.6);
 }
-/* Widgets sitting on the navy bar re-point their tokens at the header colours (the settings popover keeps the page's). */
-.app-header .brand, .app-header .brand__text, .app-header > .app-header__right > :not(.theme-ctl), .app-header .theme-ctl__btn {
+/* Widgets sitting on the navy bar re-point their tokens at the header colours. Popovers (settings, notifications bell)
+   keep the page's: only their buttons, and the bell's neighbours in a wrapper, take the header tokens. */
+.app-header .brand, .app-header .brand__text, .app-header .theme-ctl__btn, .app-header .bell__btn,
+.app-header > .app-header__right > :not(.theme-ctl):not(.bell):not(.app-header__group),
+.app-header .app-header__group > :not(.bell) {
   --text: var(--header-fg); --text-muted: var(--header-fg-muted); --text-faint: var(--header-fg-muted);
   --bg-elev: rgb(255 255 255 / 0.06); --bg-sunken: rgb(255 255 255 / 0.12); --border: var(--header-line); --border-strong: rgb(255 255 255 / 0.32);
-  --primary: var(--brand-teal-on-header); --primary-soft: rgb(255 255 255 / 0.12); --primary-hover: var(--header-fg); --primary-line: rgb(255 255 255 / 0.3);
+  --primary: var(--brand-teal-on-header); --primary-soft: rgb(255 255 255 / 0.12); --primary-hover: var(--header-fg); --primary-line: rgb(255 255 255 / 0.3); --primary-ink: var(--header-fg);
   --brand-navy: var(--header-fg); --brand-teal: var(--brand-teal-on-header); --brand-teal-ink: var(--brand-teal-on-header); --brand-mark-gap: var(--header-bg);
   color: var(--text);
 }
