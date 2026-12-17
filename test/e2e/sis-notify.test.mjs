@@ -26,8 +26,8 @@ async function axe(page, label) {
   return v.map((x) => `${label}: ${x}`);
 }
 
-async function studentSession({ email = EMAIL, reply } = {}) {
-  const s = await newSession(env);
+async function studentSession({ email = EMAIL, reply, viewport } = {}) {
+  const s = await newSession(env, viewport ? { viewport } : {});
   const g = makeSisGas();
   s.sis = { g, asked: [] };
   s.onGas = (b) => {
@@ -79,6 +79,39 @@ test('the bell shows a new score, a missing item and attendance for a student, a
     assert.deepEqual(s.errors.filter((e) => !/fonts\.googleapis|cdnjs/.test(e)), []);
   } finally { await s.close(); }
 });
+
+// #111: in the ChemSIS student view the bell sits in the navy app header. Its panel must keep the page's colours (not the header's
+// white text on a see-through fill) in both themes, and stay on screen on a phone.
+for (const theme of ['light', 'dark']) {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 800 }]) {
+    test(`ChemSIS student view: the open bell panel is readable and on screen (${theme}, ${viewport.width}px)`, async () => {
+      const s = await studentSession({ viewport });
+      try {
+        await s.page.goto(s.url + '/?view=sis');
+        await s.page.locator(tid('sis-student')).waitFor();
+        await s.page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+        await s.page.locator(`${tid('bell-count')}:not([hidden])`).waitFor();
+        await s.page.locator(tid('bell')).click();
+        await s.page.locator(`${tid('bell-panel')} .bell__title`).first().waitFor();
+        const got = await s.page.evaluate(() => {
+          const panel = document.querySelector('[data-testid="bell-panel"]');
+          const root = getComputedStyle(document.documentElement);
+          const probe = (v) => { const d = document.createElement('div'); d.style.color = v; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+          const r = panel.getBoundingClientRect();
+          return {
+            bg: getComputedStyle(panel).backgroundColor, pageBg: probe(root.getPropertyValue('--bg-elev')),
+            title: getComputedStyle(panel.querySelector('.bell__title')).color, head: getComputedStyle(panel.querySelector('.bell__head strong')).color, text: probe(root.getPropertyValue('--text')),
+            left: r.left, right: r.right, vw: innerWidth,
+          };
+        });
+        assert.equal(got.bg, got.pageBg, 'the panel is filled with the page surface, not the header tint');
+        assert.equal(got.title, got.text, 'item titles use the page text colour');
+        assert.equal(got.head, got.text, 'the "Notifications" heading uses the page text colour');
+        assert.ok(got.left >= 0 && got.right <= got.vw, `the panel stays on screen (${got.left}..${got.right} of ${got.vw})`);
+      } finally { await s.close(); }
+    });
+  }
+}
 
 test('a backend without ChemSIS, or an error, leaves the bell as it was', async () => {
   const s = await studentSession({ reply: () => ({ result: 'error', error: 'rate_limited' }) });
