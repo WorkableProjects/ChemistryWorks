@@ -12,6 +12,20 @@
     onScroll();
     addEventListener('scroll', onScroll, { passive: true });
 
+    // Light/dark toggle (saved on this device; same key as the app, so the choice carries over).
+    const tbtn = nav.querySelector('.site-nav__theme');
+    const syncTheme = () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      tbtn?.setAttribute('aria-pressed', String(dark));
+    };
+    tbtn?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('cw:theme', JSON.stringify(next)); } catch (e) { /* storage blocked */ }
+      syncTheme();
+    });
+    syncTheme();
+
     const btn = nav.querySelector('.site-nav__menu');
     const setOpen = (open) => {
       nav.toggleAttribute('data-open', open);

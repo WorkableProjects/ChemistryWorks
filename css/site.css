@@ -581,3 +581,12 @@ html.site, .site body { background: var(--ink-950); }
 /* Light-mode app pages: the paper pill would turn white on hover, so it steps to the brand navy instead. */
 :root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal):hover { --bg: var(--ink-brand); --fg: var(--paper-raised); }
 :root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal)::after { display: none; }
+
+/* Theme toggle: 40 px to match the Book tutoring pill; the invisible ring keeps a 44 px tap target. */
+.site-nav__theme {
+  display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; position: relative;
+  border: 1px solid var(--ink-line-2); border-radius: var(--r-pill); background: transparent; color: var(--on-ink); cursor: pointer;
+}
+.site-nav__theme::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
+.site-nav__theme .th-sun, :root[data-theme="dark"] .site-nav__theme .th-moon { display: none; }
+:root[data-theme="dark"] .site-nav__theme .th-sun { display: block; }

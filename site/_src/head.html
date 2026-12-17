@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="{{R}}css/site-tokens.css" />
   <link rel="stylesheet" href="{{R}}css/site.css" />
-  <script>document.documentElement.classList.add('site-js')</script>
+  <script>document.documentElement.classList.add('site-js');try{var t=JSON.parse(localStorage.getItem('cw:theme')||'null');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body data-page="{{page}}">
   <a class="site-skip" href="#main">Skip to content</a>
