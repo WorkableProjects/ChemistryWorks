@@ -585,6 +585,21 @@ body[data-view="runner"] .toast-root { bottom: 88px; }
 .theme-ctl__news:hover { border-color: var(--primary-line); color: var(--primary); }
 .theme-ctl__ver { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-faint); }
 
+/* ---------- Workable Launcher sign-in code (Settings, issue #129) ---------- */
+.launcher-code:empty { display: none; }
+.launcher-code { display: grid; gap: 6px; }
+.launcher-code__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.launcher-code__value { font-family: var(--font-mono, ui-monospace, monospace); font-size: 28px; font-weight: 700; letter-spacing: 0.12em; color: var(--text); padding: 8px 14px; border-radius: 12px; background: var(--bg-sunken); user-select: all; }
+.launcher-code-input { font-family: var(--font-mono, ui-monospace, monospace); font-size: 18px; letter-spacing: 0.12em; text-transform: uppercase; }
+.launcher-devices__title { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.launcher-devices__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.launcher-device { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.launcher-device__text { display: grid; flex: 1; min-width: 0; font-size: 13px; }
+.launcher-device__text .muted { font-size: 12px; }
+.signin-launcher { font-size: 14px; }
+.signin-launcher summary { cursor: pointer; color: var(--text-muted); }
+.signin-launcher[open] summary { margin-bottom: 8px; }
+
 /* ---------- What's new dialog (changelog/*.md) ---------- */
 .changelog { display: flex; flex-direction: column; gap: 8px; }
 .changelog__entry { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elev); }

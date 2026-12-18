@@ -296,6 +296,16 @@ Open your Google Sheet and go to the **Admins** tab. To **add** an admin, type t
 
 ---
 
+### Workable Launcher sign-in codes (v10.2.0)
+
+Google sign-in does not work inside the Workable Launcher (macOS app). A signed-in user opens **Settings > Workable Launcher** on the website, makes a one-time code (8 characters, 10 minutes, one use) and types it into the Launcher. Nothing to set up: redeploying creates the `LauncherDevices` sheet on first use. It stores a hash of each device token, never the token.
+
+For the Launcher app (all `POST`, text/plain JSON, to the web app URL):
+
+- `{ "action": "launcherRedeem", "code": "ABCD-EFGH", "device": "Mac name" }` returns `{ token, user: { email, name, picture } }`. The token (`cwl_...`) is then sent as `idToken` on any request, like a Google ID token, for students and admins. It stops working when signed out or after 90 days unused.
+- `{ "action": "launcherSignOut", "idToken": "<token>" }` signs that device out. `launcherDevices` lists a user's devices.
+- In a page of the site, `window.ChemistryWorks.launcherSignIn({ token, user })` signs the page in with a token the Launcher already has. The site keeps it in `localStorage` (`cw:launcherUser`).
+
 ## 4. Configure `js/config.js`
 
 Edit the values at the top of `js/config.js`:
