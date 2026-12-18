@@ -233,13 +233,14 @@ test('timer Hide: the time is hidden but a screen reader still hears 5 minutes a
     await page.clock.runFor(63000);
     await poll(async () => /^1 minute remaining/.test(await page.locator(tid('timer-announcer')).textContent()), { timeout: 9000, message: 'hidden timer announces 1 minute' });
   } finally { await s2.close(); }
-  // Stay at 4 minutes with the timer hidden, so there is no per-minute chatter.
-  const s3 = await timedSession(243);
+  // Cross from 5 to 4 minutes with the timer hidden: no per-minute chatter. (283 s shows as 5 minutes; minutes round up.)
+  const s3 = await timedSession(283);
   try {
     const { page } = s3;
     await page.locator(tid('timer-hide')).click();
     const before = await page.locator(tid('timer-announcer')).textContent();
-    await page.clock.runFor(4500);
+    await page.clock.runFor(43000);
+    assert.match(await page.locator(tid('timer')).getAttribute('title'), /^3:\d\d remaining$/, 'the clock crossed 4 minutes while hidden');
     assert.equal((await page.locator(tid('timer-announcer')).textContent()).trim(), before.trim(), 'no minute-by-minute chatter while the time is hidden');
   } finally { await s3.close(); }
   // Cross the same boundary with the timer shown, so 4 minutes is announced.
