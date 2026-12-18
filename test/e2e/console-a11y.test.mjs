@@ -195,21 +195,26 @@ test('question map: a dialog that traps focus, closes with Escape, and announces
 
 async function timedSession(remainingSec, theme = 'light') {
   const s = await newSession(env, { viewport: { width: 1280, height: 800 } });
+  await s.page.clock.install({ time: new Date('2026-12-12T12:00:00Z') });
   await withTheme(s, theme);
   const t = { ...mix(), code: 'TIMEDMIX', timeLimitMinutes: 10 };
   s.serveTest('TIMEDMIX', t);
+  await s.context.addInitScript(({ key, remainingSec, total }) => {
+    try {
+      localStorage.setItem(key, JSON.stringify({
+        answers: {}, flagged: [], index: 0, startedAt: Date.now() - (600 - remainingSec) * 1000, mode: 'focus', v: 5, total,
+      }));
+    } catch { /* ignore pages where localStorage is unavailable */ }
+  }, { key: `cw:progress:${STUDENT.email}:TIMEDMIX`, remainingSec, total: t.questions.length });
   await s.page.goto(`${s.url}/`);
-  await s.page.evaluate(([key, value]) => localStorage.setItem(`cw:${key}`, JSON.stringify(value)), [
-    `progress:${STUDENT.email}:TIMEDMIX`,
-    { answers: {}, flagged: [], index: 0, startedAt: Date.now() - (600 - remainingSec) * 1000, mode: 'focus', v: 5, total: t.questions.length },
-  ]);
   await startTest(s, 'TIMEDMIX');
+  await s.page.clock.pauseAt(await s.page.evaluate(() => Date.now() + 1000));
   return s;
 }
 
 test('timer Hide: the time is hidden but a screen reader still hears 5 minutes and 1 minute', async () => {
-  // 5 minutes: the clock crosses from 6 to 5 minutes remaining about 3 seconds after the page opens
-  const s = await timedSession(303);
+  // Start 60 seconds before 5 minutes, then advance after Hide is in place.
+  const s = await timedSession(360);
   try {
     const { page } = s;
     await page.locator(tid('timer-hide')).click();
@@ -217,26 +222,31 @@ test('timer Hide: the time is hidden but a screen reader still hears 5 minutes a
     assert.equal(await page.locator(`${tid('timer')} .runner-timer__text`).evaluate((el) => getComputedStyle(el).visibility), 'hidden');
     const announcer = page.locator(tid('timer-announcer'));
     assert.equal(await announcer.evaluate((el) => el.offsetParent !== null || getComputedStyle(el).display !== 'none'), true, 'the announcer is not display:none');
+    await page.clock.runFor(61000);
     await poll(async () => /5 minutes remaining/.test(await announcer.textContent()), { timeout: 9000, message: 'hidden timer announces 5 minutes' });
   } finally { await s.close(); }
-  // 1 minute
-  const s2 = await timedSession(63);
+  // Start 63 seconds before 1 minute, then advance after Hide is in place.
+  const s2 = await timedSession(123);
   try {
     const { page } = s2;
     await page.locator(tid('timer-hide')).click();
+    await page.clock.runFor(63000);
     await poll(async () => /^1 minute remaining/.test(await page.locator(tid('timer-announcer')).textContent()), { timeout: 9000, message: 'hidden timer announces 1 minute' });
   } finally { await s2.close(); }
-  // 4 minutes, hidden: silence. Shown: the minute is announced.
-  const s3 = await timedSession(243);
+  // Cross from 5 to 4 minutes with the timer hidden: no per-minute chatter. (283 s shows as 5 minutes; minutes round up.)
+  const s3 = await timedSession(283);
   try {
     const { page } = s3;
     await page.locator(tid('timer-hide')).click();
     const before = await page.locator(tid('timer-announcer')).textContent();
-    await page.waitForTimeout(4500);
+    await page.clock.runFor(43000);
+    assert.match(await page.locator(tid('timer')).getAttribute('title'), /^3:\d\d remaining$/, 'the clock crossed 4 minutes while hidden');
     assert.equal((await page.locator(tid('timer-announcer')).textContent()).trim(), before.trim(), 'no minute-by-minute chatter while the time is hidden');
   } finally { await s3.close(); }
-  const s4 = await timedSession(243);
+  // Cross the same boundary with the timer shown, so 4 minutes is announced.
+  const s4 = await timedSession(283);
   try {
+    await s4.page.clock.runFor(43000);
     await poll(async () => /4 minutes remaining/.test(await s4.page.locator(tid('timer-announcer')).textContent()), { timeout: 9000, message: 'shown timer announces each minute' });
   } finally { await s4.close(); }
 });
