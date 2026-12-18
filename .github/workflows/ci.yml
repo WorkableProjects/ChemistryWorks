@@ -1,14 +1,19 @@
 name: CI
 
 on:
+  # Docs-only changes skip CI, except docs/guide.md: pages.yml publishes it and deploys only after CI passes on main.
   pull_request:
-    paths-ignore:
-      - "docs/**"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/guide.md"
   # Branches are tested through their pull request only; a push to main runs once (pages.yml waits for it).
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/guide.md"
 
 permissions:
   contents: read
