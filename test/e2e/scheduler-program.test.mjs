@@ -22,6 +22,10 @@ function studentMock(s, over = {}) {
   const now = new Date();
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const from = new Date(day); from.setDate(day.getDate() - ((day.getDay() + 1) % 7));
+  // The full time is on the window's last day (Friday) at 4 pm. My sessions hides waitlist entries that have ended, so when
+  // that time is under two hours away (a Friday afternoon run), use next week's window instead.
+  const fri4pm = new Date(from); fri4pm.setDate(from.getDate() + 6); fri4pm.setHours(16, 0, 0, 0);
+  if (fri4pm - now < 2 * 3600000) from.setDate(from.getDate() + 7);
   const to = new Date(from); to.setDate(from.getDate() + 7);
   const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const slotDay = new Date(to); slotDay.setDate(to.getDate() - 1);
