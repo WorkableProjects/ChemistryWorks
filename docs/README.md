@@ -12,7 +12,7 @@
 | [chemsis-guide.md](chemsis-guide.md) | ChemSIS guide. |
 | [sis-a11y.md](sis-a11y.md) | ChemSIS accessibility notes. |
 | [hosting/github-pages.md](hosting/github-pages.md) | Hosting on GitHub Pages. |
-| [v10.1.md](v10.1.md) | Planned v10.1 additions. |
+| [v10.1-plan.md](v10.1-plan.md) | Phased implementation plan based on open v10.1 issues. |
 
 Setup and upgrades: [../DEPLOYMENT.md](../DEPLOYMENT.md). Release notes: [../changelog/](../changelog/).
 

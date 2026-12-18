@@ -2,9 +2,13 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - "docs/**"
   # Branches are tested through their pull request only; a push to main runs once (pages.yml waits for it).
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
 
 permissions:
   contents: read
