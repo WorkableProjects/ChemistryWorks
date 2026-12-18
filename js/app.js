@@ -20,7 +20,7 @@
 
 import { CONFIG, killed } from './config.js';
 import { clearStore } from './lib/store.js';
-import { getUser, signOut, onAuthChange, googleConfigured, renderGoogleButton, getIdToken, getFreshIdToken } from './lib/auth.js';
+import { getUser, signOut, onAuthChange, googleConfigured, renderGoogleButton, getIdToken, getFreshIdToken, signInWithLauncherToken } from './lib/auth.js';
 import { whoAmI, csStudentCall } from './lib/api.js';
 import { confirmedAdminEmail, setAdminConfirmed, clearAdminConfirmed, demoAdminAllowed } from './lib/admin-session.js';
 import { checkBackendVersion, versionBanner } from './lib/version-check.js';
@@ -437,6 +437,12 @@ document.addEventListener('keydown', (e) => {
   if (!PALETTE_VIEWS.has(currentView) || !getUser()) return;
   e.preventDefault();
   import('./views/palette-student.js').then((m) => m.toggleStudentPalette(ctx)).catch((err) => console.error(err));
+});
+// Workable Launcher (issue #129): the macOS app redeems a sign-in code itself (launcherRedeem) and hands the device
+// token to the page with window.ChemistryWorks.launcherSignIn({ token, user }). The page then reloads signed in.
+window.ChemistryWorks = Object.assign(window.ChemistryWorks || {}, {
+  launcherSignIn(payload) { signInWithLauncherToken(payload); location.reload(); return true; },
+  launcherSignedIn: () => Boolean(getUser()?.launcher),
 });
 start();
 

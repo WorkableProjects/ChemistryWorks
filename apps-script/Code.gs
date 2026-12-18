@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '10.0.0';
+var VERSION = '10.2.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -1580,6 +1580,8 @@ function verifyStudent_(body) {
 // Shared by students and admins. -> { email } (lowercased) | { error: 'unauthorized' }
 // Accepts a Google ID token only if aud = clientId, email_verified, not expired, issuer is Google, domain allowed.
 function verifyIdToken_(token, clientId) {
+  // Workable Launcher device tokens (apps-script/Launcher.gs) stand in for a Google ID token.
+  if (String(token).indexOf('cwl_') === 0) return launcherWho_(String(token));
   var cache = null;
   var key = '';
   try {

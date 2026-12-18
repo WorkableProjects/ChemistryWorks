@@ -6,6 +6,7 @@ import { THEMES, ACCENTS, getThemePref, setThemePref, getAccent, setAccent, getR
 import { FONT_STEPS, FONT_LABELS, loadSettings, saveSettings, applySettings, applyStoredSettings } from './views/tools/settings.js';
 import { hasUnseenChangelog } from './lib/changelog.js';
 import { SITE_VERSION } from './version.js';
+import { CONFIG } from './config.js';
 import { formulaToHTML } from './lib/formula.js';
 
 /**
@@ -454,6 +455,9 @@ export function stagger(listEl, { step = 40 } = {}) {  // step matches --stagger
   }
 }
 
+/** Launcher sign-in codes need Google sign-in and the backend (not the demo sign-in). */
+const launcherReady = () => Boolean(CONFIG.GOOGLE_CLIENT_ID && CONFIG.GAS_WEB_APP_URL);
+
 /**
  * Appearance menu: Light / Dark / System and an accent colour for the current role (student or teacher).
  * Rendered in every app header; the landing page shows it floating in the corner.
@@ -502,6 +506,10 @@ export function themeControl({ floating = false } = {}) {
     h('section', { class: 'theme-ctl__group', 'aria-label': 'Colour' }, h('h3', { class: 'theme-ctl__group-title' }, 'Colour'),
       h('div', { class: 'theme-swatches', role: 'radiogroup', 'aria-label': 'Accent colour' }, swatches),
       roleNote),
+    // Workable Launcher sign-in code (issue #129). In every app's Settings, not only ChemWorks', and also when signed out.
+    launcherReady() ? h('button', { type: 'button', class: 'theme-ctl__news', dataset: { testid: 'open-launcher' },
+      on: { click: () => { setOpen(false); import('./views/launcher-signin.js').then((m) => m.openLauncherSignIn()); } } },
+    icon('key', { size: 16 }), h('span', {}, 'Workable Launcher'), h('span', { class: 'theme-ctl__ver' }, 'Code')) : null,
     // Release notes for every version (changelog/*.md), one collapsible section each.
     h('button', { type: 'button', class: 'theme-ctl__news', dataset: { testid: 'open-changelog' },
       on: { click: () => { setOpen(false); import('./views/changelog.js').then((m) => m.openChangelog({ onSeen: drawIcon })); } } },

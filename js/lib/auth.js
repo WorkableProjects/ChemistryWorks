@@ -3,12 +3,16 @@
 //
 // User shape: { name: string, email: string, picture: string|null, provider: 'google'|'demo', idToken?: string, idTokenExp?: number }
 // v3: the Google ID token is kept (sessionStorage) so the backend can verify the student's email.
+// v10.2: Workable Launcher sign-in (issue #129). A user signed in with a one-time code carries a device token
+// ("cwl_...") as idToken, with provider 'google' and launcher: true, so every Google-only path works unchanged. It is
+// kept in localStorage, so the Launcher stays signed in between launches.
 
 import { clearCache } from './swr-cache.js';
 import { load, save, remove } from './storage.js';
 
 const KEY = 'user';
-let currentUser = load(KEY, null, 'session');
+const LAUNCHER_KEY = 'launcherUser';
+let currentUser = load(KEY, null, 'session') || load(LAUNCHER_KEY, null, 'local');
 const listeners = new Set();
 
 export function getUser() {
@@ -23,6 +27,7 @@ export function getUser() {
 export function getIdToken(nowMs = Date.now()) {
   const u = currentUser;
   if (!u || u.provider !== 'google') return null;
+  if (u.launcher) return u.idToken || null; // device tokens do not expire on a clock; the backend decides
   if (u.idToken && Number(u.idTokenExp) * 1000 - nowMs > 60000) return u.idToken;
   try { if (typeof window !== 'undefined') window.google?.accounts?.id?.prompt(); } catch { /* ignore */ }
   return null;
@@ -48,13 +53,29 @@ export function onAuthChange(fn) {
 
 function setUser(user) {
   currentUser = user;
-  if (user) save(KEY, user, 'session');
-  else remove(KEY, 'session');
+  remove(KEY, 'session');
+  remove(LAUNCHER_KEY, 'local');
+  if (user) save(user.launcher ? LAUNCHER_KEY : KEY, user, user.launcher ? 'local' : 'session');
   listeners.forEach((fn) => fn(user));
 }
 
+/**
+ * Sign in with a Workable Launcher device token (from launcherRedeem). `user` is { email, name, picture }.
+ * Also reachable from the Launcher app as window.ChemistryWorks.launcherSignIn({ token, user }).
+ */
+export function signInWithLauncherToken({ token, user } = {}) {
+  if (!/^cwl_[A-Za-z0-9]{32,64}$/.test(String(token || '')) || !user || !user.email) throw new Error('Invalid Launcher sign-in.');
+  setUser({ name: user.name || user.email, email: String(user.email).toLowerCase(), picture: user.picture || null, provider: 'google', launcher: true,
+    idToken: token, idTokenExp: Math.floor(Date.now() / 1000) + 90 * 86400 });
+  return currentUser;
+}
+
 export function signOut() {
-  if (currentUser?.provider === 'google' && window.google?.accounts?.id) {
+  if (currentUser?.launcher) {
+    // Best effort: sign this device out on the backend too, so the stored token stops working.
+    const token = currentUser.idToken;
+    import('./launcher.js').then((m) => m.signOutDevice({ idToken: token })).catch(() => {});
+  } else if (currentUser?.provider === 'google' && window.google?.accounts?.id) {
     try { window.google.accounts.id.disableAutoSelect(); } catch { /* ignore */ }
   }
   setUser(null);

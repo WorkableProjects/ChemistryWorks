@@ -42,6 +42,19 @@ function signInCard(ctx, params) {
   }
 
   // Role entry: students sign in here; admins (teachers and tutors) go to the admin panel.
+  // Workable Launcher (issue #129): Google sign-in does not work in the Launcher app, so it signs in with a one-time code
+  // made in Settings > Workable Launcher on the website. Loaded on open so the sign-in screen stays light.
+  let launcherBox = null;
+  if (googleConfigured(config) && config.GAS_WEB_APP_URL) {
+    const slot = h('div');
+    // Teachers (Admin tab) go on to the admin panel once signed in; students get their home.
+    const done = () => { if (load('signinRole', 'student') === 'admin') location.href = '?admin=true'; else location.reload(); };
+    const box = h('details', { class: 'signin-launcher', dataset: { testid: 'signin-launcher' }, on: { toggle: () => {
+      if (!box.open || slot.childElementCount) return;
+      import('./launcher-signin.js').then((m) => slot.replaceChildren(m.codeEntryForm({ compact: true, onDone: done })));
+    } } }, h('summary', {}, 'Using the Workable Launcher? Sign in with a code'), slot);
+    launcherBox = box;
+  }
   const studentPane = h('div', { class: 'stack signin-pane', id: 'signin-pane-student', role: 'tabpanel', 'aria-labelledby': 'role-student' },
     h('p', { class: 'muted' }, 'Students sign in here. Your name and email are attached to your work automatically.'), ...body, err);
   const otherPane = (id, text, href, label) => h('div', { class: 'stack signin-pane', id: `signin-pane-${id}`, role: 'tabpanel', 'aria-labelledby': `role-${id}`, hidden: true },
@@ -69,6 +82,7 @@ function signInCard(ctx, params) {
     h('h2', { class: 'card__title' }, params.code ? `Sign in to begin ${params.code}` : 'Sign in'),
     params.code ? null : roleTabs,
     ...panes,
+    launcherBox,
     h('p', { class: 'site-version' }, h('span', { dataset: { testid: 'site-version' } }, `v${SITE_VERSION}`), ' · ', whatsNew),
   );
 }
