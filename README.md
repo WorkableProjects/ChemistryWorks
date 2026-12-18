@@ -50,8 +50,6 @@ ChemWorks assessments can direct students toward tutoring when they need additio
 - [Deployment & setup](DEPLOYMENT.md) — Local development, configuration, backend setup, deployment, and upgrades.
 - [Teacher guide](docs/guide.md) — Assessment authoring and question types.
 - [Architecture](docs/ARCHITECTURE.md) — Application structure, data contracts, and technical details.
-- [Public website routes](docs/public-site-routes.md) — Public-facing pages and application routes.
-- [Design system](docs/design-system/chemistryworks-site.md) — Visual language and interface guidelines.
 - [Changelog](changelog/) — Version history and release notes.
 
 ## Credits
@@ -59,5 +57,5 @@ ChemWorks assessments can direct students toward tutoring when they need additio
 Developed by:
 
 - WorkableProjects
-  - [I4mDutch](https://github.com/I4mDutch)
+  - [Dutch](https://github.com/I4mDutch)
   - [JayKing014](https://github.com/JayKing014)
