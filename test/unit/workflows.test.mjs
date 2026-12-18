@@ -77,12 +77,22 @@ test('pages: writes config.local.js from repository variables and publishes the 
 
 test('ci: push only on main, every pull request, one run per ref, main never cancelled', () => {
   const t = read('ci.yml');
-  assert.match(t, /^on:\s*\n(?:\s*#.*\n)*\s+pull_request:\s*\n(?:\s*#.*\n)*\s+push:\s*\n\s+branches: \[main\]\s*$/m);
+  assert.match(t, /^on:\s*\n(?:\s*#.*\n)*\s+pull_request:\s*\n(?:\s+(?:paths:|- ).*\n)*(?:\s*#.*\n)*\s+push:\s*\n\s+branches: \[main\]\s*$/m);
   assert.ok(!t.includes('claude/**'), 'branch pushes run through their pull request only');
   assert.match(t, /group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}/);
   assert.match(t, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
   // pages.yml deploys only after a successful CI run on main
   assert.match(read('pages.yml'), /workflows: \[CI\]/);
+});
+
+test('ci: a docs-only skip still runs CI for docs/guide.md, which pages.yml publishes', () => {
+  const t = read('ci.yml');
+  assert.ok(!/paths-ignore:/.test(t), 'paths-ignore cannot re-include docs/guide.md; use paths with negations');
+  for (const block of t.split(/^  (?=pull_request:|push:)/m).slice(1)) {
+    const neg = block.indexOf('"!docs/**"');
+    if (neg !== -1) assert.ok(block.indexOf('"docs/guide.md"') > neg, 'docs/guide.md is listed after !docs/**');
+  }
+  assert.match(read('pages.yml'), /cp docs\/guide\.md/);
 });
 
 test('ci: unit and validation share one job; smoke runs only inside the e2e shards', () => {
