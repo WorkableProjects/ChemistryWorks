@@ -100,7 +100,7 @@ export function render(root, ctx, params = {}) {
   }
 
   const bellEl = user ? bell({ ...ctx, user }, () => null) : null; // the same bell as ChemWorks home: ChemSIS items only here
-  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: [appSwitcher({ current: 'sis', role: 'student', navigate: ctx.navigate }), user ? h('div', { class: 'sis-my-hdr app-header__group' }, bellEl, userBadge(user)) : null] });
+  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: appSwitcher({ current: 'sis', role: 'student', navigate: ctx.navigate }), account: user ? h('div', { class: 'sis-my-hdr app-header__group' }, bellEl, userBadge(user)) : null });
   const main = h('main', { class: 'sis-student__main', dataset: { tab } },
     h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title, meta), termEl),
     nav, frame.el,

@@ -18,7 +18,9 @@
     "gas:deploy": "clasp deploy -i \"$GAS_DEPLOYMENT_ID\" --description \"$npm_package_version\"",
     "validate:tests": "node scripts/validate-tests.mjs",
     "screenshots:sis": "node scripts/sis-screenshots.mjs",
-    "build:site": "node scripts/build-site.mjs"
+    "build:site": "node scripts/build-site.mjs",
+    "test:visual": "node --test --test-concurrency=1 test/visual/*.test.mjs",
+    "test:visual:update": "UPDATE_VISUAL=1 node --test --test-concurrency=1 test/visual/*.test.mjs"
   },
   "engines": {
     "node": ">=20"

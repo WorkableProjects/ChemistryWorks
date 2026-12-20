@@ -937,6 +937,7 @@
 
 /* Universal app switcher (issue #120) in the Chem Scheduler headers: same box as the neighbouring icon buttons. */
 .cs-page__actions { display: flex; align-items: center; gap: var(--cs-s-2, 8px); }
+.cs-page__top .app-bar__actions { margin-left: 0; } /* wrapped under the logo on a phone, the buttons stay left as before */
 .csa-top .app-nav__btn { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--cs-text-2); }
 .csa-top .app-nav__btn::before, .cs-page__actions .theme-ctl__btn::before { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
 .csa-top .app-nav__btn:hover { background: var(--cs-surface-2, var(--bg-sunken)); color: var(--cs-text); }

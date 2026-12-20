@@ -5,7 +5,7 @@
 // once at import time. `render(host, ctx, helpers) -> cleanup?` mounts the view; an item without `render` (and not built in)
 // stays hidden, so entries for views that do not exist yet cost nothing.
 
-import { h, icon, brandLogo, themeControl, appSwitcher } from '../../ui.js';
+import { h, icon, brandLogo, appBar, appBarActions } from '../../ui.js';
 import { load, save } from '../../lib/storage.js';
 import { getUser } from '../../lib/auth.js';
 import { ensureCss } from '../../lib/css-loader.js';
@@ -162,8 +162,8 @@ export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNa
   document.addEventListener('keydown', onDocKey);
   cleanups.push(() => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey); });
 
-  const topbar = h('header', { class: 'ash-top' }, toggle, brand, crumbNav, h('span', { class: 'ash-spacer' }),
-    h('div', { class: 'ash-top__right' }, sheetLink, lockBtn, appSwitcher({ current: 'cw', role: 'teacher', navigate }), themeControl(), h('div', { class: 'ash-profilewrap' }, profileBtn, menu)));
+  const topbar = appBar({ className: 'ash-top', actionsClass: 'ash-top__right', flat: true, brand: [toggle, brand], nav: crumbNav,
+    actions: appBarActions({ tools: [sheetLink, lockBtn], current: 'cw', role: 'teacher', navigate, account: h('div', { class: 'ash-profilewrap' }, profileBtn, menu) }) });
 
   /* ---- sidebar ---- */
   const navBtns = {};
