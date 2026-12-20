@@ -25,11 +25,26 @@
       if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
       seg?.querySelectorAll('[data-theme-pick]').forEach((b) => { const on = b.dataset.themePick === pref; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
     };
+    // A switch fades over 450 ms (a whole-page cross-fade where View Transitions exist, colour transitions otherwise), so going
+    // from dark to light is not a sudden flash. Reduced motion switches at once.
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const fadeTheme = () => {
+      const el = document.documentElement;
+      if (calm.matches) { applyTheme(); return; }
+      if (typeof document.startViewTransition === 'function') {
+        el.classList.add('site-theme-fading');
+        try { document.startViewTransition(applyTheme).finished.finally(() => el.classList.remove('site-theme-fading')); return; } catch { el.classList.remove('site-theme-fading'); }
+      }
+      el.classList.add('site-theme-fade');
+      applyTheme();
+      setTimeout(() => el.classList.remove('site-theme-fade'), 500);
+    };
     seg?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-theme-pick]');
       if (!b) return;
+      if (b.getAttribute('aria-checked') === 'true') return;
       try { localStorage.setItem('cw:theme', JSON.stringify(b.dataset.themePick)); } catch { /* storage blocked */ }
-      applyTheme();
+      fadeTheme();
     });
     seg?.addEventListener('keydown', (e) => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -40,8 +55,8 @@
       const n = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
       n.focus(); n.click();
     });
-    dark.addEventListener?.('change', applyTheme);
-    addEventListener('storage', (e) => { if (e.key === 'cw:theme') applyTheme(); });
+    dark.addEventListener?.('change', fadeTheme);
+    addEventListener('storage', (e) => { if (e.key === 'cw:theme') fadeTheme(); });
     applyTheme();
 
     const btn = nav.querySelector('.site-nav__menu');

@@ -123,11 +123,15 @@ html.site, .site body { background: var(--ink-950); }
   }
   /* 40 px to match the Book tutoring pill beside it; the invisible ring keeps a 44 px tap target. */
   .site-nav__menu::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
+  /* backdrop-filter and transform make the nav the containing block for fixed children, which shrank the open menu to the
+     72 px bar and let the page show through it. Drop both while the menu is open, and make the bar solid. */
+  .site-nav[data-open] { backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; transform: none; background: var(--ink-950); }
   .site-nav[data-open] .site-nav__links {
     display: flex; flex-direction: column; position: fixed; inset: 72px 0 0; z-index: 49;
     padding: var(--s-5) var(--gutter); border: 0; border-radius: 0; background: var(--ink-950);
   }
-  .site-nav[data-open] .site-nav__links a { height: 56px; font-size: var(--t-24); color: var(--on-ink); border-bottom: 1px solid var(--ink-line); border-radius: 0; padding: 0; }
+  .site-nav[data-open] .site-nav__links li { width: 100%; }
+  .site-nav[data-open] .site-nav__links a { display: flex; align-items: center; width: 100%; height: 56px; font-size: var(--t-24); color: var(--on-ink); border-bottom: 1px solid var(--ink-line); border-radius: 0; padding: 0; }
 }
 
 /* ---------- Hero (X): half split, the hollow-line flask bleeding off the right ---------- */
@@ -482,6 +486,14 @@ html.site, .site body { background: var(--ink-950); }
 }
 @media (max-width: 520px) { .site-step { grid-template-columns: 1fr; padding: var(--s-5); } }
 
+/* ---------- Development (home) ---------- */
+.site-facts { display: grid; gap: var(--s-4); margin: var(--s-6) 0 0; }
+.site-facts div { display: grid; gap: var(--s-1); padding-top: var(--s-4); border-top: 1px solid var(--ink-line); }
+.site-facts dt { font-size: var(--t-14); color: var(--on-ink-2); }
+.site-facts dd { margin: 0; font-weight: 500; color: var(--on-ink); }
+.site-facts .site-link { display: inline-flex; align-items: center; gap: var(--s-1); }
+.site-facts .site-out { width: 14px; height: 14px; }
+
 /* ---------- Staff ---------- */
 .site-staff { display: grid; gap: var(--s-9); }
 .site-staff__group { display: grid; gap: var(--s-6); }
@@ -581,8 +593,8 @@ html.site, .site body { background: var(--ink-950); }
 }
 
 /* Light-mode app pages: the paper pill would turn white on hover, so it steps to the brand navy instead. */
-:root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal):hover { --bg: var(--ink-brand); --fg: var(--paper-raised); }
-:root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal)::after { display: none; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-btn:not(.site-btn--ghost):not(.site-btn--tonal):hover { --bg: var(--ink-brand); --fg: var(--paper-raised); }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-btn:not(.site-btn--ghost):not(.site-btn--tonal)::after { display: none; }
 
 /* Theme (issue #119): System / Light / Dark in the same pill as the page links, 40 px tall to match Book tutoring.
    Each 32 px button keeps a 44 px tap target with an invisible ring. On phones it moves into the open menu. */
@@ -621,3 +633,10 @@ html.site, .site body { background: var(--ink-950); }
 .site-times__item { display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) var(--s-4); border: 1px solid var(--ink-line); border-radius: var(--r-control); font-variant-numeric: tabular-nums; }
 .site-times__spots { color: var(--teal-hi); font-weight: 500; }
 .site-times__note { margin: 0; font-size: var(--t-14); }
+
+/* ---------- Theme switch: a gentle cross-fade instead of an instant flip (skipped with reduced motion) ---------- */
+html.site-theme-fading::view-transition-old(root),
+html.site-theme-fading::view-transition-new(root) { animation-duration: 450ms; animation-timing-function: var(--ease); }
+html.site-theme-fade, html.site-theme-fade *, html.site-theme-fade *::before, html.site-theme-fade *::after {
+  transition: background-color 450ms var(--ease), color 450ms var(--ease), border-color 450ms var(--ease), fill 450ms var(--ease), stroke 450ms var(--ease), box-shadow 450ms var(--ease) !important;
+}

@@ -66,7 +66,7 @@
 
 /* App pages that follow the app's light/dark setting (first migrated: the status pages). Dark keeps the ink tokens above;
    light maps the same token names onto paper, so every site- component works unchanged. */
-:root:not([data-theme="dark"]) .site--follow-theme {
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) {
   --ink-950: #F2F5F8;
   --ink-900: #FFFFFF;
   --ink-850: #E6ECF2;
@@ -81,15 +81,19 @@
 }
 
 /* The public homepage is light by default. Explicit dark preference restores Night Lab. */
-:root:not([data-theme="dark"]) .site--follow-theme .site-expand__frame,
-:root:not([data-theme="dark"]) .site--follow-theme .g-navy { background: var(--ink-brand); color: var(--on-ink); }
-:root:not([data-theme="dark"]) .site--follow-theme .g-ink { background: #E6ECF2; color: #00777B; }
-:root:not([data-theme="dark"]) .site--follow-theme .site-footer { background: #E6ECF2; }
-:root:not([data-theme="dark"]) .site--follow-theme .site-cta { background: #FFFFFF; }
-:root:not([data-theme="dark"]) .site--follow-theme .site-btn { --bg: var(--ink-brand); --fg: #FFFFFF; }
-:root:not([data-theme="dark"]) .site--follow-theme .site-btn--ghost { --bg: transparent; --fg: var(--on-ink); --bd: var(--ink-line-2); }
-:root:not([data-theme="dark"]) .site--follow-theme .site-btn--tonal { --bg: #E6ECF2; --fg: var(--on-ink); }
-:root:not([data-theme="dark"]) .site--follow-theme .site-nav__links { background: #FFFFFF; }
-:root:not([data-theme="dark"]) .site--follow-theme .site-nav__links a:hover,
-:root:not([data-theme="dark"]) .site--follow-theme .site-nav__links a[aria-current="page"] { background: #E6ECF2; }
-:root:not([data-theme="dark"]) .site--follow-theme .site-hero__card { background: color-mix(in srgb, #FFFFFF 90%, transparent); }
+/* The tutor-room frame stays brand navy in light mode, so its tile lines and symbols keep the dark-mode ink (light on navy)
+   and the card casts a navy shadow, not a white glow. */
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-expand__frame { --on-ink: #E9EEF5; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-expand__card { box-shadow: 0 24px 64px color-mix(in srgb, var(--ink-brand) 45%, transparent); }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-expand__frame,
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .g-navy { background: var(--ink-brand); color: var(--on-ink); }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .g-ink { background: #E6ECF2; color: #00777B; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-footer { background: #E6ECF2; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-cta { background: #FFFFFF; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-btn { --bg: var(--ink-brand); --fg: #FFFFFF; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-btn--ghost { --bg: transparent; --fg: var(--on-ink); --bd: var(--ink-line-2); }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-btn--tonal { --bg: #E6ECF2; --fg: var(--on-ink); }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-nav__links { background: #FFFFFF; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-nav__links a:hover,
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-nav__links a[aria-current="page"] { background: #E6ECF2; }
+:is(:root:not([data-theme="dark"]) .site--follow-theme, :root.site--follow-theme:not([data-theme="dark"])) .site-hero__card { background: color-mix(in srgb, #FFFFFF 90%, transparent); }
