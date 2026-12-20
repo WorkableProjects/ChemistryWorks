@@ -36,7 +36,8 @@ export async function precacheFiles() {
 // game modes, teacher apps, ChemSIS, brand variants) is still versioned and served cache-first, but cached on first use.
 // Core = the page shells, the always-loaded stylesheets, the first-load module graph and the test-taking views' graphs
 // (so a student can open and submit a test offline once the core is warm), plus the install icons.
-export const CORE_ENTRIES = ['js/app.js', 'js/views/runner/index.js', 'js/views/results.js', 'js/views/feedback.js', 'js/views/submitted.js'];
+// Every module script the HTML pages load directly (index.html and Scheduler/index.html), with its static imports.
+export const CORE_ENTRIES = ['js/app.js', 'js/lib/sw-register.js', 'js/views/runner/index.js', 'js/views/results.js', 'js/views/feedback.js', 'js/views/submitted.js'];
 export const CORE_FILES = ['index.html', 'Scheduler/index.html', 'manifest.webmanifest', 'css/base.css', 'css/landing.css', 'css/home.css', 'css/print.css',
   'css/runner.css', 'css/results.css', 'css/qtypes.css', 'js/public-home.js', 'js/theme-boot.js', 'js/config.js'];
 

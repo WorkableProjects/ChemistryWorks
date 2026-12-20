@@ -20,6 +20,11 @@ export function parseVersion(src) {
   return m ? m[1] : null;
 }
 
+/** Same-origin files this page has loaded so far (Resource Timing; js/theme-boot.js raises the buffer). */
+export function usedFiles(perf = globalThis.performance, origin = globalThis.location?.origin) {
+  try { return [...new Set(perf.getEntriesByType('resource').map((e) => e.name).filter((n) => n.startsWith(`${origin}/`)))]; } catch { return []; }
+}
+
 const channel = typeof document !== 'undefined' && typeof BroadcastChannel === 'function' ? new BroadcastChannel('cw-version') : null;
 
 /** Reload this tab once per deployed version (a guard so a broken deploy can never loop). Each tab refreshes the app
@@ -101,7 +106,11 @@ async function registerServiceWorker() {
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (hadController) reloadOnce(`controller-${Date.now()}`); // a new version took over; a first install is not
       });
-      navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ type: 'CW_WARM' })).catch(() => {});
+      // Warm the cache, and tell the worker which files this page already loaded: on a first visit they came before
+      // the worker controlled the page, so lazy files used then would otherwise be missing offline.
+      const warm = () => navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ type: 'CW_WARM', used: usedFiles() })).catch(() => {});
+      warm();
+      if (!hadController) navigator.serviceWorker.addEventListener('controllerchange', warm, { once: true });
       const check = () => { reg.update().catch(() => {}); };
       check();
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });

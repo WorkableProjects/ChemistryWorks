@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { buildSwList } from '../../scripts/build-sw-list.mjs';
-import { canRegister } from '../../js/lib/sw-register.js';
+import { canRegister, usedFiles } from '../../js/lib/sw-register.js';
 import { SITE_VERSION } from '../../js/version.js';
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
@@ -121,4 +121,16 @@ test('the version check also runs when a tab is shown again or restored from the
   assert.match(reg, /addEventListener\('pageshow'/);
   assert.match(reg, /visibilityState === 'visible'\) recheck\(\)/);
   assert.match(reg, /await refreshHttpCache\(\);/);
+});
+
+test('every script the HTML pages load is always cached, and files used before the worker took over are kept', async () => {
+  const { files } = JSON.parse((await buildSwList()).replace(/^[\s\S]*?=\s*/, '').replace(/;\s*$/, ''));
+  for (const html of ['index.html', 'Scheduler/index.html']) {
+    for (const [, src] of read(html).matchAll(/<script[^>]*\ssrc="(?!https?:)([^"?]+)/g)) assert.ok(files.includes(src), `${html} loads ${src}: it must be in the core list`);
+  }
+  const perf = { getEntriesByType: () => [{ name: 'https://x.test/js/a.js?v=1' }, { name: 'https://x.test/js/a.js?v=1' }, { name: 'https://cdn.test/k.css' }] };
+  assert.deepEqual(usedFiles(perf, 'https://x.test'), ['https://x.test/js/a.js?v=1'], 'same-origin files only, once each');
+  assert.deepEqual(usedFiles({}, 'https://x.test'), [], 'no Resource Timing: nothing');
+  const sw = read('sw.js');
+  assert.match(sw, /keepUsed\(used\)/, 'the worker caches the files the page reports');
 });
