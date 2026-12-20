@@ -6,15 +6,12 @@ import { REPORT } from './copy.js';
 import { sortSummary } from './model.js';
 import { extraHtml } from './extra.js';
 import { EC } from '../parts/ec-copy.js';
+import { printedText } from './format.js';
+import { suiteHtml } from './suite-html.js';
+
+export { printedText };
 
 const LOGO = 'assets/brand/sis/sis-lockup-mono.svg';
-
-/** "Dec 12, 2026, 12:00 PM" in the viewer's locale. Empty when the date is unusable. */
-export function printedText(iso) {
-  const d = new Date(iso);
-  if (!iso || isNaN(d)) return '';
-  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
 
 // Column widths in percent (the plan's, nudged so a date and "100.00% A+" each fit on one line at 8.5 in).
 const COLS = [['n', 3, ''], ['category', 10.5, ''], ['assignment', 20, ''], ['assigned', 9, 'num'], ['correct', 7, 'num'], ['of', 4, 'num'], ['points', 6, 'num'],
@@ -110,6 +107,7 @@ function pageHtml(p, i, total, report, opts) {
 
 /** @param opts { sortable?: boolean, sort?: { key, dir } }  sortable is for the on-screen class summary only. */
 export function reportHtml(report, { sortable = false, sort = { key: 'name', dir: 'asc' } } = {}) {
+  if (report.suite) return suiteHtml({ ...report, printedText: printedText(report.header.generatedAt) }); // Assignment completion, Final grade summary, Standings, Student reports
   if (report.sections) return extraHtml({ ...report, printedText: printedText(report.header.generatedAt) }); // Missing work, Grade distribution, Tutoring vs. grade
   const n = report.pages.length;
   return `<div class="sis-report" data-testid="sis-report" data-scope="${esc(report.scope)}" data-pages="${n}">`

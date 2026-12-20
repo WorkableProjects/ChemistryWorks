@@ -11,7 +11,9 @@ let env;
 before(async () => { env = await startEnv(); });
 after(async () => { await env.close(); });
 
-const ROWS = ['.ash-top__right', '.sis-top__right', '.sis-top__left', '.landing__topbar', '.signin-roles', '.app-header', '.app-header__right', '.site-nav__row', '.site-nav__end', '.status-page__actions', '.site-hero__actions'];
+const ROWS = ['.ash-top__right', '.sis-top__right', '.sis-top__left', '.landing__topbar', '.signin-roles', '.app-header', '.app-header__right', '.site-nav__row', '.site-nav__end', '.status-page__actions', '.site-hero__actions',
+  // 10.3.0: student home top bar and code row, Chem Scheduler headers (app switcher), the site theme pill.
+  '.home-bar__nav', '.home-bar__tools', '.home-codeform', '.cs-page__actions', '.csa-top__right', '.site-theme'];
 
 /** Every misaligned pair in the rows on the page, as readable strings. */
 function misalignments(page) {

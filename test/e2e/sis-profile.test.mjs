@@ -193,14 +193,14 @@ test('unknown student shows a not found state with a way back', async () => {
   } finally { await s.close(); }
 });
 
-test('phone: sections stack Missing work first, Totals become cards, no page scroll', async () => {
+test('phone: summary tiles on top, then Missing work first, no page scroll', async () => {
   const s = await session({ viewport: { width: 360, height: 800 } });
   try {
     await direct(s, ADA);
     const order = await s.page.evaluate(() => [...document.querySelectorAll('.sis-profile__grid > div > *')].sort((a, b) => Number(getComputedStyle(a).order) - Number(getComputedStyle(b).order)).map((e) => e.getAttribute('aria-labelledby') || e.dataset.testid));
-    assert.deepEqual(order, ['sis-prof-missing', 'sis-prof-summary', 'sis-prof-totals', 'sis-prof-recent', 'sis-prof-acc', 'sis-notes-title']);
-    assert.equal(await s.page.locator(tid('sis-profile-summary')).isVisible(), false);
-    assert.equal(await s.page.locator(tid('sis-profile-summary-cards')).isVisible(), true);
+    // 10.3.0 (issue #112): the class summary is a tile row above the two columns, visible on phones too.
+    assert.deepEqual(order, ['sis-prof-missing', 'sis-prof-totals', 'sis-prof-recent', 'sis-prof-acc', 'sis-notes-title']);
+    assert.equal(await s.page.locator(tid('sis-profile-summary')).isVisible(), true);
     const wide = await s.page.evaluate(() => [...document.querySelectorAll('.sis-profile *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && e.offsetParent).slice(0, 5).map((e) => `${e.tagName}.${e.className && e.className.baseVal === undefined ? e.className : ''}`));
     assert.deepEqual(wide, []);
     assert.equal(await s.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);

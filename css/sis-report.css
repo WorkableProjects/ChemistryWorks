@@ -1,0 +1,72 @@
+/* ChemSIS Reports suite (#113, #123): grouped picker, options, metadata, tables and the print rules of the new reports.
+   Markup: js/views/sis/pages/reports.js, js/views/sis/report/suite-page.js, suite-html.js, extra.js. Tokens only; no hex.
+   Loaded after sis.css and sis-notify.css, so these rules refine the shared `.sis-report` look without editing those files. */
+
+/* ----- picker: two groups, a small heading each ----- */
+.sis-rpt-pick { gap: var(--space-3); padding: var(--space-2); }
+.sis-rpt-pick__group { display: grid; gap: var(--space-1); min-width: 0; }
+.sis-rpt-pick__head { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--cs-text); letter-spacing: 0; text-transform: none; }
+.sis-rpt-pick__btn { position: relative; }
+@media (max-width: 899px) {
+  .sis-rpt-pick { gap: var(--space-2) var(--space-4); }
+  .sis-rpt-pick__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+  .sis-rpt-pick__head { flex: 0 0 100%; }
+}
+
+/* ----- options card ----- */
+.sis-rpt__opts { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-rpt__opts:empty { display: none; }
+.sis-rpt__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
+.sis-rpt__group { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-rpt__check { min-height: var(--touch, 44px); }
+.sis-rpt__actions { align-items: center; }
+.sis-rpt__actions .cs-btn { min-height: 40px; }
+.sis-rpt__hint { font-variant-numeric: tabular-nums; }
+.sis-rpt__picked { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: var(--fw-medium); color: var(--cs-text); }
+.sis-rpt__matches { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.sis-rpt__matches:empty { display: none; }
+.sis-rpt__match { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); width: 100%; min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--cs-border); border-radius: var(--cs-r-sm);
+  background: var(--cs-surface); color: var(--cs-text); text-align: left; font: var(--cs-text-sm) var(--cs-font-body); cursor: pointer; }
+.sis-rpt__match::before { content: ""; position: absolute; inset: -3px; }
+.sis-rpt__match:hover { border-color: var(--cs-border-strong); background: var(--cs-surface-2); }
+.sis-rpt__match:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+.sis-rpt__match-name { font-weight: var(--fw-medium); }
+.sis-rpt__empty { justify-items: start; text-align: left; }
+.sis-rpt__active { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); color: var(--cs-text); }
+@media (max-width: 480px) { .sis-rpt__pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* ----- metadata block under the title (screen and print) ----- */
+.sis-rs-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-4); margin: 0; padding: var(--space-2) 0; border-bottom: 0.5pt solid var(--print-ink); font-size: 8.5pt; }
+.sis-rs-meta__row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.sis-rs-meta dt { font-weight: var(--fw-strong); }
+.sis-rs-meta dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sis-rs-group { font-weight: var(--fw-strong); }
+
+/* ----- tables: air between rows, numbers in tabular figures, names that wrap ----- */
+.sis-report .sis-rs-table { table-layout: auto; }
+.sis-report .sis-rs-table th, .sis-report .sis-rs-table td { padding: 3pt 4pt; line-height: 1.3; vertical-align: top; }
+.sis-report .sis-rs-table .sis-rs-first { width: 34%; overflow-wrap: anywhere; word-break: normal; }
+.sis-report .sis-rs-table .num { font-variant-numeric: tabular-nums; }
+.sis-report .sis-rs-table thead th { white-space: normal; vertical-align: bottom; }
+.sis-report .sis-rs-grouprow th { padding-top: var(--space-3); font-size: 9pt; font-weight: var(--fw-strong); text-align: left; border-bottom: 1pt solid var(--print-ink); }
+.sis-rs-block { display: grid; gap: var(--space-1); }
+.sis-rs-block + .sis-rs-block { margin-top: var(--space-2); }
+.sis-rs-block__title { margin: 0; font-family: var(--font-display); font-size: 10.5pt; font-weight: var(--fw-strong); }
+.sis-report--suite .sis-report__empty { margin: var(--space-1) 0; }
+/* The older class reports get the same breathing room. */
+.sis-report .sis-report__table--summary th, .sis-report .sis-report__table--summary td { padding-top: 2.5pt; padding-bottom: 2.5pt; }
+.sis-report .sis-report__table--summary .num { font-variant-numeric: tabular-nums; }
+
+/* ----- print: same page structure as the other reports (css/print.css), refined here ----- */
+@media print {
+  #print-root .sis-rs-meta { gap: 1mm 6mm; padding: 2mm 0; font-size: 8.5pt; break-inside: avoid; page-break-inside: avoid; }
+  #print-root .sis-report .sis-rs-table th, #print-root .sis-report .sis-rs-table td,
+  #print-root .sis-report .sis-report__table--summary th, #print-root .sis-report .sis-report__table--summary td { padding: 2.2pt 4pt; }
+  #print-root .sis-report .sis-rs-table thead { display: table-header-group; }
+  #print-root .sis-report .sis-rs-table tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-root .sis-report .sis-rs-grouprow { break-after: avoid; page-break-after: avoid; }
+  #print-root .sis-rs-block { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm; }
+  #print-root .sis-rs-block__title { break-after: avoid; page-break-after: avoid; font-size: 10.5pt; }
+  #print-root .sis-report__empty { font-style: italic; }
+}
+@media (forced-colors: active) { .sis-rpt__match:focus-visible { outline: 2px solid CanvasText; } }

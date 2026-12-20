@@ -133,7 +133,8 @@ test('Staff profile: EC value, qualifying assignments, final grade; exclude and 
     assert.match(await sec.locator(tid('sis-ec-final')).textContent(), / \+ .* extra credit = /);
     assert.deepEqual(await axe(s.page, 'profile'), []);
     await shot(s, 'teacher-profile-ec', sec);
-    // manual override needs a reason
+    // manual override needs a reason (10.3.0: the form sits in the collapsed "Adjust extra credit" disclosure, issue #112)
+    await sec.locator(tid('sis-ec-adjust-toggle')).click();
     await sec.locator(tid('sis-ec-override')).fill('1.75');
     await sec.locator(tid('sis-ec-save')).click();
     await sec.locator(tid('sis-ec-msg')).filter({ hasText: 'Add a reason' }).waitFor();

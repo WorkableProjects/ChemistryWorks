@@ -201,12 +201,13 @@ const KINDS = [
   ['tutoring', 'Tutoring vs. grade', /^chemsis-tutoring-vs-grade-all-classes-semester-1\.csv$/, 'Class,Period,Student,Email,Percent,Letter,Present,Late,Absent,Cancelled'],
 ];
 
-test('the picker lists the five reports and switches between them without leaving the page', async () => {
+test('the picker lists the class and student reports and switches between them without leaving the page', async () => {
   const s = await session();
   try {
     await open(s);
     const picks = s.page.locator(`${tid('sis-rpt-pick')} button`);
-    assert.deepEqual((await picks.allTextContents()).map((x) => x.trim()), ['Assignments by topic', 'Missing work', 'Grade distribution', 'Tutoring vs. grade', 'Extra credit']);
+    // 10.3.0 (issue #113 / #123): class reports, then the student reports section.
+    assert.deepEqual((await picks.allTextContents()).map((x) => x.trim()), ['Missing work', 'Grade distribution', 'Assignment completion', 'Final grade summary', 'Standings', 'Assignments by topic', 'Tutoring vs. grade', 'Extra credit', 'Student reports']);
     assert.equal(await s.page.locator(`${tid('sis-rpt-pick-topic')}[aria-current="true"]`).count(), 1);
     await s.page.locator(tid('sis-rpt-pick-distribution')).click();
     await s.page.locator(`[data-testid="sis-reports"][data-report="distribution"] ${tid('sis-report-page')}`).waitFor();
@@ -271,7 +272,9 @@ for (const [kind, name, fileRe, csvHead] of KINDS) {
       assert.match(dl.suggestedFilename(), fileRe);
       const text = fs.readFileSync(await dl.path(), 'utf8');
       assert.ok(text.startsWith('﻿'), 'UTF-8 with a BOM');
-      const lines = text.slice(1).trim().split('\r\n');
+      // 10.3.0: the first row is a "# report | options" comment, then the header.
+      const [comment, ...lines] = text.slice(1).trim().split('\r\n');
+      assert.match(comment, /^# /);
       assert.equal(lines[0], csvHead);
       if (kind === 'distribution') assert.equal(lines.length, 1 + 2 * 6);
       if (kind === 'tutoring') assert.equal(lines.length, 1 + 72);
