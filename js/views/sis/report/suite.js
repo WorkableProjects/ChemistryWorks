@@ -10,7 +10,7 @@ import { REPORT, REPORTS, slug } from './copy.js';
 import { SUITE } from './suite-copy.js';
 import { shortDate } from './model.js';
 import { buildExtra, bands, bandOf, ecRows, daysBetween } from './extra.js';
-import { applies, activeFilters, sortText, EC_MODES } from './options.js';
+import { applies, activeFilters, sortText, EC_MODES, STUDENT_PARTS, allPartsOn } from './options.js';
 
 export const NEW_KINDS = Object.freeze(['completion', 'final', 'standings']);
 export const OLD_KINDS = Object.freeze(['missing', 'distribution', 'tutoring', 'ec']);
@@ -162,9 +162,14 @@ export function metaLines(kind, o, ctx, { scope, generatedAt = '' } = {}) {
   lines.push({ key: 'range', label: M.range, text: applies(kind, 'range') && (o.from || o.to) ? rangeText(o, t) : [t.label, rangeText({}, t)].filter(Boolean).join(': ') });
   lines.push({ key: 'filters', label: M.filters, text: filters.length ? filters.map((f) => `${f.label}: ${f.text}`).join('; ') : M.none });
   if (applies(kind, 'sort')) lines.push({ key: 'sort', label: M.sort, text: sortText(o) });
+  // A student report that leaves parts out says which ones it has ("Includes: Extra credit: progress").
+  if (applies(kind, 'parts') && o.sparts && !allPartsOn(o.sparts)) lines.push({ key: 'parts', label: M.parts, text: partsText(o.sparts) });
   if (generatedAt) lines.push({ key: 'generated', label: M.generated, text: generatedAt });
   return { lines, filters };
 }
+
+/** "Profile summary, Missing work": the ticked parts of a student report by name, in page order. */
+export const partsText = (parts) => STUDENT_PARTS.filter((id) => parts.includes(id)).map((id) => SUITE.student.partNames[id]).join(', ');
 
 /** The first row of a CSV: "# Missing work | Scope: … | Dates: … | Filters: …". */
 export const commentRow = (title, lines) => [SUITE.csvComment(title, lines.filter((l) => l.key !== 'generated').map((l) => `${l.label}: ${l.text}`))];
@@ -335,28 +340,30 @@ export function orderStudents(people, data, o) {
 export function studentPage(person, data, o) {
   const B = SUITE.student.blocks;
   const e = effective('student', o);
+  const parts = new Set(o.sparts || STUDENT_PARTS);
+  const want = (id) => parts.has(id); // only the parts the teacher ticked are built (#132)
   const entries = person.entries.map((x) => ({ d: data.get(x.rec.class.id), f: data.get(x.rec.class.id).by.get(person.email), rec: x.rec }));
   const clsName = (x) => x.rec.class.name;
   const classes = entries.map((x) => ({ classId: x.rec.class.id, className: clsName(x), period: x.rec.class.period || '' }));
   const tables = [];
   const P = SUITE.student.profileCols;
-  tables.push(table('profile', B.profile, [col('cls', P.cls), col('period', P.period), col('grade', P.grade, true), col('letter', P.letter), col('missing', P.missing, true), col('completion', P.completion, true)],
+  if (want('profile')) tables.push(table('profile', B.profile, [col('cls', P.cls), col('period', P.period), col('grade', P.grade, true), col('letter', P.letter), col('missing', P.missing, true), col('completion', P.completion, true)],
     entries.map((x) => ({ cells: [clsName(x), x.rec.class.period || D, x.f.display, x.f.letter || D, String(x.f.missing), x.f.completionText] }))));
   // Extra credit: progress and final (when the class has it on).
   const EC = REPORTS.ec.cols;
   const ecEntries = entries.filter((x) => x.d.ecOn && x.d.ec && x.d.ec.get(person.email));
   const offNames = entries.filter((x) => !ecEntries.includes(x)).map(clsName);
   const ecNote = offNames.length ? `${offNames.join(', ')}: ${SUITE.student.ecOff}` : '';
-  tables.push(table('ec-progress', B.ecProgress, [col('cls', P.cls), col('qualifying', EC.qualifying, true), col('credit', EC.credit, true), col('needed', EC.needed, true), col('course', EC.course, true), col('note', EC.note)],
+  if (want('ec-progress')) tables.push(table('ec-progress', B.ecProgress, [col('cls', P.cls), col('qualifying', EC.qualifying, true), col('credit', EC.credit, true), col('needed', EC.needed, true), col('course', EC.course, true), col('note', EC.note)],
     ecEntries.map((x) => { const r = x.d.ec.get(person.email); return { cells: [clsName(x), r.qualifying, r.ecText, r.stillNeeded, r.course, r.note || D] }; }), { note: ecNote }));
-  tables.push(table('ec-final', B.ecFinal, [col('cls', P.cls), col('credit', EC.credit, true), col('course', EC.course, true), col('final', EC.final, true), col('note', EC.note)],
+  if (want('ec-final')) tables.push(table('ec-final', B.ecFinal, [col('cls', P.cls), col('credit', EC.credit, true), col('course', EC.course, true), col('final', EC.final, true), col('note', EC.note)],
     ecEntries.map((x) => { const r = x.d.ec.get(person.email); return { cells: [clsName(x), r.ecText, r.course, r.final, r.note || D] }; }), { note: ecNote }));
   // The class reports, filtered to this student.
   const M = REPORTS.missing.cols;
-  tables.push(table('missing', B.missing, [col('cls', P.cls), col('assignment', M.assignment), col('category', M.category), col('due', M.due, true), col('max', M.max, true), col('days', M.days, true)],
+  if (want('missing')) tables.push(table('missing', B.missing, [col('cls', P.cls), col('assignment', M.assignment), col('category', M.category), col('due', M.due, true), col('max', M.max, true), col('days', M.days, true)],
     entries.flatMap((x) => (x.d.missing.get(person.email) || []).map((m) => ({ cells: [clsName(x), m.title, m.category, m.dueText, m.max, m.days] }))), { none: REPORTS.missing.none }));
   const DC = SUITE.student.distCols;
-  tables.push(table('distribution', B.distribution, [col('cls', DC.cls), col('band', DC.band), col('range', DC.range), col('students', DC.students, true), col('mark', DC.mark)],
+  if (want('distribution')) tables.push(table('distribution', B.distribution, [col('cls', DC.cls), col('band', DC.band), col('range', DC.range), col('students', DC.students, true), col('mark', DC.mark)],
     entries.flatMap((x) => {
       const mine = x.f.percent !== null ? bandOf(x.f.letter) : '';
       const rows = bands().map((b) => ({ cells: [clsName(x), b.letter, b.range, String(x.d.counts[b.letter]), mine === b.letter ? SUITE.student.here : ''] }));
@@ -364,17 +371,17 @@ export function studentPage(person, data, o) {
       return rows;
     })));
   const CC = SUITE.completion.cols;
-  tables.push(table('completion', B.completion, [col('cls', P.cls), col('assigned', CC.assigned, true), col('turned', CC.turned, true), col('missing', CC.missing, true), ...(e.excused ? [col('excused', CC.excused, true)] : []), col('completion', CC.completion, true)],
+  if (want('completion')) tables.push(table('completion', B.completion, [col('cls', P.cls), col('assigned', CC.assigned, true), col('turned', CC.turned, true), col('missing', CC.missing, true), ...(e.excused ? [col('excused', CC.excused, true)] : []), col('completion', CC.completion, true)],
     entries.map((x) => ({ cells: [clsName(x), String(x.f.assigned), String(x.f.turned), String(x.f.missing), ...(e.excused ? [String(x.f.excused)] : []), x.f.completionText] }))));
   const FC = SUITE.final.cols;
   const anyEc = ecEntries.length > 0;
-  tables.push(table('final', B.final, [col('cls', P.cls), col('grade', FC.grade, true), col('letter', FC.letter), ...(anyEc ? [col('ec', FC.ec, true), col('final', FC.final, true), col('finalLetter', FC.finalLetter)] : []), col('missing', FC.missing, true)],
+  if (want('final')) tables.push(table('final', B.final, [col('cls', P.cls), col('grade', FC.grade, true), col('letter', FC.letter), ...(anyEc ? [col('ec', FC.ec, true), col('final', FC.final, true), col('finalLetter', FC.finalLetter)] : []), col('missing', FC.missing, true)],
     entries.map((x) => { const r = x.d.ec && x.d.ec.get(person.email); return { cells: [clsName(x), r && r.courseDisplay ? r.courseDisplay : x.f.display, x.f.letter || D, ...(anyEc ? [r ? r.ecText : D, r && r.finalDisplay ? r.finalDisplay : D, r && r.finalLetter ? r.finalLetter : D] : []), String(x.f.missing)] }; })));
   const SC = SUITE.student.standingCols;
-  tables.push(table('standings', B.standings, [col('cls', SC.cls), col('student', SC.student, true), col('average', SC.average, true), col('median', SC.median, true)],
+  if (want('standings')) tables.push(table('standings', B.standings, [col('cls', SC.cls), col('student', SC.student, true), col('average', SC.average, true), col('median', SC.median, true)],
     entries.map((x) => ({ cells: [clsName(x), x.f.display, pct(x.d.stats.average), pct(x.d.stats.median)] }))));
   const TC = REPORTS.tutoring.cols;
-  tables.push(table('tutoring', B.tutoring, [col('cls', P.cls), col('grade', TC.grade, true), col('present', TC.present, true), col('late', TC.late, true), col('absent', TC.absent, true), col('cancelled', TC.cancelled, true)],
+  if (want('tutoring')) tables.push(table('tutoring', B.tutoring, [col('cls', P.cls), col('grade', TC.grade, true), col('present', TC.present, true), col('late', TC.late, true), col('absent', TC.absent, true), col('cancelled', TC.cancelled, true)],
     entries.map((x) => { const t = (x.rec.attendanceTotals && x.rec.attendanceTotals[person.email]) || {}; return { cells: [clsName(x), x.f.display, String(t.present || 0), String(t.late || 0), String(t.absent || 0), String(t.cancelled || 0)] }; })));
   return { student: { name: person.name, email: person.email }, classes, tables, note: SUITE.student.topicNote };
 }

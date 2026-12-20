@@ -71,6 +71,9 @@ export const SUITE = Object.freeze({
     classLabel: 'Class', classesLegend: 'Classes', allClassesHint: 'Every class you imported.',
     needStudent: 'Search for a student to build their report.',
     needClasses: 'Pick at least one class.',
+    partsLegend: 'Include', partsAll: 'All', partsNone: 'None',
+    partsAllLabel: 'Include every part', partsNoneLabel: 'Include no parts',
+    needParts: 'Tick at least one part to include.',
     unknownStudent: 'That student is not in any imported class.',
     previewCap: (shown, total) => `Showing the first ${shown} of ${total} students. Print and CSV include everyone.`,
     summary: (n) => `${n} ${plural(n, 'student', 'students')}, one page each`,
@@ -79,6 +82,9 @@ export const SUITE = Object.freeze({
       profile: 'Profile summary', ecProgress: 'Extra credit: progress', ecFinal: 'Extra credit: final', missing: 'Missing work', distribution: 'Grade distribution',
       completion: 'Assignment completion', final: 'Final grade summary', standings: 'Standing in class', tutoring: 'Tutoring vs. grade',
     }),
+    /** Part id (options.js STUDENT_PARTS) -> its name, as the Include list and the page headings say it. */
+    partNames: Object.freeze({ profile: 'Profile summary', 'ec-progress': 'Extra credit: progress', 'ec-final': 'Extra credit: final', missing: 'Missing work',
+      distribution: 'Grade distribution', completion: 'Assignment completion', final: 'Final grade summary', standings: 'Standing in class', tutoring: 'Tutoring vs. grade' }),
     profileCols: Object.freeze({ cls: 'Class', period: 'Period', grade: 'Overall grade', letter: 'Letter', missing: 'Missing', completion: 'Completion' }),
     standingCols: Object.freeze({ cls: 'Class', student: 'This student', average: 'Class average', median: 'Class median' }),
     distCols: Object.freeze({ cls: 'Class', band: 'Letter', range: 'Percent range', students: 'Students in class', mark: 'This student' }),
@@ -91,7 +97,7 @@ export const SUITE = Object.freeze({
   }),
   // Output.
   meta: Object.freeze({
-    scope: 'Scope', range: 'Dates', filters: 'Filters', generated: 'Generated', sort: 'Sort',
+    scope: 'Scope', range: 'Dates', filters: 'Filters', generated: 'Generated', sort: 'Sort', parts: 'Includes',
     allClasses: 'All classes', none: 'None',
   }),
   csvComment: (title, parts) => `# ${[title, ...parts].filter(Boolean).join(' | ')}`,

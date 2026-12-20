@@ -238,7 +238,7 @@ function sectionHtml(sec, i, total, report) {
     + `<p class="sis-report__class"><span>${esc(sec.className)}</span> <span>${esc(periodText(sec.period))}</span> <span>${esc(report.header.term)}</span>${sec.group ? ` <span class="sis-rs-group">${esc(sec.group)}</span>` : ''}</p>`
     + `<div class="sis-report__heading">${i === 0 ? `<img class="sis-report__logo" src="${LOGO}" alt="${esc(REPORT.brand)}" height="24">` : ''}<div><h2 class="sis-report__title">${esc(C.title)}</h2></div></div>`
     + `<div class="sis-report__meta">${printed ? `<p class="sis-report__printed">${esc(printed)}</p>` : ''}</div></div></header>`
-    + `<div class="sis-report__body">${metaBlockHtml(report.meta)}${bodyHtml(sec, report)}</div><div class="sis-report__space" aria-hidden="true"></div></div>`
+    + `<div class="sis-report__body">${metaBlockHtml(report.meta)}${bodyHtml(sec, report)}</div><div class="sis-report__space" aria-hidden="true"><span class="sis-report__pageno">Page ${i + 1} of ${total}</span></div></div>`
     + `<p class="sis-report__foot sis-report__foot--screen"><span>${esc(REPORT.footer)}</span><span class="sis-report__pageno">Page ${i + 1} of ${total}</span></p></section>`;
 }
 

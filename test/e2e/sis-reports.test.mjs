@@ -283,3 +283,91 @@ for (const [kind, name, fileRe, csvHead] of KINDS) {
     } finally { await s.close(); }
   });
 }
+
+// ----- Student reports: choose what to include (#132), and print without stray sheets -----
+const ONE = 'student27.p2@example.test';
+async function openOneStudent(s, query = '') {
+  await s.page.goto(`${s.url}/?admin=true&app=sis&page=reports&class=${P2}&report=student&sscope=one${query}`);
+  await s.page.locator(tid('sis-rpt-student-q')).fill(ONE.split('@')[0]);
+  await s.page.locator(`${tid('sis-rpt-student-match')}[data-email="${ONE}"]`).click();
+}
+const blocks = (s, root) => s.page.locator(`${root} [data-block]`).evaluateAll((els) => els.map((e) => e.dataset.block));
+const ALL_PARTS = ['profile', 'ec-progress', 'ec-final', 'missing', 'distribution', 'completion', 'final', 'standings', 'tutoring'];
+
+test('Student reports: the whole report of one student prints on one sheet, the page number inside the reserved footer space', async () => {
+  const s = await session();
+  try {
+    await openOneStudent(s);
+    await preview(s).first().waitFor();
+    assert.deepEqual(await blocks(s, tid('sis-rpt-preview')), ALL_PARTS, 'every part by default');
+    const { pdf, seen } = await printToPdf(s, () => ({
+      screenFoot: [...document.querySelectorAll('#print-root .sis-report__foot--screen')].map((e) => getComputedStyle(e).display),
+      pageno: [...document.querySelectorAll('#print-root .sis-report__pageno')].filter((e) => getComputedStyle(e).display !== 'none' && e.offsetParent)
+        .map((e) => [e.closest('.sis-report__space') !== null, e.textContent]),
+      frame: ['head', 'space'].map((k) => { const el = document.querySelector(`#print-root .sis-report__${k}`); const cs = getComputedStyle(el); return [cs.display, cs.breakInside]; }),
+    }));
+    // Before #132 the "Page 1 of 1" line spilled onto a second, nearly blank sheet.
+    assert.equal(pdfPages(pdf), 1, 'no sheet holds just the page number');
+    assert.deepEqual(seen.screenFoot, ['none']);
+    assert.deepEqual(seen.pageno, [[true, 'Page 1 of 1']]);
+    assert.deepEqual(seen.frame, [['table-header-group', 'avoid'], ['table-footer-group', 'avoid']], 'header and footer space repeat on every sheet');
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});
+
+test('Student reports: Include only Extra credit progress, so the page, the print and the CSV hold only that part', async () => {
+  const s = await session();
+  try {
+    await openOneStudent(s);
+    await preview(s).first().waitFor();
+    const box = s.page.locator(tid('sis-rpt-parts'));
+    assert.equal(await box.locator('legend').textContent(), 'Include');
+    const ticks = box.locator('input[type="checkbox"]');
+    assert.equal(await ticks.count(), ALL_PARTS.length);
+    assert.deepEqual(await ticks.evaluateAll((els) => els.map((e) => e.checked)), ALL_PARTS.map(() => true));
+    assert.equal(new URL(s.page.url()).searchParams.get('sparts'), null, 'all parts leave the address clean');
+    // All and None line up: same height, same vertical center
+    const [a, b] = await Promise.all([s.page.locator(tid('sis-rpt-parts-all')).boundingBox(), s.page.locator(tid('sis-rpt-parts-none')).boundingBox()]);
+    assert.equal(Math.round(a.height), Math.round(b.height));
+    assert.ok(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) < 1);
+
+    // None: a hint, and Print and CSV wait
+    await s.page.locator(tid('sis-rpt-parts-none')).click();
+    await s.page.locator(tid('sis-rpt-hint')).waitFor();
+    assert.match(await s.page.locator(tid('sis-rpt-hint')).textContent(), /Tick at least one part to include\./);
+    assert.equal(await s.page.locator(tid('sis-rpt-print')).isDisabled(), true);
+    assert.equal(await s.page.locator(tid('sis-rpt-csv')).isDisabled(), true);
+    assert.equal(new URL(s.page.url()).searchParams.get('sparts'), 'none');
+
+    // Tick only Extra credit: progress
+    await s.page.locator(tid('sis-rpt-part-ec-progress')).check();
+    await s.page.locator(`${tid('sis-rpt-preview')} [data-block="ec-progress"]`).waitFor();
+    assert.deepEqual(await blocks(s, tid('sis-rpt-preview')), ['ec-progress']);
+    assert.match(await preview(s).first().locator(tid('sis-report-meta')).textContent(), /Includes\s*Extra credit: progress/);
+    const url = new URL(s.page.url());
+    assert.equal(url.searchParams.get('sparts'), 'ec-progress');
+    assert.ok(!url.href.includes(ONE.split('@')[0]), 'the student stays out of the address');
+    assert.equal(await s.page.locator(tid('sis-rpt-print')).isDisabled(), false);
+
+    const { pdf, seen } = await printToPdf(s, () => [...document.querySelectorAll('#print-root [data-block]')].map((e) => e.dataset.block));
+    assert.deepEqual(seen, ['ec-progress'], 'the print root has only that part');
+    assert.equal(pdfPages(pdf), 1);
+
+    const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.locator(tid('sis-rpt-csv')).click()]);
+    const text = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(text.split('\r\n')[0], /Includes: Extra credit: progress/);
+    assert.ok(text.includes('\r\nExtra credit: progress\r\n'));
+    for (const other of ['Profile summary', 'Missing work', 'Tutoring vs. grade']) assert.ok(!text.includes(`\r\n${other}\r\n`), `no ${other} in the CSV`);
+
+    // A reload keeps the choice; All puts every part back and cleans the address
+    await s.page.reload();
+    await s.page.locator(`${tid('sis-rpt-preview')} [data-block="ec-progress"]`).waitFor();
+    assert.equal(await s.page.locator(tid('sis-rpt-part-missing')).isChecked(), false);
+    await s.page.evaluate(() => window.scrollTo(0, 0));
+    assert.deepEqual(await axe(s.page, 'reports (student parts)'), []);
+    await s.page.locator(tid('sis-rpt-parts-all')).click();
+    await s.page.locator(`${tid('sis-rpt-preview')} [data-block="tutoring"]`).waitFor();
+    assert.equal(new URL(s.page.url()).searchParams.get('sparts'), null);
+    assert.deepEqual(clean(s.errors), []);
+  } finally { await s.close(); }
+});

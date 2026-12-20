@@ -5,6 +5,8 @@
 /* ----- picker: two groups, a small heading each ----- */
 .sis-rpt-pick { gap: var(--space-3); padding: var(--space-2); }
 .sis-rpt-pick__group { display: grid; gap: var(--space-1); min-width: 0; }
+/* An h2 since #132 (heading order under the page h1); sized as the h3 it was, over the shared `.cs h2` size. */
+.sis-rpt-pick .sis-rpt-pick__head { font-size: var(--cs-text-lg); }
 .sis-rpt-pick__head { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--cs-text); letter-spacing: 0; text-transform: none; }
 .sis-rpt-pick__btn { position: relative; }
 @media (max-width: 899px) {
@@ -20,6 +22,7 @@
 .sis-rpt__group { display: grid; gap: var(--space-3); min-width: 0; }
 .sis-rpt__check { min-height: var(--touch, 44px); }
 .sis-rpt__actions { align-items: center; }
+.sis-rpt__actions [hidden] { display: none; } /* .cs-btn sets a display, which would otherwise show a hidden Reset filters */
 .sis-rpt__actions .cs-btn { min-height: 40px; }
 .sis-rpt__hint { font-variant-numeric: tabular-nums; }
 .sis-rpt__picked { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: var(--fw-medium); color: var(--cs-text); }
@@ -60,14 +63,28 @@
 /* ----- print: same page structure as the other reports (css/print.css), refined here ----- */
 @media print {
   #print-root .sis-rs-meta { gap: 1mm 6mm; padding: 2mm 0; font-size: 8.5pt; break-inside: avoid; page-break-inside: avoid; }
-  #print-root .sis-report .sis-rs-table th, #print-root .sis-report .sis-rs-table td { padding: 2.2pt 4pt; }
+  #print-root .sis-report .sis-rs-table th, #print-root .sis-report .sis-rs-table td { padding: 1.6pt 4pt; line-height: 1.25; }
   /* A topic summary lists the whole class; tighter rows keep a class of 36 on one Letter sheet. */
   #print-root .sis-report .sis-report__table--summary th, #print-root .sis-report .sis-report__table--summary td { padding: 1.4pt 4pt; }
   #print-root .sis-report .sis-rs-table thead { display: table-header-group; }
   #print-root .sis-report .sis-rs-table tr { break-inside: avoid; page-break-inside: avoid; }
   #print-root .sis-report .sis-rs-grouprow { break-after: avoid; page-break-after: avoid; }
-  #print-root .sis-rs-block { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm; }
+  /* Student pages: tighter blocks so a whole student, extra credit included, fits on one Letter sheet (#132). */
+  #print-root .sis-rs-block { break-inside: avoid; page-break-inside: avoid; margin-top: 2mm; gap: 0.5mm; }
+  #print-root .sis-report--suite .sis-report__body > * + * { margin-top: 2mm; }
   #print-root .sis-rs-block__title { break-after: avoid; page-break-after: avoid; font-size: 10.5pt; }
   #print-root .sis-report__empty { font-style: italic; }
+  /* The extra credit status block lists the whole class, so it may run onto the next sheet between rows; its heading and lead stay with
+     the first rows (#132: kept whole, it jumped to a sheet of its own and left its heading behind). */
+  #print-root .sis-report .sis-report__ec, #print-root .sis-report .sis-report__ec .sis-report__totals { break-inside: auto; page-break-inside: auto; }
+  #print-root .sis-report .sis-report__ec tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-root .sis-report .sis-report__ec thead { display: table-header-group; }
+  #print-root .sis-report .sis-report__ectitle, #print-root .sis-report .sis-report__ec > .sis-report__notes { break-after: avoid; page-break-after: avoid; }
 }
 @media (forced-colors: active) { .sis-rpt__match:focus-visible { outline: 2px solid CanvasText; } }
+
+/* ----- Student reports: the Include checklist (#132). All and None sit on one row at one height; each keeps a 44 px tap ring. ----- */
+.sis-rpt__parts .sis-rpt__topics { max-height: none; overflow: visible; }
+.sis-rpt__quick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.sis-rpt__quick .cs-btn { position: relative; min-height: 32px; }
+.sis-rpt__quick .cs-btn::before { content: ""; position: absolute; inset: -6px; } /* 32 px box + 6 px each side = 44 px */

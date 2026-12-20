@@ -36,7 +36,7 @@ function frame({ i, total, label, kind, attrs, classLine, title, right, printed,
     + '<div class="sis-report__sheet"><header class="sis-report__head"><div class="sis-report__headin">'
     + `${classLine}<div class="sis-report__heading">${i === 0 ? `<img class="sis-report__logo" src="${LOGO}" alt="${esc(REPORT.brand)}" height="24">` : ''}<div><h2 class="sis-report__title">${esc(title)}</h2></div></div>`
     + `<div class="sis-report__meta">${right}${printed ? `<p class="sis-report__printed">${esc(REPORT.printed(printed))}</p>` : ''}</div></div></header>`
-    + `<div class="sis-report__body">${body}</div><div class="sis-report__space" aria-hidden="true"></div></div>`
+    + `<div class="sis-report__body">${body}</div><div class="sis-report__space" aria-hidden="true"><span class="sis-report__pageno">Page ${i + 1} of ${total}</span></div></div>`
     + `<p class="sis-report__foot sis-report__foot--screen"><span>${esc(REPORT.footer)}</span><span class="sis-report__pageno">Page ${i + 1} of ${total}</span></p></section>`;
 }
 

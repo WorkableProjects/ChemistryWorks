@@ -6,7 +6,7 @@ import { makeSisGas, CLASS_IDS } from './helpers/sis-seed.mjs';
 import { EC_DEFAULTS } from '../../js/lib/sis/ec.js';
 import { computeGrade } from '../../js/lib/sis/grade.js';
 import { engineInput } from '../../js/views/sis/profile/model.js';
-import { readOptions, toParams, resetFilters, activeFilters, applies, sortText, DEFAULTS } from '../../js/views/sis/report/options.js';
+import { readOptions, toParams, resetFilters, activeFilters, applies, sortText, DEFAULTS, STUDENT_PARTS, OPTION_KEYS } from '../../js/views/sis/report/options.js';
 import {
   sortRows, filterRecord, classFacts, classStats, bandCounts, buildSuite, buildClassReport, selectStudents, buildStudentReport, suiteTable, suiteFilename, withComment, comparePeriod, orderRecords,
 } from '../../js/views/sis/report/suite.js';
@@ -340,6 +340,59 @@ test('student CSV: each student, then each block with its heading and header, th
   assert.deepEqual(rows[idx + 1], ['Class', 'Period', 'Overall grade', 'Letter', 'Missing', 'Completion']);
   assert.deepEqual(rows[idx + 2], r.sections[0].tables[0].rows[0].cells);
   assert.match(suiteFilename(r), /^chemsis-student-reports-.*-semester-1\.csv$/);
+});
+
+// ----- student report parts (#132) -----
+test('Include: every part by default, and the URL stays clean until a part is left out', () => {
+  const o = O({});
+  assert.deepEqual(o.sparts, [...STUDENT_PARTS]);
+  assert.equal(toParams(o).sparts, undefined, 'all parts: nothing in the URL');
+  assert.ok(OPTION_KEYS.includes('sparts'));
+  assert.ok(applies('student', 'parts') && !applies('missing', 'parts'));
+});
+
+test('Include: the URL round trip keeps page order, drops unknown ids, and says "none" for no parts', () => {
+  const o = O({ sparts: 'final,ec-progress,ec-progress,bogus' });
+  assert.deepEqual(o.sparts, ['ec-progress', 'final'], 'page order, no repeats, unknown ids dropped');
+  assert.equal(toParams(o).sparts, 'ec-progress,final');
+  assert.deepEqual(O(toParams(o)).sparts, o.sparts);
+  assert.deepEqual(O({ sparts: 'bogus' }).sparts, [...STUDENT_PARTS], 'only unknown ids means the default');
+  const none = O({ sparts: 'none' });
+  assert.deepEqual(none.sparts, []);
+  assert.equal(toParams(none).sparts, 'none');
+  assert.deepEqual(O({ sparts: [...STUDENT_PARTS].reverse().join(',') }).sparts, [...STUDENT_PARTS]);
+  assert.equal(toParams(O({ sparts: STUDENT_PARTS.join(',') })).sparts, undefined, 'all ticked by hand is the default too');
+});
+
+test('Include: Reset filters keeps the chosen parts', () => {
+  const o = O({ sparts: 'missing', cat: 'cat_quizzes' });
+  const r = resetFilters(o, 'student');
+  assert.equal(r.cat, '');
+  assert.deepEqual(r.sparts, ['missing']);
+});
+
+test('Include: a subset builds only those tables, says so in the header, and the CSV has only those parts', () => {
+  const email = 'student03.p2@example.test';
+  const r = stu({ sscope: 'one', sstudent: email, sparts: 'ec-progress' });
+  assert.deepEqual(r.sections[0].tables.map((t) => t.id), ['ec-progress']);
+  assert.deepEqual(r.meta.find((l) => l.key === 'parts'), { key: 'parts', label: 'Includes', text: 'Extra credit: progress' });
+  const html = reportHtml({ ...r });
+  assert.match(html, /<dt>Includes<\/dt><dd>Extra credit: progress<\/dd>/);
+  assert.deepEqual([...html.matchAll(/data-block="([^"]+)"/g)].map((m) => m[1]), ['ec-progress']);
+  const rows = suiteTable(r);
+  assert.match(rows[0][0], /\| Includes: Extra credit: progress/);
+  const captions = rows.filter((x) => x.length === 1 && Object.values({ a: 'Profile summary', b: 'Extra credit: progress', c: 'Extra credit: final', d: 'Missing work', e: 'Grade distribution', f: 'Assignment completion', g: 'Final grade summary', h: 'Standing in class', i: 'Tutoring vs. grade' }).includes(x[0]));
+  assert.deepEqual(captions.map((x) => x[0]), ['Extra credit: progress']);
+  const two = stu({ sscope: 'one', sstudent: email, sparts: 'tutoring,profile' });
+  assert.deepEqual(two.sections[0].tables.map((t) => t.id), ['profile', 'tutoring']);
+  assert.equal(two.meta.find((l) => l.key === 'parts').text, 'Profile summary, Tutoring vs. grade');
+  assert.equal(stu({ sscope: 'one', sstudent: email }).meta.find((l) => l.key === 'parts'), undefined, 'every part: no Includes line');
+});
+
+test('Include: no parts builds empty pages (the page shows a hint and turns Print and CSV off instead)', () => {
+  const r = stu({ sscope: 'one', sstudent: 'student03.p2@example.test', sparts: 'none' });
+  assert.deepEqual(r.sections[0].tables, []);
+  assert.equal(r.meta.find((l) => l.key === 'parts').text, '');
 });
 
 // ----- markup -----

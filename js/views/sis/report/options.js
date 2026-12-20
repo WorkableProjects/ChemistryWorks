@@ -8,6 +8,11 @@ export const SCOPES = Object.freeze(['one', 'class', 'several', 'all']);
 export const EC_MODES = Object.freeze(['progress', 'final']);
 export const CLASS_IDS = Object.freeze(SUITE.classList.map((r) => r.id));
 export const REPORT_IDS = Object.freeze([...CLASS_IDS, 'student']);
+/** The parts of a student report, in page order (#132). A teacher can include only some of them. */
+export const STUDENT_PARTS = Object.freeze(['profile', 'ec-progress', 'ec-final', 'missing', 'distribution', 'completion', 'final', 'standings', 'tutoring']);
+const allParts = () => [...STUDENT_PARTS];
+/** True when every part is in the list (the default, which the URL leaves out). */
+export const allPartsOn = (parts) => STUDENT_PARTS.every((id) => parts.includes(id));
 
 /** Which options each report shows. period = period filter, range = from/to, cat = category, excused, min (+ ecmode for EC), sort (+ direction), group. */
 export const APPLIES = Object.freeze({
@@ -18,13 +23,13 @@ export const APPLIES = Object.freeze({
   standings: ['period', 'range', 'cat', 'sort', 'group'],
   tutoring: ['period', 'sort', 'group'],
   ec: ['period', 'min', 'ecmode', 'sort', 'group'],
-  student: ['range', 'cat', 'excused', 'min', 'sort'],
+  student: ['range', 'cat', 'excused', 'min', 'sort', 'parts'],
 });
 export const applies = (report, key) => (APPLIES[report] || []).includes(key);
 
 export const DEFAULTS = Object.freeze({
   from: '', to: '', period: '', cat: '', excused: false, min: 0, ecmode: 'progress', sort: 'name', dir: 'asc', group: false,
-  sscope: 'one', sclass: '', sclasses: Object.freeze([]), sstudent: '',
+  sscope: 'one', sclass: '', sclasses: Object.freeze([]), sstudent: '', sparts: STUDENT_PARTS,
 });
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,7 +42,7 @@ const list = (v) => [...new Set(String(v || '').split(',').map((x) => x.trim()).
  */
 export function readOptions(params = {}, known = {}) {
   const p = params || {};
-  const o = { ...DEFAULTS, sclasses: [] };
+  const o = { ...DEFAULTS, sclasses: [], sparts: allParts() };
   o.from = validDay(p.from); o.to = validDay(p.to);
   if (o.from && o.to && o.from > o.to) [o.from, o.to] = [o.to, o.from];
   o.period = String(p.period || '');
@@ -53,6 +58,9 @@ export function readOptions(params = {}, known = {}) {
   o.sclass = String(p.sclass || '');
   o.sclasses = list(p.sclasses);
   o.sstudent = String(p.sstudent || '').trim().toLowerCase();
+  // sparts: the ticked parts in page order; "none" is an empty list; missing, or only unknown ids, means every part.
+  if (p.sparts === 'none') o.sparts = [];
+  else if (p.sparts) { const want = new Set(list(p.sparts)); const ids = STUDENT_PARTS.filter((id) => want.has(id)); o.sparts = ids.length ? ids : allParts(); }
   if (known.classes) {
     const ids = new Set(known.classes.map((c) => c.id)), periods = new Set(known.classes.map((c) => String(c.period || '')));
     if (o.period && !periods.has(o.period)) o.period = '';
@@ -80,16 +88,18 @@ export function toParams(o) {
   if (o.sscope !== 'one') out.sscope = o.sscope;
   if (o.sclass) out.sclass = o.sclass;
   if (o.sclasses.length) out.sclasses = o.sclasses.join(',');
+  const parts = o.sparts || STUDENT_PARTS;
+  if (!allPartsOn(parts)) out.sparts = parts.length ? STUDENT_PARTS.filter((id) => parts.includes(id)).join(',') : 'none';
   // The student pick (an email) never goes in the URL: the page keeps it in sessionStorage.
   return out;
 }
 
 /** Every URL key an option can write, plus the retired 'sstudent' key (so the page clears it from old links). */
-export const OPTION_KEYS = Object.freeze(['from', 'to', 'period', 'cat', 'excused', 'ecmin', 'ecmode', 'sort', 'dir', 'group', 'sscope', 'sclass', 'sclasses', 'sstudent']);
+export const OPTION_KEYS = Object.freeze(['from', 'to', 'period', 'cat', 'excused', 'ecmin', 'ecmode', 'sort', 'dir', 'group', 'sscope', 'sclass', 'sclasses', 'sparts', 'sstudent']);
 
-/** A copy with the filters of this report put back to the default (sort, direction and the student pick are kept). */
+/** A copy with the filters of this report put back to the default (sort, direction, the student pick and the Include list are kept). */
 export function resetFilters(o, report) {
-  const next = { ...o, sclasses: [...o.sclasses] };
+  const next = { ...o, sclasses: [...o.sclasses], sparts: [...(o.sparts || STUDENT_PARTS)] }; // the Include list is a choice, not a filter: kept
   for (const k of ['period', 'range', 'cat', 'excused', 'min', 'group']) {
     if (!applies(report, k)) continue;
     if (k === 'range') { next.from = ''; next.to = ''; } else next[k] = DEFAULTS[k];

@@ -94,20 +94,22 @@
   #print-root .sis-report { display: block; width: auto; min-width: 0; }
   #print-root .sis-report, #print-root .sis-report * { color: var(--print-ink) !important; background: transparent !important; box-shadow: none !important; border-color: var(--print-ink) !important; text-shadow: none !important; }
   #print-root .sis-report__guide { display: none !important; }
-  /* Page numbers: Chrome has no @page margin boxes with margin 0, so each report page prints its own "Page n of N" at its end
-     (the fixed footer above carries the not-official line on every sheet). A report page longer than one sheet keeps one number. */
-  #print-root .sis-report__foot--screen { display: flex; justify-content: flex-end; margin: 3mm 0 12mm; border: 0; padding: 0; font-size: 8pt; color: var(--print-ink); }
-  #print-root .sis-report__foot--screen > span:first-child { display: none; }
+  /* Page numbers: Chrome has no @page margin boxes with margin 0, so each report page prints its own "Page n of N" at the top of the footer
+     space it reserves (below), never on a sheet of its own (#132). The fixed footer carries the not-official line on every sheet.
+     A report page longer than one sheet shows its number on each of its sheets. */
+  #print-root .sis-report__foot--screen { display: none !important; }
   #print-root .sis-report__page { box-sizing: border-box; width: auto; padding: 0 16mm; border: 0; font-size: 9.5pt; break-before: page; page-break-before: always; }
   #print-root .sis-report > .sis-report__page:first-child { break-before: auto; page-break-before: auto; }
   /* The sheet is a table so the header and the footer space repeat when a topic runs past one page. */
   #print-root .sis-report__sheet { display: table; width: 100%; table-layout: fixed; }
-  #print-root .sis-report__head { display: table-header-group; }
+  /* Chrome repeats a table's header and footer groups on every sheet only when they cannot break (#132): without this the header
+     printed once and the fixed footer sat on top of the last rows of a long table. */
+  #print-root .sis-report__head { display: table-header-group; break-inside: avoid; page-break-inside: avoid; }
   #print-root .sis-report__headin { padding-top: 16mm; }
   #print-root .sis-report__body { display: table-row-group; padding: 0; }
   #print-root .sis-report__body > * + * { margin-top: 4mm; }
-  #print-root .sis-report__space { display: table-footer-group; }
-  #print-root .sis-report__space::before { content: ""; display: block; height: 16mm; }
+  #print-root .sis-report__space { display: table-footer-group; break-inside: avoid; page-break-inside: avoid; }
+  #print-root .sis-report__space > .sis-report__pageno { display: block; box-sizing: border-box; height: 21mm; padding-top: 1.5mm; text-align: right; font-size: 8pt; line-height: 1.2; color: var(--print-ink); }
   #print-root .sis-report__item, #print-root .sis-report__totals, #print-root .sis-report__notes { break-inside: avoid; page-break-inside: avoid; }
   #print-root .sis-report__table thead { display: table-header-group; }
   #print-root .sis-report__table tr { break-inside: avoid; page-break-inside: avoid; }

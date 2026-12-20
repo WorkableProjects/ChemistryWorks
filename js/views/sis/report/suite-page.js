@@ -10,7 +10,7 @@ import { formatEc } from '../../../lib/sis/ec.js';
 import { reportHtml } from './markup.js';
 import { toCsv } from './csv.js';
 import { printReport, downloadText } from './output.js';
-import { readOptions, toParams, resetFilters, activeFilters, applies, OPTION_KEYS, SORTS, DIRS, SCOPES } from './options.js';
+import { readOptions, toParams, resetFilters, activeFilters, applies, OPTION_KEYS, SORTS, DIRS, SCOPES, STUDENT_PARTS } from './options.js';
 import { buildClassReport, buildStudentReport, prepareStudentDataAsync, studentRecords, filterRecord, suiteTable, suiteFilename, withComment, PREVIEW_STUDENTS } from './suite.js';
 
 const BIG = 300; // students: above this, a report is built in slices so typing and clicking stay responsive
@@ -76,6 +76,7 @@ export async function mountSuite(root, ctx, kind) {
     const t = ctx.term || {};
     const parts = [];
     if (isStudent) parts.push(studentScope());
+    if (A('parts')) parts.push(partsPicker());
     if (A('period')) parts.push(field(O.period, select('sis-rpt-period', 'sis-rpt-period', [['', O.allPeriods], ...periods.map((p) => [p, REPORT.period(p)])], opts.period, (v) => set({ period: v })), 'sis-rpt-period'));
     if (A('range')) {
       const date = (id, label, key) => field(label, h('input', { class: 'cs-input', type: 'date', id, min: t.start || null, max: t.end || null, value: opts[key], dataset: { testid: id }, on: { change: (e) => set({ [key]: e.target.value }) } }), id);
@@ -118,6 +119,23 @@ export async function mountSuite(root, ctx, kind) {
     const sel = h('select', { class: 'cs-select', id, 'aria-describedby': `${id}-help`, dataset: { testid: 'sis-rpt-ecmin' }, on: { change: () => set({ min: Number(sel.value) || 0 }) } },
       ...ecMins.map((v) => h('option', { value: String(v), selected: v === opts.min }, v ? formatEc(v) : REPORTS.ec.minNone)));
     return h('div', { class: 'sis-rpt__field' }, h('label', { class: 'sis-rpt__label', for: id }, REPORTS.ec.minLegend), sel, h('p', { class: 'cs-meta', id: `${id}-help` }, REPORTS.ec.minHelp));
+  }
+
+  // ----- student report parts (#132): an Include checklist, all ticked by default -----
+  function partsPicker() {
+    const S = SUITE.student;
+    const on = new Set(opts.sparts);
+    const setParts = (ids) => { set({ sparts: STUDENT_PARTS.filter((id) => ids.has(id)) }); paintOptions(); };
+    const boxes = STUDENT_PARTS.map((id) => {
+      const fid = `sis-rpt-part-${id}`;
+      const input = h('input', { type: 'checkbox', id: fid, value: id, checked: on.has(id), dataset: { testid: fid },
+        on: { change: () => { const next = new Set(opts.sparts); if (input.checked) next.add(id); else next.delete(id); set({ sparts: STUDENT_PARTS.filter((x) => next.has(x)) }); } } });
+      return h('label', { class: 'sis-setup__radio sis-rpt__topic', for: fid }, input, h('span', {}, S.partNames[id]));
+    });
+    const quick = (testid, label, aria, ids) => h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', 'aria-label': aria, dataset: { testid }, on: { click: () => setParts(new Set(ids)) } }, label);
+    return h('fieldset', { class: 'sis-rpt__fieldset sis-rpt__parts', dataset: { testid: 'sis-rpt-parts' } }, h('legend', { class: 'sis-rpt__label' }, S.partsLegend),
+      h('div', { class: 'sis-rpt__quick' }, quick('sis-rpt-parts-all', S.partsAll, S.partsAllLabel, STUDENT_PARTS), quick('sis-rpt-parts-none', S.partsNone, S.partsNoneLabel, [])),
+      h('div', { class: 'sis-rpt__topics' }, ...boxes));
   }
 
   // ----- student scope (#123) -----
@@ -243,6 +261,7 @@ export async function mountSuite(root, ctx, kind) {
     if (isStudent) {
       if (opts.sscope === 'one' && !opts.sstudent) { return showHint(SUITE.student.needStudent, mine); }
       if (opts.sscope === 'several' && !opts.sclasses.length) { return showHint(SUITE.student.needClasses, mine); }
+      if (!opts.sparts.length) { return showHint(SUITE.student.needParts, mine); }
       const so = { ...opts, sclass: opts.sclass || defaultClass() };
       const data = await prepareStudentDataAsync(studentRecords(recs, so), so, bctx(), total > BIG ? idle : null);
       if (!alive || mine !== renderSeq) return;

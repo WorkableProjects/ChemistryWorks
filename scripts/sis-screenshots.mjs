@@ -6,7 +6,8 @@
 // Extra credit (9.1, teacher/ec/ and student/): Setup card, the Counts toward extra credit toggle, Import from ChemWorks, the staff profile,
 // the Extra credit report (Progress and Final), and the EC status at the bottom of the other reports.
 // Reports (10.3.0, reports/ and reports/pdf/): the Reports page picker, a screenshot of every report in it, and an example PDF of each
-// (print media, Letter, made with page.pdf() from the page the Print button builds): class reports, Assignments by topic, Extra credit, Student reports.
+// (print media, Letter, made with page.pdf() from the page the Print button builds): class reports, Assignments by topic, Extra credit, Student reports
+// (including one student with only Extra credit: progress under Include, #132).
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -273,6 +274,13 @@ try {
     await waitReport('student'); await top(); await settle(page);
     await shot(page, `reports/${num()}-student-reports-one-student.png`, { fullPage: true });
     await reportPdf('student-reports-one-student');
+    // The same student with only Extra credit: progress ticked under Include (#132).
+    await page.locator(tid('sis-rpt-parts-none')).click();
+    await page.locator(tid('sis-rpt-part-ec-progress')).check();
+    await page.locator(`${tid('sis-rpt-preview')} [data-block="ec-progress"]`).waitFor();
+    await waitReport('student'); await top(); await settle(page);
+    await shot(page, `reports/${num()}-student-reports-one-student-ec-progress.png`, { fullPage: true });
+    await reportPdf('student-reports-one-student-ec-progress');
     await openReport('student', `&sscope=class&sclass=${CLASS}`); await waitReport('student');
     await top(); await settle(page);
     await shot(page, `reports/${num()}-student-reports-one-class.png`, { clip: { x: 0, y: 0, width: 1920, height: 1500 } });
