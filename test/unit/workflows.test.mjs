@@ -72,7 +72,7 @@ test('pages: writes config.local.js from repository variables and publishes the 
   const t = read('pages.yml');
   for (const v of ['GAS_WEB_APP_URL', 'GOOGLE_CLIENT_ID', 'SHEET_URL']) assert.match(t, new RegExp(`vars\\.${v}`));
   assert.match(t, /_site\/js\/config\.local\.js/);
-  assert.match(t, /docs\/guide\.md _site\/docs\/guide\.md/);
+  assert.match(t, /node scripts\/build-pages\.mjs/);
 });
 
 test('ci: push only on main, every pull request, one run per ref, main never cancelled', () => {
@@ -87,23 +87,24 @@ test('ci: push only on main, every pull request, one run per ref, main never can
 
 test('ci: a docs-only skip still runs CI for docs/guide.md, which pages.yml publishes', () => {
   const t = read('ci.yml');
-  assert.ok(!/paths-ignore:/.test(t), 'paths-ignore cannot re-include docs/guide.md; use paths with negations');
-  for (const block of t.split(/^  (?=pull_request:|push:)/m).slice(1)) {
-    const neg = block.indexOf('"!docs/**"');
-    if (neg !== -1) assert.ok(block.indexOf('"docs/guide.md"') > neg, 'docs/guide.md is listed after !docs/**');
-  }
-  assert.match(read('pages.yml'), /cp docs\/guide\.md/);
+  assert.match(t, /needs: changes/);
+  assert.match(t, /needs\.changes\.outputs\.docs_only != 'true'/);
+  assert.match(t, /name: CI summary/);
+  assert.match(t, /DOCS_ONLY: \$\{\{ needs\.changes\.outputs\.docs_only \}\}/);
+  assert.match(read('pages.yml'), /node scripts\/build-pages\.mjs/);
 });
 
 test('ci: unit and validation share one job; smoke runs only inside the e2e shards', () => {
   const t = read('ci.yml');
   const jobs = [...t.slice(t.indexOf('\njobs:')).matchAll(/^  ([\w-]+):\s*$/gm)].map((m) => m[1]);
-  assert.deepEqual(jobs, ['checks', 'e2e']);
+  assert.deepEqual(jobs, ['changes', 'checks', 'e2e', 'summary']);
   assert.equal([...t.matchAll(/npm test\b/g)].length, 1);
   assert.equal([...t.matchAll(/validate:tests/g)].length, 1);
   assert.ok(!/test:smoke|smoke\.test/.test(t.replace(/#.*$/gm, '')), 'no separate smoke run (smoke.test.mjs is an e2e file)');
   assert.match(t, /node scripts\/ci-e2e\.mjs \$\{\{ matrix\.shard \}\}\/4/);
   assert.match(t, /--only-shell/);
+  assert.match(t, /CW_E2E_BASE_URL: http:\/\/127\.0\.0\.1:4173/);
+  assert.match(t, /node scripts\/build-pages\.mjs/);
 });
 
 test('ci: failure screenshots are uploaded for every shard', () => {
