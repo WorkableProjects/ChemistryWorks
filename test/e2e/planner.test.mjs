@@ -181,7 +181,8 @@ test('copy a unit to another class: school days, weekends and Chem Scheduler hol
     }
     // Wed-Fri 2031-09-03..05 is a break: the third school day (Wed last year) lands on the next Monday
     assert.equal(saved.items[1].date, '2031-09-08');
-    assert.equal(lastPlan(store, 'c1').items.length, 6, 'the source class keeps all its items');
+    // The stored plan, not the last save: whether the planner happens to re-save the source class depends on timing.
+    assert.equal(store.plans.c1.items.length, 6, 'the source class keeps all its items');
     // the planner switched to the target class and its first month
     assert.equal(await page.locator(tid('pl-class')).inputValue(), 'c2');
     assert.equal(await page.locator(tid('pl-label')).textContent(), 'September 2031');
