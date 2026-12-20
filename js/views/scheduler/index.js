@@ -2,7 +2,7 @@
 // params: { tab?: 'week' | 'sessions', testId?: string }. Students see times only; the tutor name appears after the reveal time.
 // Contract testids: cs-page, cs-tab-week, cs-tab-sessions, cs-week, cs-agenda, cs-slot, cs-dialog, cs-book, cs-sessions, cs-empty.
 
-import { h, mount, icon } from '../../ui.js';
+import { h, mount, icon, appSwitcher, themeControl } from '../../ui.js';
 import { csStudentCall } from '../../lib/api.js';
 import { readCache, writeCache } from '../../lib/swr-cache.js';
 import { pickTopic, topicMatches, noShowMessage, ATTENDANCE_LABEL } from '../../lib/cs-program.js';
@@ -69,8 +69,10 @@ export function render(root, ctx, params = {}) {
     h('div', { class: 'cs-page__inner' },
       h('div', { class: 'cs-page__top' },
         h('div', {}, lockup(false), lockup(true)),
-        h('a', { href: './', class: 'cs-btn cs-btn--ghost cs-btn--sm', on: { click: (e) => { e.preventDefault(); ctx.navigate('landing'); } } },
-          icon('home', { size: 16 }), 'ChemWorks')),
+        h('div', { class: 'cs-page__actions' },
+          h('a', { href: './', class: 'cs-btn cs-btn--ghost cs-btn--sm', on: { click: (e) => { e.preventDefault(); ctx.navigate('landing'); } } },
+            icon('home', { size: 16 }), 'ChemWorks'),
+          appSwitcher({ current: 'cs', role: 'student', navigate: ctx.navigate }), themeControl())),
       h('div', { class: 'cs-page__head' },
         h('div', {}, h('h1', {}, 'Book tutoring'), h('p', { class: 'cs-meta' }, 'Pick an open time. A peer tutor will meet you there.')),
         tabs),

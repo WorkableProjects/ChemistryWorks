@@ -2,7 +2,7 @@
 // ChemWorks opens the teacher panel; Chem Scheduler opens the tutoring calendar; ChemSIS opens the tutoring gradebook. None is nested in another.
 // Contract testids: apps, app-cw, app-cs, app-sis.
 
-import { h, mount, icon, themeControl } from '../ui.js';
+import { h, mount, icon, themeControl, appSwitcher } from '../ui.js';
 import { getUser } from '../lib/auth.js';
 import { remove } from '../lib/storage.js';
 import { clearAdminConfirmed } from '../lib/admin-session.js';
@@ -32,7 +32,7 @@ export function render(root, ctx) {
   mount(root, h('main', { class: 'home apps', dataset: { testid: 'apps' } },
     h('div', { class: 'home-topbar' },
       h('button', { type: 'button', class: 'btn btn--subtle btn--sm', dataset: { testid: 'lock-admin' }, on: { click: lock } }, icon('logout', { size: 16 }), 'Lock'),
-      themeControl()),
+      appSwitcher({ role: 'teacher', navigate: ctx.navigate }), themeControl()),
     h('header', { class: 'home-header' },
       h('div', { class: 'home-avatar' }, user?.picture
         ? h('img', { class: 'home-avatar__img', src: user.picture, alt: '', referrerpolicy: 'no-referrer' })

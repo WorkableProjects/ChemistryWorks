@@ -1,7 +1,7 @@
 // ChemSIS student shell (view `sisstudent`, URL ?view=sis&tab=<dashboard|gradebook|tutoring|profile>[&class=<id>][&missing=1]): the header, four
 // tabs, one page at a time. A student reads only their own record (sisMyRecord), fetched once and shared by the four pages.
 // The pages live in ./student/. Contract testids: sis-student, sis-student-tab-<id>, sis-student-title, sis-student-footer.
-import { h, mount, appHeader, userBadge } from '../../ui.js';
+import { h, mount, appHeader, userBadge, appSwitcher } from '../../ui.js';
 import { getUser, getIdToken } from '../../lib/auth.js';
 import { SHELL, COPY } from './copy.js';
 import { STUDENT } from './student/copy.js';
@@ -96,7 +96,7 @@ export function render(root, ctx, params = {}) {
   }
 
   const bellEl = user ? bell({ ...ctx, user }, () => null) : null; // the same bell as ChemWorks home: ChemSIS items only here
-  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: user ? h('div', { class: 'sis-my-hdr app-header__group' }, bellEl, userBadge(user)) : null });
+  const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: [appSwitcher({ current: 'sis', role: 'student', navigate: ctx.navigate }), user ? h('div', { class: 'sis-my-hdr app-header__group' }, bellEl, userBadge(user)) : null] });
   const main = h('main', { class: 'sis-student__main', dataset: { tab } },
     h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title), termEl),
     nav, frame.el,

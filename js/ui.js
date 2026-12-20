@@ -8,6 +8,7 @@ import { hasUnseenChangelog } from './lib/changelog.js';
 import { SITE_VERSION } from './version.js';
 import { CONFIG } from './config.js';
 import { formulaToHTML } from './lib/formula.js';
+import { appDestinations, saveNavRole } from './lib/app-nav.js';
 
 /**
  * Create an element.
@@ -535,6 +536,60 @@ export function themeControl({ floating = false } = {}) {
   sync();
   return wrap;
 }
+
+/**
+ * Universal app switcher (issue #120): one header button that lists Homepage, ChemWorks, Chem Scheduler and ChemSIS for the
+ * signed-in role (js/lib/app-nav.js). `current` is the app this header belongs to; `role` 'student' | 'teacher' | 'tutor';
+ * `navigate(view, params)` switches inside the app without a reload (the links keep real hrefs for new-tab and middle-click).
+ * Wears the .theme-ctl classes so every header that already sizes its Settings button sizes this one the same.
+ * Contract testids: app-nav, app-nav-toggle, app-nav-menu, app-nav-<home|cw|cs|sis>.
+ */
+export function appSwitcher({ current = '', role = 'student', navigate = null } = {}) {
+  saveNavRole(role);
+  const dests = appDestinations(role);
+  const links = dests.map((d) => h('a', {
+    class: 'app-nav__link', href: d.href, 'aria-current': d.id === current ? 'page' : null, dataset: { testid: `app-nav-${d.id}` },
+    on: { click: (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // new tab / window: let the browser open the href
+      setOpen(false);
+      if (d.external || !navigate) return; // the homepage is a full page load; the session stays in sessionStorage
+      e.preventDefault();
+      if (d.id !== current) navigate(d.view, d.params);
+    } },
+  }, h('span', { class: `app-nav__mark app-nav__mark--${d.id}`, 'aria-hidden': 'true' }, icon(APP_ICONS[d.id], { size: 16 })),
+  h('span', { class: 'app-nav__label' }, d.label),
+  d.id === current ? h('span', { class: 'app-nav__here' }, 'Here') : null));
+  const pop = h('nav', { class: 'theme-ctl__pop app-nav__pop', 'aria-label': 'Switch app', hidden: true, dataset: { testid: 'app-nav-menu' } },
+    h('p', { class: 'theme-ctl__title' }, 'Go to'), h('div', { class: 'app-nav__list' }, links));
+  const btn = h('button', { type: 'button', class: 'theme-ctl__btn app-nav__btn', 'aria-label': 'Switch app', title: 'Switch app', 'aria-expanded': 'false',
+    'aria-controls': 'app-nav-pop', dataset: { testid: 'app-nav-toggle' }, on: { click: (e) => { e.stopPropagation(); setOpen(pop.hidden); } } }, icon('grid', { size: 18 }));
+  pop.id = 'app-nav-pop';
+  const wrap = h('div', { class: 'theme-ctl app-nav', dataset: { testid: 'app-nav' } }, btn, pop);
+  function setOpen(open) {
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) (pop.querySelector('[aria-current="page"]') || links[0]).focus();
+  }
+  const onDoc = (e) => { if (!pop.hidden && !wrap.contains(e.target)) setOpen(false); };
+  const onKey = (e) => {
+    if (pop.hidden) return;
+    if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btn.focus(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const i = links.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      links[(i + (e.key === 'ArrowDown' ? 1 : links.length - 1)) % links.length].focus();
+    }
+  };
+  document.addEventListener('click', onDoc);
+  document.addEventListener('keydown', onKey, true);
+  const mo = new MutationObserver(() => {
+    if (!wrap.isConnected) { document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey, true); mo.disconnect(); }
+  });
+  requestAnimationFrame(() => { if (wrap.isConnected) mo.observe(document.body, { childList: true, subtree: true }); });
+  return wrap;
+}
+const APP_ICONS = { home: 'home', cw: 'layers', cs: 'calendar', sis: 'sheet' };
 
 /** Standard app header used by runner/admin. `right` is a Node or array of Nodes. */
 /* ---------- Brand: logo images + animated flask loader ---------- */

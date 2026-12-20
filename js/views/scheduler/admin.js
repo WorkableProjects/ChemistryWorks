@@ -8,7 +8,8 @@
 // csa-mini, csa-month, csa-day-<yyyy-mm-dd>, csa-timegrid, csa-agenda, csa-ev, csa-pop, csa-create-dialog, csa-slot-form,
 // csa-event-form, csa-tab-<calendar|bookings|assignments|people|policies|feed>, csa-bookings, csa-assign, csa-people, csa-policies, csa-feed.
 
-import { h, mount, icon } from '../../ui.js';
+import { h, mount, icon, appSwitcher } from '../../ui.js';
+import { isTutorOnly } from '../../lib/app-nav.js';
 import { ensureCss } from '../../lib/css-loader.js';
 import { openCommandPalette } from '../widgets/command-palette.js';
 import { csStudentCall } from '../../lib/api.js';
@@ -173,7 +174,8 @@ export function renderSchedulerAdmin(host, ctx, opts = {}) {
     on: { click: () => { sideOpen = !sideOpen; root.classList.toggle('csa--side-open', sideOpen); menuBtn.setAttribute('aria-expanded', String(sideOpen)); } } }, icon('menu', { size: 20 }));
   const top = h('header', { class: 'csa-top' },
     h('div', { class: 'csa-top__left' }, menuBtn, lockup, h('div', { class: 'csa-datectl' }, navBtns, titleEl)),
-    h('div', { class: 'csa-top__right' }, viewBtns, searchIn, createBtn, back));
+    h('div', { class: 'csa-top__right' }, viewBtns, searchIn, createBtn,
+      opts.standalone === false ? null : appSwitcher({ current: 'cs', role: isTutorOnly() ? 'tutor' : 'teacher', navigate: ctx.navigate }), back));
   const scrim = h('div', { class: 'csa-scrim', 'aria-hidden': 'true', on: { click: () => menuBtn.click() } });
   const root = h('main', { class: ['cs', 'csa', 'csa-app', 'csa-v2'], dataset: { testid: 'csa-root' } }, top,
     h('div', { class: 'csa-layout' }, side, scrim, h('div', { class: 'csa-content' }, strip, fbar, onboardHost, body), insp), toasts);

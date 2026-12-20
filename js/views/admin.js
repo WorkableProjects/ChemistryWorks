@@ -87,6 +87,7 @@ export function render(root, ctx, params = {}) {
   };
 
   const shell = buildAdminShell({
+    navigate: ctx.navigate,
     items: NAV_ITEMS, current: tab, newBtn, sheetLink: h('span', { class: 'ash-toplinks' }, appsBtn, sheetLink), lockBtn,
     getTestCode: () => { try { return getBuilderTest().code || ''; } catch { return ''; } },
     onHome: () => select('dashboard'),

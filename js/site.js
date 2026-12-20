@@ -12,19 +12,37 @@
     onScroll();
     addEventListener('scroll', onScroll, { passive: true });
 
-    // Light/dark toggle (saved on this device; same key as the app, so the choice carries over).
-    const tbtn = nav.querySelector('.site-nav__theme');
-    const syncTheme = () => {
-      const dark = document.documentElement.dataset.theme === 'dark';
-      tbtn?.setAttribute('aria-pressed', String(dark));
+    // Theme (issue #119): System / Light / Dark, saved on this device under the app's key (cw:theme), so a choice made here or
+    // in the app carries over both ways. System follows the device, live. The head script already applied it before first paint.
+    const seg = nav.querySelector('.site-theme');
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    const readPref = () => { try { const t = JSON.parse(localStorage.getItem('cw:theme') || '"system"'); return t === 'light' || t === 'dark' ? t : 'system'; } catch { return 'system'; } };
+    const applyTheme = () => {
+      const pref = readPref();
+      const resolved = pref === 'system' ? (dark.matches ? 'dark' : 'light') : pref;
+      document.documentElement.dataset.theme = resolved;
+      const bg = getComputedStyle(document.documentElement.classList.contains('site') ? document.body : document.documentElement).getPropertyValue('--ink-950').trim();
+      if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+      seg?.querySelectorAll('[data-theme-pick]').forEach((b) => { const on = b.dataset.themePick === pref; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
     };
-    tbtn?.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('cw:theme', JSON.stringify(next)); } catch (e) { /* storage blocked */ }
-      syncTheme();
+    seg?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-theme-pick]');
+      if (!b) return;
+      try { localStorage.setItem('cw:theme', JSON.stringify(b.dataset.themePick)); } catch { /* storage blocked */ }
+      applyTheme();
     });
-    syncTheme();
+    seg?.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      const btns = [...seg.querySelectorAll('[data-theme-pick]')];
+      const i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const n = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
+      n.focus(); n.click();
+    });
+    dark.addEventListener?.('change', applyTheme);
+    addEventListener('storage', (e) => { if (e.key === 'cw:theme') applyTheme(); });
+    applyTheme();
 
     const btn = nav.querySelector('.site-nav__menu');
     const setOpen = (open) => {
@@ -234,8 +252,12 @@
       const greeting = `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${first ? `, ${first}` : ''}.`;
       document.querySelectorAll('[data-greet]').forEach((el) => { el.textContent = greeting; });
       document.querySelectorAll('[data-signed-in-text]').forEach((el) => { el.textContent = el.getAttribute('data-signed-in-text'); });
+      // Role hint from the app (js/lib/app-nav.js): 'student' | 'teacher' | 'tutor', nothing personal. Unknown -> the app root.
+      let role = '';
+      try { role = sessionStorage.getItem('cw:nav-role') || ''; } catch { /* storage blocked */ }
+      const SUFFIX = { teacher: '?admin=true', tutor: '?admin=true&app=cs' };
       document.querySelectorAll('[data-signed-in-href]').forEach((a) => {
-        a.setAttribute('href', a.getAttribute('data-signed-in-href'));
+        a.setAttribute('href', a.getAttribute('data-signed-in-href') + (SUFFIX[role] || ''));
         const label = a.querySelector('[data-label]');
         if (label && a.hasAttribute('data-signed-in-label')) label.textContent = a.getAttribute('data-signed-in-label');
       });

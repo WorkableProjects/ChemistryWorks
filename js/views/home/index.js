@@ -3,7 +3,7 @@
 // Contract testids: home, home-header, home-code-input, home-code-submit, up-next, continue-btn, in-progress, in-progress-<CODE>,
 // remove-attempt-<CODE>, results-list, practice-shelf, sync-chip.
 
-import { h, mount, icon, themeControl, emptyState } from '../../ui.js';
+import { h, mount, icon, themeControl, emptyState, appSwitcher } from '../../ui.js';
 import { getUser } from '../../lib/auth.js';
 import { load, remove } from '../../lib/storage.js';
 import { loadProfile, subscribeProfile } from '../../lib/profile.js';
@@ -103,7 +103,7 @@ export function render(root, ctx, params = {}) {
     h('a', { href: '?view=join', class: 'btn btn--subtle btn--sm', dataset: { testid: 'join-live-link' },
       on: { click: (e) => { e.preventDefault(); ctx.navigate('join'); } } }, icon('monitor', { size: 16 }), 'Join a live session'),
     h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
-    hubOn ? bellEl : null, themeControl());
+    hubOn ? bellEl : null, appSwitcher({ current: 'cw', role: 'student', navigate: ctx.navigate }), themeControl());
 
   // Offline / "a submission is waiting to be sent" banner, with Send now.
   const banner = networkBanner({ config: ctx.config });

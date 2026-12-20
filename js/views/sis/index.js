@@ -16,7 +16,8 @@
 // Contract testids: sis-root, sis-top, sis-menu, sis-rail, sis-nav-<page>, sis-badge-assignments, sis-class, sis-term,
 // sis-term-name, sis-term-status, sis-apps, sis-title, sis-meta, sis-footer, sis-scrim, sis-cmd-toggle.
 
-import { h, mount, icon, themeControl, toast } from '../../ui.js';
+import { h, mount, icon, themeControl, toast, appSwitcher } from '../../ui.js';
+import { isTutorOnly } from '../../lib/app-nav.js';
 import { applyRole } from '../../lib/theme.js';
 import { SHELL, COPY } from './copy.js';
 import { makeStaffApi } from './api.js';
@@ -78,7 +79,7 @@ export function render(host, appCtx, params = {}) {
   const top = h('header', { class: 'sis-top', dataset: { testid: 'sis-top' } },
     h('div', { class: 'sis-top__left' }, menuBtn, brand),
     cmd,
-    h('div', { class: 'sis-top__right' }, cmdToggle, appsBtn, themeControl()));
+    h('div', { class: 'sis-top__right' }, cmdToggle, appsBtn, appSwitcher({ current: 'sis', role: isTutorOnly() ? 'tutor' : 'teacher', navigate: appCtx.navigate }), themeControl()));
 
   // ----- rail -----
   const rail = h('nav', { class: 'sis-rail', id: 'sis-rail', 'aria-label': SHELL.railLabel, dataset: { testid: 'sis-rail' } });

@@ -119,6 +119,7 @@ self.CW_SW = {
     "js/lib/admin-session.js",
     "js/lib/algorithmic.js",
     "js/lib/api.js",
+    "js/lib/app-nav.js",
     "js/lib/attempt.js",
     "js/lib/auth.js",
     "js/lib/backup.js",

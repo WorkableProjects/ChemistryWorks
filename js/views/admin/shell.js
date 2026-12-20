@@ -5,7 +5,7 @@
 // once at import time. `render(host, ctx, helpers) -> cleanup?` mounts the view; an item without `render` (and not built in)
 // stays hidden, so entries for views that do not exist yet cost nothing.
 
-import { h, icon, brandLogo, themeControl } from '../../ui.js';
+import { h, icon, brandLogo, themeControl, appSwitcher } from '../../ui.js';
 import { load, save } from '../../lib/storage.js';
 import { getUser } from '../../lib/auth.js';
 import { ensureCss } from '../../lib/css-loader.js';
@@ -113,7 +113,7 @@ export function avatarTone(seed) {
  *  -> { el, panel, setCurrent(section, { testTab }), setRecent(codes), refreshTabs(), closeDrawer(), destroy() }
  * `el` holds the whole page (top bar, sidebar, content). Mount it, then put views into `panel`.
  */
-export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNavigate, onTestTab, onHome, onSignOut, onRecent, getTestCode = () => '', newBtn = null, sheetLink = null, lockBtn = null } = {}) {
+export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNavigate, onTestTab, onHome, onSignOut, onRecent, getTestCode = () => '', newBtn = null, sheetLink = null, lockBtn = null, navigate = null } = {}) {
   const st = { section: current, testTab: '', pref: (() => { const v = load('adminNav', null); return typeof v === 'boolean' ? v : (v && typeof v.collapsed === 'boolean' ? v.collapsed : null); })(), drawer: false, recent: [] };
   if (st.pref && typeof st.pref === 'object') st.pref = typeof st.pref.collapsed === 'boolean' ? st.pref.collapsed : null;
   else if (typeof st.pref !== 'boolean') st.pref = null;
@@ -163,7 +163,7 @@ export function buildAdminShell({ items = NAV_ITEMS, current = 'dashboard', onNa
   cleanups.push(() => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey); });
 
   const topbar = h('header', { class: 'ash-top' }, toggle, brand, crumbNav, h('span', { class: 'ash-spacer' }),
-    h('div', { class: 'ash-top__right' }, sheetLink, lockBtn, themeControl(), h('div', { class: 'ash-profilewrap' }, profileBtn, menu)));
+    h('div', { class: 'ash-top__right' }, sheetLink, lockBtn, appSwitcher({ current: 'cw', role: 'teacher', navigate }), themeControl(), h('div', { class: 'ash-profilewrap' }, profileBtn, menu)));
 
   /* ---- sidebar ---- */
   const navBtns = {};

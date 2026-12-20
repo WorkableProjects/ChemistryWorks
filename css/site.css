@@ -582,11 +582,20 @@ html.site, .site body { background: var(--ink-950); }
 :root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal):hover { --bg: var(--ink-brand); --fg: var(--paper-raised); }
 :root:not([data-theme="dark"]) .site--follow-theme .site-btn:not(.site-btn--ghost):not(.site-btn--tonal)::after { display: none; }
 
-/* Theme toggle: 40 px to match the Book tutoring pill; the invisible ring keeps a 44 px tap target. */
-.site-nav__theme {
-  display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; position: relative;
-  border: 1px solid var(--ink-line-2); border-radius: var(--r-pill); background: transparent; color: var(--on-ink); cursor: pointer;
+/* Theme (issue #119): System / Light / Dark in the same pill as the page links, 40 px tall to match Book tutoring.
+   Each 32 px button keeps a 44 px tap target with an invisible ring. On phones it moves into the open menu. */
+.site-theme { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--ink-line); border-radius: var(--r-pill); background: var(--ink-900); height: 40px; box-sizing: border-box; }
+.site-theme__btn {
+  position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: var(--r-pill); background: transparent; color: var(--on-ink-2); cursor: pointer;
+  transition: background-color var(--d-2) var(--ease), color var(--d-2) var(--ease);
 }
-.site-nav__theme::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
-.site-nav__theme .th-sun, :root[data-theme="dark"] .site-nav__theme .th-moon { display: none; }
-:root[data-theme="dark"] .site-nav__theme .th-sun { display: block; }
+.site-theme__btn::before { content: ''; position: absolute; inset: -6px -3px; border-radius: inherit; }
+.site-theme__btn svg { display: block; }
+.site-theme__btn:hover { color: var(--on-ink); }
+.site-theme__btn[aria-checked="true"] { color: var(--on-ink); background: var(--ink-850); box-shadow: inset 0 0 0 1px var(--ink-line-2); }
+@media (forced-colors: active) { .site-theme__btn[aria-checked="true"] { outline: 2px solid CanvasText; } }
+@media (max-width: 600px) {
+  .site-nav .site-theme { display: none; }
+  .site-nav[data-open] .site-theme { display: inline-flex; position: fixed; left: var(--gutter); bottom: var(--s-6); z-index: 50; }
+}

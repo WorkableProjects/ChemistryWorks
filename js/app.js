@@ -41,6 +41,7 @@ import * as runner from './views/runner/index.js';
 import * as results from './views/results.js';
 import * as feedback from './views/feedback.js';
 import * as submitted from './views/submitted.js';
+import { setTutorOnly, clearNavRole } from './lib/app-nav.js';
 
 // Rarely needed heavy views are lazy: an entry may be a loader `() => import(...)` that navigate() awaits once.
 const VIEWS = {
@@ -90,6 +91,7 @@ export const ctx = {
   signOut() {
     signOut();
     clearStore();
+    clearNavRole();
     navigate('landing');
   },
   navigate,
@@ -266,7 +268,7 @@ async function openTest(code, opts = {}) {
 // ?admin=true opens the teacher app launcher (ChemWorks, Chem Scheduler or ChemSIS); &app=cw / &app=cs / &app=sis, an old ?section= link
 // or #section goes straight to that app. #scheduler is the old link to the scheduler tab, now its own page.
 function openAdmin() {
-  tutorOnly = false;
+  tutorOnly = false; setTutorOnly(false);
   const sp = new URLSearchParams(location.search);
   const app = sp.get('app') || (location.hash === '#scheduler' ? 'cs' : sp.get('section') ? 'cw' : '');
   if (app === 'cs') return navigate('csadmin', { fromApps: true });
@@ -323,7 +325,7 @@ const sp0 = () => new URLSearchParams(location.search);
 async function openAsTutor(token) {
   const role = await schedulerRole(token);
   if (!role) return false;
-  tutorOnly = true;
+  tutorOnly = true; setTutorOnly(true);
   if (sp0().get('app') === 'sis' && (role === 'owner' || role === 'tutor')) openSis(); else navigate('csadmin');
   return true;
 }

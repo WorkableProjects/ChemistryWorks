@@ -934,3 +934,9 @@
 .csa-att__name { font-weight: 600; overflow-wrap: anywhere; }
 .csa-att__btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 10px; }
 .csa-att__btn:focus-visible { outline: 2px solid var(--cs-focus, currentColor); outline-offset: 1px; }
+
+/* Universal app switcher (issue #120) in the Chem Scheduler headers: same box as the neighbouring icon buttons. */
+.cs-page__actions { display: flex; align-items: center; gap: var(--cs-s-2, 8px); }
+.csa-top .app-nav__btn { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--cs-text-2); }
+.csa-top .app-nav__btn::before, .cs-page__actions .theme-ctl__btn::before { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
+.csa-top .app-nav__btn:hover { background: var(--cs-surface-2, var(--bg-sunken)); color: var(--cs-text); }
