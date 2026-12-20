@@ -496,6 +496,8 @@ test('link a hand-made assignment to a ChemWorks test: hand scores kept, the han
     await rowOf(s, 'it_cer1').locator(tid('sis-assign-link')).click();
     const dlg = s.page.locator(tid('sis-link-dialog'));
     await dlg.waitFor();
+    // Let the dialog finish fading in: mid-fade, axe reads half-transparent label colors as low contrast.
+    await s.page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     assert.deepEqual(await axe(s.page, '[data-testid="sis-link-dialog"]', 'link dialog'), []);
     await dlg.locator(tid('sis-link-pick')).selectOption('FX-QZ-MOLAR');
     await dlg.locator(tid('sis-link-confirm')).click();

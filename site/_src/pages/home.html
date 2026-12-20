@@ -22,6 +22,14 @@
       <button class="site-hero__pause" type="button" aria-pressed="false" aria-label="Pause the flask animation">{{pause}}</button>
     </section>
 
+    <!-- Announcements (issue #110): teacher-written, published and not expired only (apps-script/Public.gs). Hidden when there are none. -->
+    <section class="site-announce site-rule" data-announce data-public-src="{{R}}" aria-labelledby="ann-h" hidden>
+      <div class="site-wrap">
+        <h2 class="site-h3" id="ann-h">Announcements</h2>
+        <ul class="site-announce__list" data-announce-list></ul>
+      </div>
+    </section>
+
     <section class="site-expand" aria-labelledby="exp-h" data-pausable>
       <div class="site-expand__stick">
         <div class="site-expand__frame">
@@ -143,6 +151,29 @@
             </ul>
             <a class="site-link" href="{{R}}?view=csadmin">Open the tutor schedule</a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-sec site-rule" id="development" aria-labelledby="dev-h">
+      <div class="site-wrap site-split">
+        <div class="site-split__text" data-reveal>
+          <span class="site-tag">Development</span>
+          <h2 class="site-h2" id="dev-h">How ChemistryWorks is made</h2>
+          <p class="site-lede">Built by chemistry students and peer tutors with their teacher, and improved a little at a time during the school year.</p>
+          <dl class="site-facts">
+            <div><dt>Current version</dt><dd>{{version}}</dd></div>
+            <div><dt>Release notes</dt><dd>In the app, under Settings, then What's new</dd></div>
+            <div><dt>Source code</dt><dd><a class="site-link" href="https://github.com/WorkableProjects/ChemistryWorks" rel="noopener">Open on GitHub {{out}}</a></dd></div>
+          </dl>
+        </div>
+        <div class="site-faq" data-reveal>
+          <details><summary>What does it keep about my student?{{chev}}</summary><p>Their school Google name and email, their answers and grades, and tutoring bookings. It is all saved in a Google Sheet owned by the teacher's school account, not on a company's servers. There are no ads and no tracking scripts.</p></details>
+          <details><summary>Who can see my student's grades?{{chev}}</summary><p>Your student, and the class staff the teacher adds: chemistry teachers and approved peer tutors. A grade shows up for your student only after the teacher releases it. The public pages never show student names or grades.</p></details>
+          <details><summary>Is it the official grade?{{chev}}</summary><p>ChemSIS shows the class gradebook as the teacher keeps it. For report cards and transcripts, the school's own records count. Questions about a grade go to the chemistry teacher.</p></details>
+          <details><summary>How do updates work?{{chev}}</summary><p>New versions arrive on their own. The app refreshes the next time it opens, and every release has short notes in plain language under What's new. Nothing to install.</p></details>
+          <details><summary>Does it work on any device?{{chev}}</summary><p>Any recent browser on a phone, tablet, Chromebook or computer. After the first visit it keeps working offline and sends answers when it is back online. It supports keyboards, screen readers, read-aloud and light or dark mode.</p></details>
+          <details><summary>For developers{{chev}}</summary><p>A static site in plain JavaScript modules with no build framework, hosted on GitHub Pages, with Google Apps Script and Google Sheets as the backend. Unit and browser tests run on every change. Issues and pull requests are on GitHub.</p></details>
         </div>
       </div>
     </section>

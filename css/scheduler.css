@@ -934,3 +934,32 @@
 .csa-att__name { font-weight: 600; overflow-wrap: anywhere; }
 .csa-att__btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 10px; }
 .csa-att__btn:focus-visible { outline: 2px solid var(--cs-focus, currentColor); outline-offset: 1px; }
+
+/* Universal app switcher (issue #120) in the Chem Scheduler headers: same box as the neighbouring icon buttons. */
+.cs-page__actions { display: flex; align-items: center; gap: var(--cs-s-2, 8px); }
+.cs-page__top .app-bar__actions { margin-left: 0; } /* wrapped under the logo on a phone, the buttons stay left as before */
+.csa-top .app-nav__btn { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--cs-text-2); }
+.csa-top .app-nav__btn::before, .cs-page__actions .theme-ctl__btn::before { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
+.csa-top .app-nav__btn:hover { background: var(--cs-surface-2, var(--bg-sunken)); color: var(--cs-text); }
+
+/* Open times on phones (10.3): one row per time. Time and length on the left, where it is in the middle, the state in words on the right (never colour alone). */
+.cs-agenda__times--rows { display: grid; gap: var(--cs-s-2); }
+.cs-slotrow { box-sizing: border-box; display: grid; grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--cs-s-1) var(--cs-s-3); width: 100%; height: auto; min-height: 56px; padding: var(--cs-s-2) var(--cs-s-3); text-align: left; font-family: var(--cs-font-body); background: var(--cs-surface); border: 1px solid var(--cs-border-strong); color: var(--cs-text); }
+.cs-slotrow:hover:not(:disabled) { border-color: var(--cs-accent); background: var(--cs-open-soft); }
+.cs-slotrow__time { display: grid; gap: 2px; }
+.cs-slotrow__time strong { font: var(--cs-w-strong) var(--cs-text-md)/1.2 var(--cs-font-mono); font-variant-numeric: tabular-nums; }
+.cs-slotrow__len { font-size: var(--cs-text-xs); color: var(--cs-text-3); font-variant-numeric: tabular-nums; }
+.cs-slotrow__what { min-width: 0; font-size: var(--cs-text-sm); color: var(--cs-text-2); overflow-wrap: anywhere; }
+.cs-slotrow__state { display: inline-flex; align-items: center; gap: var(--cs-s-1); font-size: var(--cs-text-sm); font-weight: var(--cs-w-medium); white-space: nowrap; color: var(--cs-open); }
+.cs-slotrow__state svg { stroke: currentColor; }
+.cs-slotrow--full, .cs-slotrow--off { background: var(--cs-surface-2); border-style: dashed; }
+.cs-slotrow--full .cs-slotrow__state, .cs-slotrow--off .cs-slotrow__state { color: var(--cs-text-2); }
+.cs-slotrow:disabled { opacity: 1; cursor: not-allowed; color: var(--cs-text-3); }
+.cs-slotrow[aria-pressed="true"] { background: var(--cs-primary); border-color: var(--cs-primary); color: var(--cs-on-primary); }
+.cs-slotrow[aria-pressed="true"] .cs-slotrow__what, .cs-slotrow[aria-pressed="true"] .cs-slotrow__len, .cs-slotrow[aria-pressed="true"] .cs-slotrow__state { color: inherit; }
+@media (max-width: 380px) {
+  .cs-slotrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .cs-slotrow__what { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (pointer: coarse) { .cs-slotrow { min-height: 56px; } }
+.cs-slot:disabled { cursor: not-allowed; opacity: 0.6; }

@@ -157,6 +157,8 @@ test('a wrong code shows a plain message; the join page works on a phone', async
     s.onGas = be.handle;
     await s.page.goto(`${s.url}/`);
     await signIn(s.page, ADA.name, ADA.email);
+    // Below 1024 px the student home keeps Join a live session in the More menu (10.3.0 home redesign).
+    await s.page.locator(tid('home-more')).click();
     await s.page.locator(tid('join-live-link')).click();
     await s.page.locator(tid('join-code')).fill('zzzzz');
     await s.page.locator(tid('join-submit')).click();

@@ -37,14 +37,19 @@ import { applyRole } from './lib/theme.js';
 import { registerShortcuts, installShortcuts, MOD_LABEL } from './lib/shortcuts.js';
 import { openShortcutsOverlay } from './views/widgets/shortcuts-overlay.js';
 import * as landing from './views/landing.js';
-import * as runner from './views/runner/index.js';
-import * as results from './views/results.js';
-import * as feedback from './views/feedback.js';
-import * as submitted from './views/submitted.js';
+import { setTutorOnly, clearNavRole } from './lib/app-nav.js';
 
 // Rarely needed heavy views are lazy: an entry may be a loader `() => import(...)` that navigate() awaits once.
+// Issue #114: the runner, results, feedback and submitted views (and the question types they pull in) are no longer in the
+// first-load graph; prefetchTestViews() warms them in idle time after the first paint so opening a test stays instant.
+const TEST_VIEWS = {
+  runner: () => import('./views/runner/index.js'),
+  results: () => import('./views/results.js'),
+  feedback: () => import('./views/feedback.js'),
+  submitted: () => import('./views/submitted.js'),
+};
 const VIEWS = {
-  landing, runner, results, feedback, submitted,
+  landing, ...TEST_VIEWS,
   unavailable: () => import('./views/unavailable.js'),
   game: () => import('./views/game.js'),
   admin: () => import('./views/admin.js'),
@@ -90,6 +95,7 @@ export const ctx = {
   signOut() {
     signOut();
     clearStore();
+    clearNavRole();
     navigate('landing');
   },
   navigate,
@@ -266,7 +272,7 @@ async function openTest(code, opts = {}) {
 // ?admin=true opens the teacher app launcher (ChemWorks, Chem Scheduler or ChemSIS); &app=cw / &app=cs / &app=sis, an old ?section= link
 // or #section goes straight to that app. #scheduler is the old link to the scheduler tab, now its own page.
 function openAdmin() {
-  tutorOnly = false;
+  tutorOnly = false; setTutorOnly(false);
   const sp = new URLSearchParams(location.search);
   const app = sp.get('app') || (location.hash === '#scheduler' ? 'cs' : sp.get('section') ? 'cw' : '');
   if (app === 'cs') return navigate('csadmin', { fromApps: true });
@@ -323,7 +329,7 @@ const sp0 = () => new URLSearchParams(location.search);
 async function openAsTutor(token) {
   const role = await schedulerRole(token);
   if (!role) return false;
-  tutorOnly = true;
+  tutorOnly = true; setTutorOnly(true);
   if (sp0().get('app') === 'sis' && (role === 'owner' || role === 'tutor')) openSis(); else navigate('csadmin');
   return true;
 }
@@ -445,6 +451,23 @@ window.ChemistryWorks = Object.assign(window.ChemistryWorks || {}, {
   launcherSignedIn: () => Boolean(getUser()?.launcher),
 });
 start();
+
+// Issue #114: warm the test-taking views in idle time (one at a time) so the first "Open" does not wait on the network.
+// Skipped on Save-Data / 2G; never runs before the first view has painted.
+(function prefetchTestViews() {
+  const c = navigator.connection;
+  if (c && (c.saveData || /(^|-)2g$/.test(String(c.effectiveType || '')))) return;
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+  const queue = Object.entries(TEST_VIEWS);
+  const next = () => {
+    const item = queue.shift();
+    if (!item) return;
+    const [view, load] = item;
+    if (loaded.has(view)) return idle(next);
+    load().then((mod) => { if (!loaded.has(view)) loaded.set(view, mod); }).catch(() => {}).finally(() => idle(next));
+  };
+  setTimeout(() => idle(next), 2000);
+})();
 
 // App-wide connection state: a calm notice when the device goes offline, and when it comes back.
 window.addEventListener('offline', () => toast('You are offline. Your work is saved on this device and will sync when you reconnect.', { type: 'warning' }));

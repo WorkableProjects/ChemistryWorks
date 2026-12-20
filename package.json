@@ -1,6 +1,6 @@
 {
   "name": "chemistryworks",
-  "version": "10.2.0",
+  "version": "10.3.1",
   "private": true,
   "description": "ChemistryWorks \u2014 serverless chemistry testing platform (static HTML on GitHub Pages + Google Apps Script).",
   "type": "module",
@@ -8,16 +8,19 @@
     "start": "node scripts/serve.mjs",
     "test": "node --test test/unit/*.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 test/e2e/*.test.mjs",
+    "test:e2e:fast": "node --test --test-concurrency=4 test/e2e/*.test.mjs",
     "test:smoke": "node --test test/e2e/smoke.test.mjs",
     "test:all": "npm test && npm run test:e2e",
     "build:catalog": "node scripts/build-catalog.mjs",
-    "stamp:version": "node scripts/stamp-version.mjs && node scripts/build-sw-list.mjs",
+    "stamp:version": "node scripts/stamp-version.mjs && node scripts/build-site.mjs && node scripts/build-sw-list.mjs",
     "build:sw-list": "node scripts/build-sw-list.mjs",
     "gas:push": "clasp push --force",
     "gas:deploy": "clasp deploy -i \"$GAS_DEPLOYMENT_ID\" --description \"$npm_package_version\"",
     "validate:tests": "node scripts/validate-tests.mjs",
     "screenshots:sis": "node scripts/sis-screenshots.mjs",
-    "build:site": "node scripts/build-site.mjs"
+    "build:site": "node scripts/build-site.mjs",
+    "test:visual": "node --test --test-concurrency=1 test/visual/*.test.mjs",
+    "test:visual:update": "UPDATE_VISUAL=1 node --test --test-concurrency=1 test/visual/*.test.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -5,3 +5,4 @@ test-results/
 js/config.local.js
 .clasp.json
 .clasprc.json
+_site/

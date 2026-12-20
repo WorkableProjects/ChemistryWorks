@@ -47,7 +47,7 @@ export function mountTutoring(root, env) {
       h('td', { dataset: { label: T.cols.status } }, h('span', { class: ['sis-mystatus', `sis-mystatus--att-${k}`], dataset: { testid: 'sis-attendance', status: k } }, icon(ATT_ICON[k], { size: 16 }), h('span', {}, T.attendance[k]))));
   });
   const pastTable = past.length
-    ? h('div', { class: 'sis-myitems__wrap' }, h('table', { class: 'sis-myitems sis-past', dataset: { testid: 'sis-past' } },
+    ? h('div', { class: 'sis-myitems__wrap', tabindex: '0', role: 'region', 'aria-label': `${T.past} table` }, h('table', { class: 'sis-myitems sis-past', dataset: { testid: 'sis-past' } },
       h('caption', { class: 'sr-only' }, T.past),
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, T.cols.date), h('th', { scope: 'col' }, T.cols.tutor), h('th', { scope: 'col' }, T.cols.status))),
       h('tbody', {}, ...rows)))

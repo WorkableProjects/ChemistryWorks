@@ -133,7 +133,8 @@ test('Staff profile: EC value, qualifying assignments, final grade; exclude and 
     assert.match(await sec.locator(tid('sis-ec-final')).textContent(), / \+ .* extra credit = /);
     assert.deepEqual(await axe(s.page, 'profile'), []);
     await shot(s, 'teacher-profile-ec', sec);
-    // manual override needs a reason
+    // manual override needs a reason (10.3.0: the form sits in the collapsed "Adjust extra credit" disclosure, issue #112)
+    await sec.locator(tid('sis-ec-adjust-toggle')).click();
     await sec.locator(tid('sis-ec-override')).fill('1.75');
     await sec.locator(tid('sis-ec-save')).click();
     await sec.locator(tid('sis-ec-msg')).filter({ hasText: 'Add a reason' }).waitFor();
@@ -201,7 +202,10 @@ test('Extra credit report: Progress and Final versions, CSV; other reports end w
     const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.locator(tid('sis-rpt-csv')).click()]);
     assert.match(dl.suggestedFilename(), /^chemsis-extra-credit-final-/);
     const csv = fs.readFileSync(await dl.path(), 'utf8');
-    assert.match(csv.split('\r\n')[0], /Credit Earned \(%\)/);
+    // Row 1 is the "# Extra credit: Final report | Scope: …" comment; row 2 is the header.
+    const [comment, header] = csv.replace(/^\uFEFF/, '').split('\r\n');
+    assert.match(comment, /^"?# Extra credit: Final report/);
+    assert.match(header, /Credit Earned \(%\)/);
     // Tutoring vs. grade gains an EC column and the status block
     await s.page.locator(tid('sis-rpt-pick-tutoring')).click();
     await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec-footer')}`).waitFor();

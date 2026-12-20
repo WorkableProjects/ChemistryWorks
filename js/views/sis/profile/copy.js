@@ -77,6 +77,8 @@ export const PROFILE = Object.freeze({
   notFound: { title: 'Student not found', body: 'This student isn’t in any of your classes.' },
   ec: {
     title: (name) => `Extra credit for ${name}`,
+    adjustTitle: 'Adjust extra credit',
+    how: 'How extra credit is worked out',
     exclude: 'Exclude from extra credit',
     excludeHelp: 'Extra credit is left blank for this student.',
     override: 'Manual extra credit (percentage points)',

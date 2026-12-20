@@ -398,9 +398,11 @@ The public Staff page (`/site/staff/`) is built from one file, `data/staff.json`
    | `photo` | No | A file name in `assets/staff/`. Leave it `""` to show initials |
    | `details` | No | Longer text shown only in the profile that opens when someone clicks the card |
    | `book` | No | `true` adds a **Book a session** button (to Chem Scheduler) in the profile. Use it for tutors |
+   | `email` | No | Shown as a mail link in the profile. **Only add it for someone who has agreed to publish it** |
+   | `hidden` | No | `true` keeps the entry in the file but off the page |
 
 3. `groups` sets the order of the headings. Add a new name (e.g. `"Lab assistants"`) to create a new section.
-4. Click **Commit changes**. GitHub checks nothing for you, so keep the quotes, commas and brackets exactly as in the example. If the file has a mistake, the page shows "Profiles are on the way" instead of the list. Paste the file into any JSON checker (search "JSON validator") to find the error.
+4. Click **Commit changes**. GitHub checks nothing for you, so keep the quotes, commas and brackets exactly as in the example. If the file has a mistake, the page shows "Couldn't load staff profiles" with **Try again** instead of the list. Paste the file into any JSON checker (search "JSON validator") to find the error.
 
 ### Add a photo
 
@@ -418,6 +420,14 @@ Edit or delete their entry in `data/staff.json` and commit. To remove a photo, a
 - Open `<your site>/site/staff/` after GitHub Pages finishes (the **Actions** tab shows a green tick).
 - Locally: `npm start`, then open http://localhost:3000/site/staff/.
 - `?mock=1` (e.g. `/site/staff/?mock=1`) shows the made-up example profiles from `data/staff.example.json`, to preview the layout. Never copy those into `staff.json`.
+
+### Announcements and open tutoring times (10.3.0)
+
+These come from the Apps Script backend, not from a file, so they need the 10.3.0 backend (redeploy it: see CLAUDE.md "Updating the Apps Script backend" or section 5).
+
+- **Announcements:** in ChemWorks (teacher), open **More → Announcements**. Each needs a title and a **last day**; it stops showing after 11:59 pm Pacific on that day. Unchecked **Show on the homepage** saves a draft. At most 3 show at once (soonest ending first) and 20 are stored. They are saved in a new **Announcements** sheet the backend creates on first save. Never put student names in them.
+- **Open tutoring times** on the Services page list this week's bookable Chem Scheduler times and the number of open spots. Tutor names, emails and rooms are never sent to signed-out visitors.
+- Both are cached for 2 minutes; saving an announcement clears the cache at once.
 
 ## 8. Verify end to end
 

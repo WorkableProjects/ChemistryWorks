@@ -9,10 +9,10 @@
 // Every URL is relative to the worker's scope, because Pages serves the site under /ChemistryWorks/.
 // Stamped by scripts/build-sw-list.mjs. sw.js changes on every release, so every browser sees the update, and the
 // versioned import URL can never come from a stale HTTP cache (older registrations allowed that for imports).
-const SW_VERSION = '10.2.0';
+const SW_VERSION = '10.3.1';
 importScripts(`sw-list.js?v=${SW_VERSION}`);
 
-const { version, files } = self.CW_SW;
+const { version, files, lazy = [] } = self.CW_SW;
 const SHELL_CACHE = `cw-shell-${version}`;
 const DATA_CACHE = 'cw-data';
 const EXTERNAL_CACHE = 'cw-external';
@@ -20,7 +20,8 @@ const EXTERNAL_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.clou
 
 const scope = new URL(self.registration.scope);
 const shellUrls = files.map((f) => new URL(f, scope).href);
-const shellSet = new Set(shellUrls);
+// `files` are warmed in the background; `lazy` files are versioned shell files cached on first use (issue #114).
+const shellSet = new Set([...shellUrls, ...lazy.map((f) => new URL(f, scope).href)]);
 const indexUrl = new URL('index.html', scope).href;
 const schedulerUrl = new URL('Scheduler/index.html', scope).href;
 
@@ -56,6 +57,29 @@ async function warmShell() {
   }
 }
 
+/** Cache the shell files (core or lazy) of this version that the page reports it already loaded. */
+async function keepUsed(urls) {
+  const cache = await caches.open(SHELL_CACHE);
+  const want = [...new Set(urls.map((u) => {
+    try {
+      const url = new URL(u);
+      const stamp = url.searchParams.get('v');
+      if (url.origin !== scope.origin || url.searchParams.has('check') || (stamp && stamp !== version)) return '';
+      return shellSet.has(url.origin + url.pathname) ? url.origin + url.pathname : '';
+    } catch { return ''; }
+  }).filter(Boolean))];
+  for (let i = 0; i < want.length; i += 20) {
+    if (superseded()) return;
+    await Promise.all(want.slice(i, i + 20).map(async (u) => {
+      try {
+        if (await cache.match(u)) return;
+        const res = await fetch(new Request(u, { cache: 'no-cache' }));
+        if (res.ok) await cache.put(u, res);
+      } catch { /* offline: fetched on demand later */ }
+    }));
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     // Remove older app-code caches. Cached tests (cw-data) and saved answers (localStorage) are kept.
@@ -82,7 +106,10 @@ self.addEventListener('message', (event) => {
   const type = event.data && event.data.type;
   if (type === 'SKIP_WAITING') self.skipWaiting();
   if (type === 'CW_WARM') {
-    event.waitUntil(warmShell().then(() => event.source && event.source.postMessage({ type: 'CW_WARMED', version })));
+    // `used`: files the page already loaded, possibly before this worker controlled it (the first visit). Keep the
+    // versioned shell files among them, so a file loaded only then (a lazy view, its imports) still works offline.
+    const used = Array.isArray(event.data.used) ? event.data.used : [];
+    event.waitUntil(Promise.all([warmShell(), keepUsed(used)]).then(() => event.source && event.source.postMessage({ type: 'CW_WARMED', version })));
   }
 });
 

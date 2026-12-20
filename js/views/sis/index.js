@@ -16,7 +16,8 @@
 // Contract testids: sis-root, sis-top, sis-menu, sis-rail, sis-nav-<page>, sis-badge-assignments, sis-class, sis-term,
 // sis-term-name, sis-term-status, sis-apps, sis-title, sis-meta, sis-footer, sis-scrim, sis-cmd-toggle.
 
-import { h, mount, icon, themeControl, toast } from '../../ui.js';
+import { h, mount, icon, toast, appBar, appBarActions } from '../../ui.js';
+import { isTutorOnly } from '../../lib/app-nav.js';
 import { applyRole } from '../../lib/theme.js';
 import { SHELL, COPY } from './copy.js';
 import { makeStaffApi } from './api.js';
@@ -24,7 +25,7 @@ import { pageFrame } from './parts/frame.js';
 import { PAGES, ALL_CLASSES_PAGES, NO_CLASS_PAGES, readRoute, buildSearch } from './route.js';
 import { termIndicator, setTerm } from './parts/term.js';
 
-export const styles = ['scheduler', 'sis', 'sis-edit', 'sis-setup', 'sis-assign', 'sis-profile', 'sis-notify'];
+export const styles = ['scheduler', 'sis', 'sis-edit', 'sis-setup', 'sis-assign', 'sis-profile', 'sis-notify', 'sis-report'];
 
 const RAIL = [
   ['home', 'home'], ['gradebook', 'sheet'], ['assignments', 'layers'], ['tutoring', 'calendar'], ['students', 'users'], ['reports', 'file-text'], ['setup', 'settings'],
@@ -75,10 +76,9 @@ export function render(host, appCtx, params = {}) {
     img('assets/brand/sis/sis-mark.svg', 'sis-brand__mark sis-light', '', 26, 36), img('assets/brand/sis/sis-mark-dark.svg', 'sis-brand__mark sis-dark', '', 26, 36));
   const appsBtn = h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm sis-apps', dataset: { testid: 'sis-apps' }, 'aria-label': SHELL.apps, title: SHELL.apps,
     on: { click: () => appCtx.navigate('apps') } }, icon('grid', { size: 16 }), h('span', { class: 'sis-apps__label' }, SHELL.apps));
-  const top = h('header', { class: 'sis-top', dataset: { testid: 'sis-top' } },
-    h('div', { class: 'sis-top__left' }, menuBtn, brand),
-    cmd,
-    h('div', { class: 'sis-top__right' }, cmdToggle, appsBtn, themeControl()));
+  const top = appBar({ className: 'sis-top', brandClass: 'sis-top__left', actionsClass: 'sis-top__right', flat: 'nav', testid: 'sis-top',
+    brand: [menuBtn, brand], nav: cmd,
+    actions: appBarActions({ tools: [cmdToggle, appsBtn], current: 'sis', role: isTutorOnly() ? 'tutor' : 'teacher', navigate: appCtx.navigate }) });
 
   // ----- rail -----
   const rail = h('nav', { class: 'sis-rail', id: 'sis-rail', 'aria-label': SHELL.railLabel, dataset: { testid: 'sis-rail' } });

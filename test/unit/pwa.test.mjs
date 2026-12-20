@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { buildSwList } from '../../scripts/build-sw-list.mjs';
-import { canRegister } from '../../js/lib/sw-register.js';
+import { canRegister, usedFiles } from '../../js/lib/sw-register.js';
 import { SITE_VERSION } from '../../js/version.js';
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
@@ -60,10 +60,11 @@ test('index.html links the manifest, registers from a module and allows the work
 
 test('the Pages workflow publishes the worker, its list, the manifest and every precached file', async () => {
   const y = read('.github/workflows/pages.yml');
-  const cp = /cp -r ([^\n]+) _site\//.exec(y)[1].split(/\s+/);
-  for (const f of ['sw.js', 'sw-list.js', 'manifest.webmanifest']) assert.ok(cp.includes(f), f);
+  assert.match(y, /node scripts\/build-pages\.mjs/);
+  const assembler = read('scripts/build-pages.mjs');
+  for (const f of ['sw.js', 'sw-list.js', 'manifest.webmanifest']) assert.match(assembler, new RegExp(f.replace('.', '\\.')));
   const { precacheFiles } = await import('../../scripts/build-sw-list.mjs');
-  for (const f of await precacheFiles()) assert.ok(cp.includes(f.split('/')[0]), `${f} is published by pages.yml`);
+  for (const f of await precacheFiles()) assert.ok(assembler.includes(f.split('/')[0]), `${f} is published by pages.yml`);
 });
 
 test('install fetches only index.html (fast takeover in every browser); the rest is cached in the background', () => {
@@ -120,4 +121,16 @@ test('the version check also runs when a tab is shown again or restored from the
   assert.match(reg, /addEventListener\('pageshow'/);
   assert.match(reg, /visibilityState === 'visible'\) recheck\(\)/);
   assert.match(reg, /await refreshHttpCache\(\);/);
+});
+
+test('every script the HTML pages load is always cached, and files used before the worker took over are kept', async () => {
+  const { files } = JSON.parse((await buildSwList()).replace(/^[\s\S]*?=\s*/, '').replace(/;\s*$/, ''));
+  for (const html of ['index.html', 'Scheduler/index.html']) {
+    for (const [, src] of read(html).matchAll(/<script[^>]*\ssrc="(?!https?:)([^"?]+)/g)) assert.ok(files.includes(src), `${html} loads ${src}: it must be in the core list`);
+  }
+  const perf = { getEntriesByType: () => [{ name: 'https://x.test/js/a.js?v=1' }, { name: 'https://x.test/js/a.js?v=1' }, { name: 'https://cdn.test/k.css' }] };
+  assert.deepEqual(usedFiles(perf, 'https://x.test'), ['https://x.test/js/a.js?v=1'], 'same-origin files only, once each');
+  assert.deepEqual(usedFiles({}, 'https://x.test'), [], 'no Resource Timing: nothing');
+  const sw = read('sw.js');
+  assert.match(sw, /keepUsed\(used\)/, 'the worker caches the files the page reports');
 });

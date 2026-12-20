@@ -17,7 +17,7 @@ When more than one route fits, prefer the least costly route likely to finish co
 
 ## Releases and the changelog (required on every version bump)
 
-Every new version gets its own release notes file. Users read them in **Settings → What's new**.
+Every new version gets its own release notes file. They are **public**: students, families, teachers, tutors and a few developers read them in **Settings → What's new**. Write them for a 9th grader and a parent, not for developers (the commit history and PR are where developer detail goes).
 
 When you bump the version, do all of these in the same change:
 
@@ -27,23 +27,31 @@ When you bump the version, do all of these in the same change:
    ```md
    # 4.2.0 — YYYY-MM-DD
 
-   Optional one-line summary (e.g. "Backend upgrade required: see DEPLOYMENT.md").
+   One or two plain sentences: what this update means for the people using ChemistryWorks.
 
-   ## Added
-   - ...
+   ## New
+   - **Short name of the feature.** What you can do now, and who it is for.
 
-   ## Changed
-   - ...
+   ## Improved
+   - **Short name.** What got easier, faster or clearer.
 
    ## Fixed
-   - ...
+   - What was going wrong, said the way a user would notice it, and that it works now.
+
+   ## For teachers
+   - Only when a teacher has to act (e.g. a one-time Apps Script update, see DEPLOYMENT.md) or a setting only teachers see.
    ```
 
-   Only `#` title, `##` headings, `- ` bullets, paragraphs, `**bold**` and `` `code` `` are rendered. Leave out empty sections. Write for teachers and students, not developers.
+   Rules:
+   - The summary paragraph is required. Use only these four `##` headings, in this order, and leave out empty ones.
+   - Only `#` title, `##` headings, `- ` bullets, paragraphs, `**bold**` and `` `code` `` are rendered. Use `code` only for something a person types (a test code, a shortcut).
+   - Plain words: no file names, paths, function names, test ids, query-string URLs or jargon (backend, API, cache, service worker, e2e, CI, CSS, refactor, module). Say what people see: "pages open faster", "your choice is remembered on this device". "Apps Script" is fine under **For teachers**.
+   - Lead New/Improved bullets with a bold short name. Fold internal-only work (tests, tooling, cleanup) into one **Behind the scenes.** bullet under Improved, or leave it out.
+   - Calm and short: usually 3 to 10 bullets of 1 or 2 sentences, no emoji, hype or exclamation marks. Never include real names, emails or student details.
 3. Add the version to the **front** of `changelog/index.json` (newest first).
 4. If the release needs a new `apps-script/Code.gs`, also raise `BACKEND_VERSION` in `js/version.js` and `VERSION` in Code.gs. Otherwise leave them.
 
-`test/unit/changelog.test.mjs` fails if any of this is missing or out of order. If you finish user-facing work without bumping the version, ask whether to bump it.
+`test/unit/changelog.test.mjs` fails if any of this is missing or out of order, if the summary is missing, if headings are not the four above in order, or if a note uses developer wording (file names, `backend`, `service worker`, `e2e`, query-string links). If you finish user-facing work without bumping the version, ask whether to bump it.
 
 ## Commands
 
@@ -72,6 +80,7 @@ When asked for "Screenshot Suite" (ChemSIS screenshots), run `npm run screenshot
 
 - `teacher/`: grading (gradebook, inspector with an override reason), mass-grading (Assignments, Grade in bulk dialog), Students list and a student profile.
 - `student/`: dashboard grade, Gradebook details, one crop per assignment in `student/assignments/`, and Profile.
+- `reports/`: the Reports picker, one screen per report type (class reports, extra credit progress and final, student reports for one student, a class and all classes), and one example PDF per report in `reports/pdf/` (print layout, Letter).
 
 Add new screens to the script rather than taking one-off shots. Look at every image before sharing it.
 

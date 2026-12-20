@@ -12,6 +12,7 @@ import { rat } from '../../../lib/sis/scale.js';
 import { computeGrade } from '../../../lib/sis/grade.js';
 import { engineInput } from '../profile/model.js';
 import { EC, ruleText } from '../parts/ec-copy.js';
+import { metaBlockHtml } from './format.js';
 
 export const EXTRA_KINDS = Object.freeze(['missing', 'distribution', 'tutoring', 'ec']);
 export const EC_MODES = Object.freeze(['progress', 'final']);
@@ -20,7 +21,7 @@ const hasNum = (x) => x !== null && x !== undefined && x !== '' && Number.isFini
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.email.localeCompare(b.email);
 
 /** Whole days from one yyyy-MM-dd to another (never negative). */
-function daysBetween(from, to) {
+export function daysBetween(from, to) {
   const a = Date.parse(`${from}T00:00:00Z`), b = Date.parse(`${to}T00:00:00Z`);
   return Number.isFinite(a) && Number.isFinite(b) ? Math.max(0, Math.floor((b - a) / 86400000)) : 0;
 }
@@ -38,7 +39,7 @@ export function bands() {
   });
 }
 
-const bandOf = (letter) => { const L = String(letter || '')[0]; return 'ABCDF'.includes(L) && L ? L : ''; };
+export const bandOf = (letter) => { const L = String(letter || '')[0]; return 'ABCDF'.includes(L) && L ? L : ''; };
 
 function missingSection(rec) {
   const cats = new Map(((rec.settings && rec.settings.categories) || []).map((c) => [c.id, c.name]));
@@ -105,7 +106,8 @@ export function ecRows(rec, { min = 0 } = {}) {
     return { name: s.name || s.email, email: s.email, res, below, earnedText: raw.display, ec: res.ec, ecText: res.display, qualifying: EC.qualifying(res.qualifying, res.required),
       stillNeeded: res.excluded || res.manual ? REPORT.dash : String(res.stillNeeded), note,
       course: course ? `${course.display} ${course.letter}` : REPORT.dash, final: fin ? `${fin.display} ${fin.letter}` : REPORT.dash,
-      coursePercent: course ? course.percent : null, finalPercent: fin ? fin.percent : null, finalLetter: fin ? fin.letter : '' };
+      coursePercent: course ? course.percent : null, finalPercent: fin ? fin.percent : null, finalLetter: fin ? fin.letter : '',
+      courseDisplay: course ? course.display : '', courseLetter: course ? course.letter : '', finalDisplay: fin ? fin.display : '' };
   }).sort(byName);
 }
 
@@ -233,10 +235,10 @@ function sectionHtml(sec, i, total, report) {
   return `${i ? `<div class="sis-report__guide" aria-hidden="true"><span>Page ${i + 1}</span></div>` : ''}`
     + `<section class="sis-report__page" data-testid="sis-report-page" data-kind="${esc(sec.kind)}" data-class="${esc(sec.classId)}" aria-label="${esc(label)}">`
     + '<div class="sis-report__sheet"><header class="sis-report__head"><div class="sis-report__headin">'
-    + `<p class="sis-report__class"><span>${esc(sec.className)}</span> <span>${esc(periodText(sec.period))}</span> <span>${esc(report.header.term)}</span></p>`
+    + `<p class="sis-report__class"><span>${esc(sec.className)}</span> <span>${esc(periodText(sec.period))}</span> <span>${esc(report.header.term)}</span>${sec.group ? ` <span class="sis-rs-group">${esc(sec.group)}</span>` : ''}</p>`
     + `<div class="sis-report__heading">${i === 0 ? `<img class="sis-report__logo" src="${LOGO}" alt="${esc(REPORT.brand)}" height="24">` : ''}<div><h2 class="sis-report__title">${esc(C.title)}</h2></div></div>`
     + `<div class="sis-report__meta">${printed ? `<p class="sis-report__printed">${esc(printed)}</p>` : ''}</div></div></header>`
-    + `<div class="sis-report__body">${bodyHtml(sec, report)}</div><div class="sis-report__space" aria-hidden="true"></div></div>`
+    + `<div class="sis-report__body">${metaBlockHtml(report.meta)}${bodyHtml(sec, report)}</div><div class="sis-report__space" aria-hidden="true"><span class="sis-report__pageno">Page ${i + 1} of ${total}</span></div></div>`
     + `<p class="sis-report__foot sis-report__foot--screen"><span>${esc(REPORT.footer)}</span><span class="sis-report__pageno">Page ${i + 1} of ${total}</span></p></section>`;
 }
 

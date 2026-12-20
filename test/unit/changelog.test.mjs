@@ -32,6 +32,23 @@ test('each changelog has a "# <version> — <date>" title matching its file name
   }
 });
 
+// Release notes are public (students, families, teachers): see CLAUDE.md for the structure and the words to avoid.
+const HEADINGS = ['New', 'Improved', 'Fixed', 'For teachers'];
+const DEV_WORDS = /\.(m?js|gs|css)\b|data-testid|\be2e\b|service worker|\bbackend\b|\brefactor|localStorage|sessionStorage|\?(view|admin)=/i;
+
+test('each changelog is written for the public: a summary, then New / Improved / Fixed / For teachers in that order', () => {
+  for (const v of index) {
+    const text = read(`changelog/${v}.md`);
+    const { blocks } = parseChangelog(text);
+    assert.equal(blocks[0]?.type, 'para', `changelog/${v}.md needs a plain summary paragraph under the title`);
+    const heads = blocks.filter((b) => b.type === 'heading').map((b) => b.text);
+    const at = heads.map((h) => HEADINGS.indexOf(h));
+    assert.ok(at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])), `changelog/${v}.md headings ${JSON.stringify(heads)} must be from ${HEADINGS.join(', ')}, in that order`);
+    const line = text.split('\n').find((l) => DEV_WORDS.test(l));
+    assert.equal(line, undefined, `changelog/${v}.md uses developer wording: ${line}`);
+  }
+});
+
 test('parser: title, headings, lists, paragraphs, inline spans', () => {
   assert.deepEqual(parseTitle('# v2.5.0 – 2026-11-03'), { version: '2.5.0', date: '2026-11-03' });
   const p = parseChangelog('# 1.2.3 — 2026-01-01\n\nIntro\nline.\n\n## Added\n- one\n- **two** `x`\n\n## Fixed\n* three\n');

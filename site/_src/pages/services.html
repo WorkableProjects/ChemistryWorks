@@ -24,6 +24,12 @@
             <li class="site-fact">Or from a result that needs work</li>
           </ul>
           <a class="site-btn" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
+          <!-- Open times this week (issue #110): aggregate only, times and open-spot counts; no tutor names or rooms. -->
+          <div class="site-times" data-tutoring data-public-src="{{R}}" aria-live="polite" hidden>
+            <h3 class="site-h3">Open times this week</h3>
+            <ul class="site-times__list" data-tutoring-list></ul>
+            <p class="site-muted site-times__note" data-tutoring-note></p>
+          </div>
         </div>
         <ol class="site-steps">
           <li class="site-step" data-reveal><span class="site-step__n">1</span><div><h3 class="site-h3">Sign in with your school Google account</h3><p>The same account you use for ChemWorks. Nothing new to remember.</p></div></li>

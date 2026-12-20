@@ -8,6 +8,7 @@ import { hasUnseenChangelog } from './lib/changelog.js';
 import { SITE_VERSION } from './version.js';
 import { CONFIG } from './config.js';
 import { formulaToHTML } from './lib/formula.js';
+import { appDestinations, saveNavRole, confirmLeave } from './lib/app-nav.js';
 
 /**
  * Create an element.
@@ -536,7 +537,90 @@ export function themeControl({ floating = false } = {}) {
   return wrap;
 }
 
-/** Standard app header used by runner/admin. `right` is a Node or array of Nodes. */
+/**
+ * Universal app switcher (issue #120): one header button that lists Homepage, ChemWorks, Chem Scheduler and ChemSIS for the
+ * signed-in role (js/lib/app-nav.js). `current` is the app this header belongs to; `role` 'student' | 'teacher' | 'tutor';
+ * `navigate(view, params)` switches inside the app without a reload (the links keep real hrefs for new-tab and middle-click).
+ * Wears the .theme-ctl classes so every header that already sizes its Settings button sizes this one the same.
+ * Contract testids: app-nav, app-nav-toggle, app-nav-menu, app-nav-<home|cw|cs|sis>.
+ */
+export function appSwitcher({ current = '', role = 'student', navigate = null } = {}) {
+  saveNavRole(role);
+  const dests = appDestinations(role);
+  const links = dests.map((d) => h('a', {
+    class: 'app-nav__link', href: d.href, 'aria-current': d.id === current ? 'page' : null, dataset: { testid: `app-nav-${d.id}` },
+    on: { click: (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // new tab / window: let the browser open the href
+      if (d.id !== current && !confirmLeave()) { e.preventDefault(); return; } // unsaved work: the user chose to stay
+      setOpen(false);
+      if (d.external || !navigate) return; // the homepage is a full page load; the session stays in sessionStorage
+      e.preventDefault();
+      if (d.id !== current) navigate(d.view, d.params);
+    } },
+  }, h('span', { class: `app-nav__mark app-nav__mark--${d.id}`, 'aria-hidden': 'true' }, icon(APP_ICONS[d.id], { size: 16 })),
+  h('span', { class: 'app-nav__label' }, d.label),
+  d.id === current ? h('span', { class: 'app-nav__here' }, 'Here') : null));
+  const pop = h('nav', { class: 'theme-ctl__pop app-nav__pop', 'aria-label': 'Switch app', hidden: true, dataset: { testid: 'app-nav-menu' } },
+    h('p', { class: 'theme-ctl__title' }, 'Go to'), h('div', { class: 'app-nav__list' }, links));
+  const btn = h('button', { type: 'button', class: 'theme-ctl__btn app-nav__btn', 'aria-label': 'Switch app', title: 'Switch app', 'aria-expanded': 'false',
+    'aria-controls': 'app-nav-pop', dataset: { testid: 'app-nav-toggle' }, on: { click: (e) => { e.stopPropagation(); setOpen(pop.hidden); } } }, icon('grid', { size: 18 }));
+  pop.id = 'app-nav-pop';
+  const wrap = h('div', { class: 'theme-ctl app-nav', dataset: { testid: 'app-nav' } }, btn, pop);
+  function setOpen(open) {
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) (pop.querySelector('[aria-current="page"]') || links[0]).focus();
+  }
+  const onDoc = (e) => { if (!pop.hidden && !wrap.contains(e.target)) setOpen(false); };
+  const onKey = (e) => {
+    if (pop.hidden) return;
+    if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btn.focus(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const i = links.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      links[(i + (e.key === 'ArrowDown' ? 1 : links.length - 1)) % links.length].focus();
+    }
+  };
+  document.addEventListener('click', onDoc);
+  document.addEventListener('keydown', onKey, true);
+  const mo = new MutationObserver(() => {
+    if (!wrap.isConnected) { document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey, true); mo.disconnect(); }
+  });
+  requestAnimationFrame(() => { if (wrap.isConnected) mo.observe(document.body, { childList: true, subtree: true }); });
+  return wrap;
+}
+const APP_ICONS = { home: 'home', cw: 'layers', cs: 'calendar', sis: 'sheet' };
+
+/**
+ * The shared app bar (issue #131 section 6.5, contract in docs/app-shell.md). Every app header is built with it, so the brand,
+ * the page navigation and the controls sit in the same places in ChemWorks, Chem Scheduler and ChemSIS.
+ *   brand    Node(s) on the left: menu button, logo, current-app title.
+ *   nav      Node(s) after the brand: breadcrumbs, a command bar, page links. With `navLabel` the slot is a <nav>.
+ *   actions  Node(s) pushed to the right edge, usually built with appBarActions() so the order is the same everywhere.
+ * `className` (and brandClass / navClass / actionsClass) keep an app's own look on top of the shared `.app-bar` rules.
+ * `flat` (true, 'brand' or 'nav') makes those wrappers layout-transparent (display: contents) for headers whose own rules place the children directly.
+ * Slots with nothing in them are left out.
+ */
+export function appBar({ brand = null, nav = null, actions = null, tag = 'header', className = '', brandClass = '', navClass = '', navLabel = '', actionsClass = '', flat = false, label = '', testid = '' } = {}) {
+  const filled = (c) => (Array.isArray(c) ? c.some(Boolean) : Boolean(c));
+  const slot = (name, extra, content, el = 'div', attrs = {}) => (filled(content) ? h(el, { class: [`app-bar__${name}`, extra], ...attrs }, content) : null);
+  return h(tag, { class: ['app-bar', (flat === true || flat === 'brand') && 'app-bar--flat-brand', (flat === true || flat === 'nav') && 'app-bar--flat-nav', className], 'aria-label': label || null, dataset: testid ? { testid } : {} },
+    slot('brand', brandClass, brand),
+    slot('nav', navClass, nav, navLabel ? 'nav' : 'div', navLabel ? { 'aria-label': navLabel } : {}),
+    slot('actions', actionsClass, actions));
+}
+
+/**
+ * The controls half of an app bar, in the one order every app uses: page tools, then the app switcher, then Settings
+ * (theme, text size, accent), then the account (avatar, badge or profile menu). `settings: false` when the account menu
+ * already carries Settings (Chem Scheduler admin's gear).
+ */
+export function appBarActions({ tools = null, current = '', role = 'student', navigate = null, settings = true, account = null } = {}) {
+  return [tools, appSwitcher({ current, role, navigate }), settings ? themeControl() : null, account];
+}
+
+
 /* ---------- Brand: logo images + animated flask loader ---------- */
 
 /**
@@ -592,19 +676,22 @@ export function flaskLoader({ size = 64, label = '', className = '', testid } = 
 /**
  * App shell header: slim navy bar with the ChemWorks mark + short name, the current title, any `right`
  * nodes and one settings popover (theme, motion, accent). Under 480 px only the mark shows.
- *   appHeader({ title, subtitle, right, onHome })   title 'ChemistryWorks' (default) means "no page title".
+ *   appHeader({ title, subtitle, right, account, onHome })   title 'ChemistryWorks' (default) means "no page title".
+ * `right` is page tools before Settings; `account` (avatar or badge) goes after Settings, as in appBarActions().
  */
-export function appHeader({ title = 'ChemistryWorks', subtitle = '', right = null, onHome = null } = {}) {
+export function appHeader({ title = 'ChemistryWorks', subtitle = '', right = null, account = null, onHome = null } = {}) {
   const pageTitle = title !== 'ChemistryWorks' ? title : '';
-  return h('header', { class: 'app-header' },
-    h('button', { class: 'brand', type: 'button', 'aria-label': 'ChemistryWorks home', on: { click: onHome }, dataset: { testid: 'brand' } },
-      h('span', { class: 'brand__logo' }, brandLogo('wordmark', { className: 'brand__wordmark' }), brandLogo('mark', { className: 'brand__mark' }))),
-    pageTitle || subtitle ? h('div', { class: 'brand__text' },
-      pageTitle ? h('span', { class: 'brand__name' }, pageTitle) : null,
-      subtitle ? h('span', { class: 'brand__sub' }, subtitle) : null,
-    ) : null,
-    h('div', { class: 'app-header__right' }, right, themeControl()),
-  );
+  return appBar({
+    className: 'app-header', actionsClass: 'app-header__right', flat: true,
+    brand: [
+      h('button', { class: 'brand', type: 'button', 'aria-label': 'ChemistryWorks home', on: { click: onHome }, dataset: { testid: 'brand' } },
+        h('span', { class: 'brand__logo' }, brandLogo('wordmark', { className: 'brand__wordmark' }), brandLogo('mark', { className: 'brand__mark' }))),
+      pageTitle || subtitle ? h('div', { class: 'brand__text' },
+        pageTitle ? h('span', { class: 'brand__name' }, pageTitle) : null,
+        subtitle ? h('span', { class: 'brand__sub' }, subtitle) : null,
+      ) : null],
+    actions: [right, themeControl(), account],
+  });
 }
 
 /** Student badge: avatar + name/email. */

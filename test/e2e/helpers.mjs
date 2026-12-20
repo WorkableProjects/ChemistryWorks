@@ -41,6 +41,17 @@ export const STUDENT = { name: 'Ada Lovelace', email: 'ada@example.org' };
 
 /** Start the static server and one chromium for the whole test file. */
 export async function startEnv() {
+  const baseUrl = process.env.CW_E2E_BASE_URL;
+  if (baseUrl) {
+    const browser = await chromium.launch();
+    return {
+      url: baseUrl.replace(/\/$/, ''),
+      browser,
+      async close() {
+        await browser.close().catch(() => {});
+      },
+    };
+  }
   const { server, url } = await listen(0);
   const browser = await chromium.launch();
   return {

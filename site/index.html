@@ -18,9 +18,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="../css/site-tokens.css" />
-  <link rel="stylesheet" href="../css/site.css" />
-  <script>document.documentElement.classList.add('site-js');try{var t=JSON.parse(localStorage.getItem('cw:theme')||'null');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <link rel="stylesheet" href="../css/site-tokens.css?v=10.3.1" />
+  <link rel="stylesheet" href="../css/site.css?v=10.3.1" />
+  <script>document.documentElement.classList.add('site-js');try{var t=JSON.parse(localStorage.getItem('cw:theme')||'"system"');document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}</script>
 </head>
 <body data-page="home">
   <a class="site-skip" href="#main">Skip to content</a>
@@ -36,10 +36,17 @@
       <div class="site-nav__end">
         <a class="site-nav__login" href="./login/" data-signed-in-href="../" data-signed-in-label="Open ChemWorks"><span data-label>Log in</span></a>
         <a class="site-btn site-btn--sm" href="../Scheduler/">Book tutoring</a>
-        <button class="site-nav__theme" type="button" aria-pressed="false" aria-label="Dark mode">
-          <svg class="th-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-          <svg class="th-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
-        </button>
+        <div class="site-theme" role="radiogroup" aria-label="Theme" data-testid="site-theme">
+          <button class="site-theme__btn" type="button" role="radio" aria-checked="true" aria-label="System theme" title="System" data-theme-pick="system">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          </button>
+          <button class="site-theme__btn" type="button" role="radio" aria-checked="false" aria-label="Light theme" title="Light" data-theme-pick="light">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+          </button>
+          <button class="site-theme__btn" type="button" role="radio" aria-checked="false" aria-label="Dark theme" title="Dark" data-theme-pick="dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          </button>
+        </div>
         <button class="site-nav__menu" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path class="mn-top" d="M4 8h16"/><path class="mn-bot" d="M4 16h16"/></svg>
         </button>
@@ -92,6 +99,14 @@
         <ul><li class="site-fact">10 practice game modes</li><li class="site-fact">Syncs with Google Classroom</li></ul>
       </aside>
       <button class="site-hero__pause" type="button" aria-pressed="false" aria-label="Pause the flask animation"><svg data-icon="pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><svg data-icon="play" hidden viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></button>
+    </section>
+
+    <!-- Announcements (issue #110): teacher-written, published and not expired only (apps-script/Public.gs). Hidden when there are none. -->
+    <section class="site-announce site-rule" data-announce data-public-src="../" aria-labelledby="ann-h" hidden>
+      <div class="site-wrap">
+        <h2 class="site-h3" id="ann-h">Announcements</h2>
+        <ul class="site-announce__list" data-announce-list></ul>
+      </div>
     </section>
 
     <section class="site-expand" aria-labelledby="exp-h" data-pausable>
@@ -219,6 +234,29 @@
       </div>
     </section>
 
+    <section class="site-sec site-rule" id="development" aria-labelledby="dev-h">
+      <div class="site-wrap site-split">
+        <div class="site-split__text" data-reveal>
+          <span class="site-tag">Development</span>
+          <h2 class="site-h2" id="dev-h">How ChemistryWorks is made</h2>
+          <p class="site-lede">Built by chemistry students and peer tutors with their teacher, and improved a little at a time during the school year.</p>
+          <dl class="site-facts">
+            <div><dt>Current version</dt><dd>10.3.1</dd></div>
+            <div><dt>Release notes</dt><dd>In the app, under Settings, then What's new</dd></div>
+            <div><dt>Source code</dt><dd><a class="site-link" href="https://github.com/WorkableProjects/ChemistryWorks" rel="noopener">Open on GitHub <svg class="site-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></dd></div>
+          </dl>
+        </div>
+        <div class="site-faq" data-reveal>
+          <details><summary>What does it keep about my student?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Their school Google name and email, their answers and grades, and tutoring bookings. It is all saved in a Google Sheet owned by the teacher's school account, not on a company's servers. There are no ads and no tracking scripts.</p></details>
+          <details><summary>Who can see my student's grades?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Your student, and the class staff the teacher adds: chemistry teachers and approved peer tutors. A grade shows up for your student only after the teacher releases it. The public pages never show student names or grades.</p></details>
+          <details><summary>Is it the official grade?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>ChemSIS shows the class gradebook as the teacher keeps it. For report cards and transcripts, the school's own records count. Questions about a grade go to the chemistry teacher.</p></details>
+          <details><summary>How do updates work?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>New versions arrive on their own. The app refreshes the next time it opens, and every release has short notes in plain language under What's new. Nothing to install.</p></details>
+          <details><summary>Does it work on any device?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Any recent browser on a phone, tablet, Chromebook or computer. After the first visit it keeps working offline and sends answers when it is back online. It supports keyboards, screen readers, read-aloud and light or dark mode.</p></details>
+          <details><summary>For developers<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>A static site in plain JavaScript modules with no build framework, hosted on GitHub Pages, with Google Apps Script and Google Sheets as the backend. Unit and browser tests run on every change. Issues and pull requests are on GitHub.</p></details>
+        </div>
+      </div>
+    </section>
+
     <section class="site-cta" id="cta">
       <div class="site-wrap" data-reveal>
         <h2 class="site-display">Stuck on stoichiometry?</h2>
@@ -260,6 +298,6 @@
       </div>
     </div>
   </footer>
-  <script src="../js/site.js" defer></script>
+  <script src="../js/site.js?v=10.3.1" defer></script>
 </body>
 </html>

@@ -81,7 +81,7 @@ export function mountGradebook(root, env) {
       h('th', { scope: 'col' }, G.cols.status), dueTh, h('th', { scope: 'col' }, G.cols.comment))),
     tbody);
   const emptyRows = h('p', { class: 'cs-meta sis-mygb__empty', hidden: true, dataset: { testid: 'sis-gb-empty' } });
-  const itemsHost = h('section', { class: 'sis-mygb__items', 'aria-label': G.itemsTitle }, note, h('div', { class: 'sis-myitems__wrap' }, table), emptyRows);
+  const itemsHost = h('section', { class: 'sis-mygb__items', 'aria-label': G.itemsTitle }, note, h('div', { class: 'sis-myitems__wrap', tabindex: '0', role: 'region', 'aria-label': `${G.itemsTitle} table` }, table), emptyRows);
 
   const page = h('div', { class: 'sis-mygb', dataset: { testid: 'sis-gradebook', whatif: 'false' } },
     h('div', { class: 'sis-mygb__head' },
