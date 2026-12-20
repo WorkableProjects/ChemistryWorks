@@ -80,6 +80,7 @@ When asked for "Screenshot Suite" (ChemSIS screenshots), run `npm run screenshot
 
 - `teacher/`: grading (gradebook, inspector with an override reason), mass-grading (Assignments, Grade in bulk dialog), Students list and a student profile.
 - `student/`: dashboard grade, Gradebook details, one crop per assignment in `student/assignments/`, and Profile.
+- `reports/`: the Reports picker, one screen per report type (class reports, extra credit progress and final, student reports for one student, a class and all classes), and one example PDF per report in `reports/pdf/` (print layout, Letter).
 
 Add new screens to the script rather than taking one-off shots. Look at every image before sharing it.
 
