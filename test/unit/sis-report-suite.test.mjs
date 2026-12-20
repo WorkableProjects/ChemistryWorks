@@ -33,7 +33,8 @@ test('options read from the URL, fall back for bad values, and write back only w
   assert.deepEqual([o.sort, o.dir, o.group], ['grade', 'desc', true]);
   assert.deepEqual(o.sclasses, ['a', 'b'], 'no repeats');
   assert.equal(o.sstudent, 'student01.p2@example.test', 'emails are lower case');
-  assert.deepEqual(readOptions(toParams(o)), o, 'the URL round trip is exact');
+  assert.equal(toParams(o).sstudent, undefined, 'the student email never goes in the URL');
+  assert.deepEqual(readOptions({ ...toParams(o), sstudent: o.sstudent }), o, 'the URL round trip is exact (with the pick kept apart)');
   const bad = readOptions({ from: '2026-13-45', sort: 'oops', dir: 'up', ecmode: 'x', sscope: 'none', ecmin: '-3' });
   assert.deepEqual([bad.from, bad.sort, bad.dir, bad.ecmode, bad.sscope, bad.min], ['', 'name', 'asc', 'progress', 'one', 0]);
   assert.deepEqual(toParams(DEFAULTS), {}, 'the defaults leave the URL clean');

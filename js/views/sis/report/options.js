@@ -80,11 +80,11 @@ export function toParams(o) {
   if (o.sscope !== 'one') out.sscope = o.sscope;
   if (o.sclass) out.sclass = o.sclass;
   if (o.sclasses.length) out.sclasses = o.sclasses.join(',');
-  if (o.sstudent) out.sstudent = o.sstudent;
+  // The student pick (an email) never goes in the URL: the page keeps it in sessionStorage.
   return out;
 }
 
-/** Every URL key an option can write (so the page can clear the ones that went back to the default). */
+/** Every URL key an option can write, plus the retired 'sstudent' key (so the page clears it from old links). */
 export const OPTION_KEYS = Object.freeze(['from', 'to', 'period', 'cat', 'excused', 'ecmin', 'ecmode', 'sort', 'dir', 'group', 'sscope', 'sclass', 'sclasses', 'sstudent']);
 
 /** A copy with the filters of this report put back to the default (sort, direction and the student pick are kept). */

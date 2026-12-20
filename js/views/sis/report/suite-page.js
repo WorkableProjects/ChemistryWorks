@@ -27,7 +27,9 @@ export async function mountSuite(root, ctx, kind) {
   const cache = new Map(); // classId -> sisGetClass reply
   const memo = new Map(); // classId|from|to|cat -> filtered record (so sort, period and group never recompute grades)
   let categories = []; // [{ id, name }] from the loaded classes
-  let opts = readOptions(ctx.params, { classes, ecMins });
+  const PICK_KEY = 'cw:sis-rpt-student';
+  const savedPick = () => { try { return sessionStorage.getItem(PICK_KEY) || ''; } catch { return ''; } };
+  let opts = readOptions({ ...ctx.params, sstudent: savedPick() }, { classes, ecMins });
   let current = null; // { report, build(): full report for print and CSV }
   let roster = []; // [{ email, name, classes }] of the loaded classes (the student search)
 
@@ -170,6 +172,7 @@ export async function mountSuite(root, ctx, kind) {
     for (const k of OPTION_KEYS) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(toParams(opts))) u.searchParams.set(k, v);
     history.replaceState(history.state, '', u);
+    try { if (opts.sstudent) sessionStorage.setItem(PICK_KEY, opts.sstudent); else sessionStorage.removeItem(PICK_KEY); } catch { /* storage off */ }
   }
   let pendingLoad = false;
   function commit(reload = false) {
