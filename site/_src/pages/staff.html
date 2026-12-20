@@ -18,6 +18,11 @@
           <p class="site-muted">Staff profiles appear here once each person has approved theirs.</p>
           <a class="site-btn site-btn--ghost" href="{{R}}Scheduler/">Book tutoring {{arrow}}</a>
         </div>
+        <div class="site-empty" data-staff-error role="alert" hidden>
+          <h2 class="site-h3">Couldn't load staff profiles</h2>
+          <p class="site-muted">Check your connection and try again.</p>
+          <button class="site-btn site-btn--ghost" type="button" data-staff-retry>Try again</button>
+        </div>
         <noscript><p class="site-muted">Turn on JavaScript to see staff profiles.</p></noscript>
       </div>
     </section>

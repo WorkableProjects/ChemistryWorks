@@ -384,3 +384,12 @@
 .adm-live.is-projector .pill { height: 36px; font-size: 18px; padding: 0 16px; }
 .adm-live.is-projector .adm-h2 { font-size: 32px; }
 .adm-live.is-projector .adm-live-bar { width: 220px; height: 14px; }
+
+/* Admin > Announcements (issue #110) */
+.ann-row { display: flex; gap: var(--space-3); align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.ann-row__text { display: grid; gap: 4px; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.ann-row__text p { margin: 0; }
+.ann-row__meta { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ann-row__actions { display: flex; gap: var(--space-2); }
+.ann-dates { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.ann-state--showing { color: var(--primary); }

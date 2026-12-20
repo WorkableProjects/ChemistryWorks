@@ -5,6 +5,14 @@
 .level-chip--proficient { background: var(--primary-soft); color: var(--primary-ink); border-color: var(--primary-line); }
 .level-chip--mastered { background: var(--success-soft); color: var(--success-ink); border-color: var(--success); }
 
+/* Shape cues: the level is also told by the border and a pattern, so it survives without colour (#110 8.6).
+   Not started: dotted. Developing: dashed. Proficient: solid. Mastered: solid, thicker. */
+.level-chip--none { border-style: dotted; }
+.level-chip--developing { border-style: dashed; }
+.level-chip--mastered { border-width: 2px; }
+.skill-row__pct, .skill-card__pct { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.skill-card__level { display: inline-flex; align-items: center; gap: var(--space-2); }
+
 /* Student page */
 .skills { gap: var(--space-5); }
 .skills-head { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -64,6 +72,12 @@
 .heat-cell--developing { background: var(--warning-soft); color: var(--warning-ink); }
 .heat-cell--proficient { background: var(--primary-soft); color: var(--primary-ink); }
 .heat-cell--mastered { background: var(--success-soft); color: var(--success-ink); }
+/* Patterns on the cells, so a level reads without colour: dashed top rule for Developing, solid double rule for Mastered, dotted for Not started. */
+.heat-cell { box-shadow: inset 0 3px 0 transparent; }
+.heat-cell--developing { box-shadow: inset 0 3px 0 var(--warning-ink); background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--warning-ink) 14%, transparent) 6px 8px); }
+.heat-cell--proficient { box-shadow: inset 0 3px 0 var(--primary-ink); }
+.heat-cell--mastered { box-shadow: inset 0 3px 0 var(--success-ink), inset 0 6px 0 var(--success-soft), inset 0 8px 0 var(--success-ink); }
+.heat-cell--none { background-image: radial-gradient(color-mix(in srgb, var(--text-muted) 40%, transparent) 1px, transparent 1px); background-size: 8px 8px; }
 .heat-cell__t { font-size: 12px; }
 .heat-drawer { display: flex; flex-direction: column; gap: var(--space-3); }
 .heat-wrong { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -75,3 +89,12 @@
 .heat-students label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) { .heat-cell:hover { filter: none; } }
+
+/* High-contrast mode: system colours drop the fills, so the borders and the text carry the level. */
+@media (forced-colors: active) {
+  .level-chip, .heat-cell { border: 1px solid CanvasText; background-image: none; box-shadow: none; forced-color-adjust: auto; }
+  .level-chip--developing { border-style: dashed; }
+  .level-chip--mastered, .heat-cell--mastered { border-width: 3px; border-style: double; }
+  .heat-cell--developing { border-style: dashed; }
+  .heat-cell:focus-visible { outline: 2px solid Highlight; }
+}

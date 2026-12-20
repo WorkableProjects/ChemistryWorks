@@ -56,3 +56,18 @@ export function readNavRole() {
 export function clearNavRole() {
   try { sessionStorage.removeItem(ROLE_KEY); } catch (e) { /* storage blocked */ }
 }
+
+// Unsaved work (issue #110 §6.4): a page with work that would be lost registers a guard; the app switcher asks before leaving.
+// guard() -> a message string when leaving would lose work, else '' / null.
+const guards = new Set();
+export function registerLeaveGuard(guard) { guards.add(guard); return () => guards.delete(guard); }
+/** The first pending-work message, or '' when it is safe to leave. */
+export function pendingLeaveMessage() {
+  for (const g of guards) { try { const m = g(); if (m) return String(m); } catch (e) { /* a broken guard never blocks */ } }
+  return '';
+}
+/** True when there is no pending work, or the user confirms leaving anyway. */
+export function confirmLeave(confirmFn = (m) => window.confirm(m)) {
+  const m = pendingLeaveMessage();
+  return !m || confirmFn(`${m}\n\nLeave anyway?`);
+}

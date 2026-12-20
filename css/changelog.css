@@ -1,0 +1,25 @@
+/* What's new dialog (changelog/*.md), loaded only when the dialog opens (js/views/changelog.js, issue #110). */
+.changelog { display: flex; flex-direction: column; gap: 8px; }
+.changelog__entry { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elev); }
+.changelog__summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; color: var(--text); }
+.changelog__summary::-webkit-details-marker { display: none; }
+.changelog__summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-fast) var(--ease); flex: none; }
+.changelog__entry[open] > .changelog__summary::before { transform: rotate(45deg); }
+.changelog__ver { font-family: var(--font-display); font-weight: 600; }
+.changelog__badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); }
+.changelog__date { margin-left: auto; font-size: 12px; color: var(--text-faint); }
+.changelog__body { padding: 0 14px 12px 31px; font-size: 14px; }
+.changelog__body p { margin: 6px 0; }
+.changelog__h { font-size: 12px; font-weight: 600; color: var(--text-faint); margin: 12px 0 4px; }
+.changelog__list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.changelog__body code { font-family: var(--font-mono, monospace); font-size: 0.92em; }
+.changelog { gap: 14px; }
+.changelog__current { border: 1px solid var(--primary-line); border-radius: var(--radius-lg); background: var(--primary-soft); padding: 14px 16px; }
+.changelog__current-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.changelog__current .changelog__ver { font-size: 20px; }
+.changelog__current .changelog__body { padding: 6px 0 0; }
+.changelog__current .changelog__h { color: var(--text-muted); }
+.changelog__older-h { font-size: 13px; font-weight: 600; color: var(--text-muted); margin: 4px 0 0; }
+.changelog__older { display: flex; flex-direction: column; gap: 6px; }
+.changelog__summary { min-height: 44px; }
+.changelog__error { display: grid; gap: 10px; justify-items: start; }

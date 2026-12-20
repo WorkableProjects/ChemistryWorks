@@ -1,0 +1,7 @@
+{
+  "_help": "Performance budgets (issue #114 / #110). test/unit/perf-budget.test.mjs fails when a value goes over its limit. Raise a limit only with a measured reason in the PR. Baseline 10.2.0: entry graph 1,509,476 bytes / 226 modules; precache 4,605,750 bytes / 599 files (all eager).",
+  "entryGraphBytes": 1050000,
+  "entryGraphModules": 170,
+  "swCoreBytes": 2000000,
+  "publicPageLocalScripts": 1
+}

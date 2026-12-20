@@ -1,9 +1,12 @@
 // Student home. Paints from local data at once, then updates when the server answers.
-// Order: header band (avatar, greeting, level ring, code field) -> Up next -> In progress -> Results -> Practice (side column on wide screens).
-// Contract testids: home, home-header, home-code-input, home-code-submit, up-next, continue-btn, in-progress, in-progress-<CODE>,
-// remove-attempt-<CODE>, results-list, practice-shelf, sync-chip.
+// Order: top bar -> header band (avatar, greeting, level ring, code field) -> compact app row -> two columns from 960 px:
+//   main: Today strip + Up next + calendar -> In progress -> Results (or Welcome steps for a new student)
+//   rail: Grade and extra credit (with the extra-credit button) -> Practice (suggestion, mistakes, bests, topic insights, badges).
+// On a phone the blocks stack in this order: Today, Grade and extra credit, In progress, Results, Practice.
+// Contract testids: home, home-header, home-code-input, home-code-submit, up-next, today-strip, continue-btn, in-progress, in-progress-<CODE>,
+// remove-attempt-<CODE>, results-list, practice-shelf, sync-chip, home-grade, home-ec-link.
 
-import { h, mount, icon, themeControl, emptyState, appSwitcher } from '../../ui.js';
+import { h, mount, icon, emptyState, stagger } from '../../ui.js';
 import { getUser } from '../../lib/auth.js';
 import { load, remove } from '../../lib/storage.js';
 import { loadProfile, subscribeProfile } from '../../lib/profile.js';
@@ -12,12 +15,17 @@ import { firstNameOf } from '../../lib/greetings.js';
 import { progressKey } from '../../lib/attempt.js';
 import { purgeAdaptiveRecords } from '../../lib/mastery-api.js';
 import { modeById as getGame } from '../../lib/modes/index.js';
-import { paintHubUpNext, reminderBanner } from './upnext.js';
+import { upNextList, upcomingAssignments, reminderBanner } from './upnext.js';
 import { calendarStrip } from './calendar.js';
 import { bell } from '../notifications.js';
-import { killed } from '../../config.js';
+import { killed, CONFIG } from '../../config.js';
 import { networkBanner } from '../tools/banner.js';
-import { elementTile, symbolOf, levelRing, trendLine, badgeShelf, syncChip, resultRow, modeLabel } from './parts.js';
+import { studentSnapshot } from '../../lib/mastery-api.js';
+import { elementTile, symbolOf, levelRing, trendLine, syncChip, resultRow, modeLabel } from './parts.js';
+import { homeTopbar } from './topbar.js';
+import { todayStrip } from './today.js';
+import { gradeCard, suggestionBlock, insightsBlock, badgesBlock } from './rail.js';
+import { readSis, refreshSis, canReach, todayInputs, STALE_MS } from './data.js';
 
 const section = (title, testid, ...body) => h('section', { class: 'home-section', 'aria-label': title, dataset: { testid } },
   h('h2', { class: 'home-section__title' }, title), ...body);
@@ -74,36 +82,25 @@ export function render(root, ctx, params = {}) {
   const avatarSlot = h('div', { class: 'home-avatar' });
   const metaEl = h('p', { class: 'home-meta' });
   const ringSlot = h('div', { class: 'home-ring' });
+  const labBtn = h('button', { class: 'btn btn--subtle btn--sm', type: 'button', dataset: { testid: 'home-open-lab' }, on: { click: () => ctx.navigate('lab', {}) } }, icon('flask', { size: 16 }), 'Open a lab notebook');
   const header = h('header', { class: 'home-header', dataset: { testid: 'home-header' } },
     avatarSlot,
     h('div', { class: 'home-header__text' },
       h('h1', { class: 'home-greeting' }, greeting),
       h('div', { class: 'home-meta-row' }, metaEl, chip),
-      h('div', { class: 'home-header__code' }, form, err, h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { testid: 'home-open-lab' }, on: { click: () => ctx.navigate('lab', {}) } }, 'Open a lab notebook'))),
+      h('div', { class: 'home-header__code' }, h('div', { class: 'home-codeline' }, form, labBtn), err)),
     ringSlot);
 
   const hubOn = !killed('classHub');
   const bellEl = hubOn ? bell(ctx, () => (profile && profile.hub) || null) : null;
-  const upnext = h('div', { id: 'home-upnext', class: 'home-upnext-slot' });
-  const inprog = h('div', { class: 'home-slot' });
-  const results = h('div', { class: 'home-slot' });
-  const practice = h('div', { class: 'home-slot' });
+  const today = todayStrip(ctx);
+  const upnext = h('div', { id: 'home-upnext', class: 'home-upnext-slot stagger-item', dataset: { testid: 'up-next' } });
+  const inprog = h('div', { class: 'home-slot stagger-item' });
+  const results = h('div', { class: 'home-slot stagger-item' });
+  const gradeSlot = h('div', { class: 'home-slot home-slot--grade stagger-item' });
+  const practice = h('div', { class: 'home-slot stagger-item' });
 
-  const topbar = h('div', { class: 'home-topbar' },
-    h('a', { href: '?view=profile', class: 'btn btn--subtle btn--sm', dataset: { testid: 'profile-link' },
-      on: { click: (e) => { e.preventDefault(); ctx.navigate('profile'); } } }, icon('user', { size: 16 }), 'Profile'),
-    h('a', { href: '?view=skills', class: 'btn btn--subtle btn--sm', dataset: { testid: 'skills-link' },
-      on: { click: (e) => { e.preventDefault(); ctx.navigate('skills'); } } }, icon('chart', { size: 16 }), 'My skills'),
-    h('a', { href: '?view=study', class: 'btn btn--subtle btn--sm', dataset: { testid: 'study-link' },
-      on: { click: (e) => { e.preventDefault(); ctx.navigate('study'); } } }, icon('book', { size: 16 }), 'Study hub'),
-    h('a', { href: '?view=portfolio', class: 'btn btn--subtle btn--sm', dataset: { testid: 'portfolio-link' },
-      on: { click: (e) => { e.preventDefault(); ctx.navigate('portfolio'); } } }, icon('layers', { size: 16 }), 'Portfolio'),
-    h('a', { href: '?view=explorer', class: 'btn btn--subtle btn--sm', dataset: { testid: 'explorer-link' }, title: 'Molecule and periodic table explorer',
-      on: { click: (e) => { e.preventDefault(); ctx.navigate('explorer'); } } }, icon('flask', { size: 16 }), 'Explorer'),
-    h('a', { href: '?view=join', class: 'btn btn--subtle btn--sm', dataset: { testid: 'join-live-link' },
-      on: { click: (e) => { e.preventDefault(); ctx.navigate('join'); } } }, icon('monitor', { size: 16 }), 'Join a live session'),
-    h('a', { href: '?admin=true', class: 'btn btn--subtle btn--sm', dataset: { testid: 'admin-link' } }, icon('home', { size: 16 }), 'Teacher'),
-    hubOn ? bellEl : null, appSwitcher({ current: 'cw', role: 'student', navigate: ctx.navigate }), themeControl());
+  const topbar = homeTopbar(ctx, { bell: hubOn ? bellEl : null });
 
   // Offline / "a submission is waiting to be sent" banner, with Send now.
   const banner = networkBanner({ config: ctx.config });
@@ -122,11 +119,12 @@ export function render(root, ctx, params = {}) {
     h('span', { class: 'cs-app__text' }, h('strong', {}, 'ChemSIS'), h('span', { class: 'cs-meta' }, 'Your grades and tutoring')),
     icon('right', { size: 18, className: 'cs-app__go' })));
 
-  const main = h('main', { class: 'home', dataset: { testid: 'home' } }, topbar, banner ? banner.el : null, header, apps,
-    h('div', { class: 'home-grid' },
-      h('div', { class: 'home-main' }, upnext, inprog, results),
-      h('aside', { class: 'home-side' }, practice)));
+  const homeMain = h('div', { class: 'home-main' }, upnext, inprog, results);
+  const homeSide = h('aside', { class: 'home-side', 'aria-label': 'Grade and practice' }, gradeSlot, practice);
+  const main = h('main', { class: 'home', dataset: { testid: 'home' } }, topbar.el, banner ? banner.el : null, header, apps,
+    h('div', { class: 'home-grid' }, homeMain, homeSide));
   mount(root, main);
+  stagger(homeMain); stagger(homeSide);
   import('../scheduler/atrisk-prompt.js').then((m) => m.maybePromptTutoring(main, ctx)).catch(() => {});
 
   // ----- painting -----
@@ -143,22 +141,55 @@ export function render(root, ctx, params = {}) {
     ringSlot.replaceChildren(levelRing(p));
   }
 
+  // ChemSIS facts (grade, extra credit, today's tutoring): cached summary first, then a background refresh.
+  const gasUrl = CONFIG.GAS_WEB_APP_URL;
+  const sis = { source: canReach(user, gasUrl) ? 'loading' : 'unavailable', summary: null, inflight: false, started: false };
+  const sisStale = () => !!sis.summary && (sis.source === 'offline' || sis.source === 'error' || (!sis.inflight && Date.now() - sis.summary.fetchedAt > STALE_MS));
+
+  async function loadSis() {
+    if (!canReach(user, gasUrl)) { sis.source = 'unavailable'; return; }
+    sis.started = true;
+    const cached = readSis(user.email);
+    if (cached && !sis.summary) { sis.summary = cached; sis.source = 'ready'; } else if (!sis.summary) sis.source = 'loading';
+    sis.inflight = true;
+    if (profile) { paintUpNext(profile); paintGrade(profile); }
+    const r = await refreshSis(user, { gasUrl });
+    if (!root.contains(main)) return;
+    sis.inflight = false;
+    if (r.ok) { sis.summary = r.summary; sis.source = 'ready'; } else sis.source = r.reason; // a failed refresh keeps what was cached
+    if (profile) { paintUpNext(profile); paintGrade(profile); }
+  }
+
   function paintUpNext(p) {
-    if (hubOn && p.hub && paintHubUpNext(upnext, ctx, p)) {
-      const banner = reminderBanner(ctx, p); const cal = calendarStrip(p.hub);
-      if (banner) upnext.prepend(banner);
-      upnext.append(cal); return;
+    const now = Date.now();
+    const hub = hubOn && p.hub ? p.hub : null;
+    const inp = todayInputs(sis.summary);
+    const stale = sisStale();
+    const skip = today.update({
+      upNext: hub && Array.isArray(hub.assignments) ? hub.assignments : [], tutoring: inp.tutoring, ec: inp.ec, now, source: sis.source,
+      stale: { upNext: !!hub && !p.synced && (p.state === 'offline' || p.state === 'error'), tutoring: stale, ec: stale },
+      onRetry: () => { loadSis(); },
+    });
+    const parts = [today.el];
+    if (hub && upcomingAssignments(hub).length) {
+      const reminder = reminderBanner(ctx, p);
+      if (reminder) parts.push(reminder);
+      parts.push(upNextList(ctx, p, { skip, now }), calendarStrip(hub));
+    } else {
+      const a = p.inProgress.find((x) => x.answered > 0);
+      if (a) parts.push(h('section', { class: 'home-section', 'aria-label': 'Up next' }, h('h2', { class: 'home-section__title' }, 'Up next'),
+        h('div', { class: 'row row--lead' },
+          elementTile(symbolOf(a.code), null),
+          h('div', { class: 'row__main' },
+            h('span', { class: 'row__title' }, a.title || a.code),
+            h('span', { class: 'row__meta' }, `${a.answered} of ${a.total || '?'} answered`)),
+          h('button', { type: 'button', class: 'btn btn--primary btn--sm', dataset: { testid: 'continue-btn' }, on: { click: () => ctx.openTest(a.code) } }, 'Continue', icon('right', { size: 14 })))));
     }
-    const a = p.inProgress.find((x) => x.answered > 0);
-    if (!a) { upnext.replaceChildren(); upnext.removeAttribute('data-testid'); return; }
-    upnext.dataset.testid = 'up-next';
-    upnext.replaceChildren(h('h2', { class: 'home-section__title' }, 'Up next'),
-      h('div', { class: 'row row--lead' },
-        elementTile(symbolOf(a.code), null),
-        h('div', { class: 'row__main' },
-          h('span', { class: 'row__title' }, a.title || a.code),
-          h('span', { class: 'row__meta' }, `${a.answered} of ${a.total || '?'} answered`)),
-        h('button', { type: 'button', class: 'btn btn--primary btn--sm', dataset: { testid: 'continue-btn' }, on: { click: () => ctx.openTest(a.code) } }, 'Continue', icon('right', { size: 14 }))));
+    upnext.replaceChildren(...parts.filter(Boolean));
+  }
+
+  function paintGrade(p) {
+    gradeSlot.replaceChildren(gradeCard(ctx, { source: sis.source, summary: sis.summary, stale: sisStale(), hasClasses: (p.classes || []).length > 0, onRetry: () => { loadSis(); } }));
   }
 
   function paintInProgress(p) {
@@ -206,14 +237,21 @@ export function render(root, ctx, params = {}) {
           h('span', {}, `${(getGame(b.game) && getGame(b.game).title) || b.game || 'Game'} on ${b.code}`),
           h('span', { class: 'mono' }, b.score.toLocaleString())))));
     }
-    shelf.push(h('h3', { class: 'home-sub' }, 'Badges'), badgeShelf(p.badges));
+    let snap = null;
+    try { snap = studentSnapshot(user.email); } catch { snap = null; }
+    const pick = snap ? suggestionBlock(ctx, user, snap) : null;
+    if (pick) shelf.unshift(pick);
+    const insights = snap ? insightsBlock(ctx, snap) : null;
+    if (insights) shelf.push(insights);
+    shelf.push(badgesBlock(p.badges));
     practice.replaceChildren(section('Practice', 'practice-shelf', ...shelf));
   }
 
   function paintAll(p) {
     profile = p;
     if (bellEl) bellEl.update();
-    paintHeader(p); paintUpNext(p); paintInProgress(p); paintResults(p); paintPractice(p);
+    paintHeader(p); paintUpNext(p); paintGrade(p); paintInProgress(p); paintResults(p); paintPractice(p);
+    if (!sis.started && (p.classes || []).length) loadSis();
   }
 
   const { profile: first0, done } = loadProfile(user, { onUpdate: (p) => { if (root.contains(main)) paintAll(p); } });
@@ -227,5 +265,5 @@ export function render(root, ctx, params = {}) {
     const idle = !document.activeElement || document.activeElement === document.body;
     if (idle && !document.querySelector('#modal-root .modal-overlay')) input.focus();
   }, 60);
-  return () => { offSync(); offProfile(); banner?.destroy(); };
+  return () => { offSync(); offProfile(); banner?.destroy(); topbar.destroy(); };
 }

@@ -16,6 +16,7 @@ import { createGrid } from './grid.js';
 import { createCards } from './cards.js';
 import { legendNode } from './legend.js';
 import { openBulkGrade } from '../bulk/grade-dialog.js';
+import { registerLeaveGuard } from '../../../lib/app-nav.js';
 
 const POLL_MS = 30000;
 const PHONE = '(max-width: 720px)';
@@ -232,10 +233,12 @@ export async function mount(root, ctx) {
 
   const onUnload = (e) => { if (ref.editor && ref.editor.dirty()) { e.preventDefault(); e.returnValue = GB.edit.leave; return GB.edit.leave; } };
   window.addEventListener('beforeunload', onUnload);
+  const offGuard = registerLeaveGuard(() => (ref.editor && ref.editor.dirty() ? GB.edit.leave : ''));
 
   return function cleanup() {
     alive = false; clearInterval(timer);
     window.removeEventListener('beforeunload', onUnload);
+    offGuard();
     if (ref.editor) { ref.editor.flush(); ref.editor.destroy(); }
     inspector.close({ restore: false }); toolbar.destroy();
     window.removeEventListener('resize', onResize); mq.removeEventListener('change', onMq);

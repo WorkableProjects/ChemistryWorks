@@ -14,7 +14,7 @@
  * upgrade period (adminKey in the request body). Every admin write is appended to the Log sheet.
  */
 
-var VERSION = '10.2.0';
+var VERSION = '10.3.0';
 
 var SUBMISSIONS_SHEET = 'Submissions';
 var TESTS_SHEET = 'Tests';
@@ -4062,7 +4062,11 @@ function csGetWeek_(who) {
   csBookable_(slots, events, win, counts).forEach(function (s) {
     var k = s.start + '|' + s.end;
     if (mineAt[k]) return;
-    if (!merged[k]) merged[k] = { start: s.start, end: s.end, locations: [], titles: [], topics: [] };
+    if (!merged[k]) merged[k] = { start: s.start, end: s.end, locations: [], titles: [], topics: [], spotsLeft: 0 };
+    // v10.3.0: open seats summed over the sessions at this time; null when any of them has no limit (the student list says "Open").
+    var capS = Number(s.capacity) || 0;
+    if (capS <= 0 || merged[k].spotsLeft === null) merged[k].spotsLeft = null;
+    else merged[k].spotsLeft += Math.max(0, capS - (counts[s.id] || 0));
     if (merged[k].locations.indexOf(s.location) < 0) merged[k].locations.push(s.location);
     if (s.title && merged[k].titles.indexOf(String(s.title)) < 0) merged[k].titles.push(String(s.title));
     addTopics(merged[k], s);

@@ -39,3 +39,20 @@ test('roleForView: staff views resolve to teacher, or tutor in a tutor-only sess
 test('unknown roles fall back to the student set (safe, nothing staff-only)', () => {
   assert.deepEqual(ids('nobody'), ids('student'));
 });
+
+test('leave guards: pending work asks before switching apps; a declined confirm keeps the page', async () => {
+  const { registerLeaveGuard, pendingLeaveMessage, confirmLeave } = await import('../../js/lib/app-nav.js');
+  assert.equal(pendingLeaveMessage(), '');
+  assert.equal(confirmLeave(() => { throw new Error('should not ask'); }), true);
+  let dirty = true;
+  const off = registerLeaveGuard(() => (dirty ? 'You have an unsaved grade.' : ''));
+  registerLeaveGuard(() => { throw new Error('broken guard'); })(); // registered then removed; a broken guard never blocks
+  assert.equal(pendingLeaveMessage(), 'You have an unsaved grade.');
+  assert.equal(confirmLeave(() => false), false);
+  assert.equal(confirmLeave(() => true), true);
+  dirty = false;
+  assert.equal(confirmLeave(() => false), true);
+  off();
+  dirty = true;
+  assert.equal(pendingLeaveMessage(), '');
+});

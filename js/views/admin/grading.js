@@ -27,6 +27,7 @@ import { renderItemAnalysis } from './item-analysis.js';
 import { typeUI, preloadQuestionTypes } from '../qtypes/registry.js';
 import { sketchImage } from '../widgets/sketch-canvas.js';
 import { readAnnotation, annotationEntries } from '../../lib/sketch-strokes.js';
+import { registerLeaveGuard } from '../../lib/app-nav.js';
 
 // Module state: remembered while switching tabs in the session.
 const BATCH = 50;
@@ -87,6 +88,7 @@ export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
     if (!busy && !G.selectedId && !G.analysis && G.mode === 'student' && resultsRes.peek()) drawList();
   });
   cleanups.push(unsub);
+  cleanups.push(registerLeaveGuard(() => (G.selectedId && typeof G.isDirty === 'function' && G.isDirty() ? 'You have an unsaved grade.' : '')));
   // Tag names come from the tags resource; the list redraws when they arrive.
   const tagsRes = sheetTagsResource(gasUrl);
   cleanups.push(tagsRes.subscribe(() => { if (alive && !busy && !G.selectedId && !G.analysis && resultsRes.peek()) { if (G.mode === 'student') drawList(); else draw(); } }));
@@ -737,6 +739,7 @@ export function renderGrading(root, ctx, { goSettings, openInBuilder }) {
     const snapshot = () => JSON.stringify([currentGrades(), currentComments(), note.value, releaseBox.checked, gradedBy.value.trim()]);
     let baseline = '';
     const isDirty = () => snapshot() !== baseline;
+    G.isDirty = isDirty; // read by the leave guard (issue #110: the app switcher asks before dropping an unsaved grade)
 
     const list = visibleRows();
     const pos = list.findIndex((r) => r.submission_id === row.submission_id);

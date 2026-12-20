@@ -1,6 +1,7 @@
 // My skills (?view=skills): the student's mastery of each skill (a question tag), what to work on next, a Practise button
 // that starts adaptive practice on that skill, and a Book tutoring link for skills that stay Developing.
-// Reads what this device holds (js/lib/mastery-api.js). Contract testids: skills, skills-empty, skills-next, skill-<tag>,
+// Every level is text plus an icon plus a border/pattern shape (css/skills.css), and every score also prints its percentage:
+// colour is never the only signal (#110 8.6). Reads what this device holds (js/lib/mastery-api.js). Contract testids: skills, skills-empty, skills-next, skill-<tag>,
 // skill-practise-<tag>, skills-practise-all, skill-tutoring-<tag>, skills-streak.
 
 import { h, mount, icon, toast } from '../ui.js';
@@ -97,6 +98,7 @@ export function render(root, ctx, params = {}) {
         h('div', { class: 'skill-row__main' },
           h('span', { class: 'skill-row__name' }, e.name),
           h('span', { class: 'skill-row__meta' }, e.level === 'developing' ? 'Needs more practice' : `Review ${inDays(e.due, now)}`)),
+        h('span', { class: 'skill-row__pct', dataset: { testid: `skills-next-pct-${e.tag}` } }, `${Math.round(e.score * 100)}%`),
         levelChip(e.level),
         practiseBtn(e.tag, 'Practise', `skill-practise-${e.tag}`))))
       : h('p', { class: 'skills-note', dataset: { testid: 'skills-next' } }, 'Nothing is due. Come back after a few days to review.');
@@ -104,7 +106,7 @@ export function render(root, ctx, params = {}) {
     const card = (e) => {
       const pct = Math.round(e.score * 100);
       return h('li', { class: 'skill-card', dataset: { testid: `skill-${e.tag}`, tag: e.tag, level: e.level } },
-        h('div', { class: 'skill-card__top' }, h('span', { class: 'skill-card__name' }, e.name), levelChip(e.level)),
+        h('div', { class: 'skill-card__top' }, h('span', { class: 'skill-card__name' }, e.name), h('span', { class: 'skill-card__level' }, h('span', { class: 'skill-card__pct' }, `${pct}%`), levelChip(e.level))),
         h('span', { class: 'skill-meter', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct, 'aria-label': `${e.name} score` },
           h('span', { class: 'skill-meter__fill', style: { width: `${pct}%` } })),
         h('p', { class: 'skill-card__meta' }, `${pct}% from ${e.n} ${e.n === 1 ? 'question' : 'questions'}, last ${ago(e.last, now)}`,

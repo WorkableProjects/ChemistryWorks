@@ -1,19 +1,14 @@
 // Class Hub on the student home: "Up next" rows from profile.hub, shared date/status helpers, teacher-reminder banner.
+// The Today strip (today.js) takes what is due now; Up next lists the rest.
 // Rows reuse the home's .row / element-tile style. Tokens only (css/hub.css, css/home.css).
 
 import { h, icon } from '../../ui.js';
 import { elementTile, symbolOf } from './parts.js';
-import { toMillis, formatDue } from '../../lib/dates.js';
+import { formatDue } from '../../lib/dates.js';
+import { toMs, dueOf, isDone, dayDiff } from '../../lib/today.js';
 
-const DAY = 86400000;
-const DONE = new Set(['turned_in', 'graded', 'released']);
-
-/** ms epoch from a number, numeric string or ISO string; null when absent. */
-export const toMs = toMillis;
-export const dueOf = (a) => toMs(a.effectiveDueAt != null ? a.effectiveDueAt : a.dueAt);
-export const isDone = (a) => DONE.has(a.status) || (a.status === 'late' && !!(a.submittedAt || a.late));
-const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const dayDiff = (t, now) => Math.round((startOfDay(t) - startOfDay(now)) / DAY);
+// ms epoch, due time and "handed in" live in js/lib/today.js (the Today strip uses the same rules); re-exported for the calendar.
+export { toMs, dueOf, isDone };
 const weekday = (t) => new Date(t).toLocaleDateString(undefined, { weekday: 'short' });
 const dateShort = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
@@ -68,14 +63,16 @@ export function assignmentRow(ctx, a, { now = Date.now() } = {}) {
       a.percentDone > 0 ? 'Continue' : 'Open', icon('right', { size: 14 }))));
 }
 
-/** Fill the #home-upnext slot. Returns true when it painted assignments. */
-export function paintHubUpNext(slot, ctx, profile, now = Date.now()) {
-  const items = upcomingAssignments(profile.hub).slice(0, 5);
-  if (!items.length) return false;
-  slot.dataset.testid = 'up-next';
-  slot.replaceChildren(h('h2', { class: 'home-section__title' }, 'Up next'),
+/**
+ * The "Up next" list: assignments not yet turned in, soonest first, leaving out the ones the Today strip already shows (`skip`: ids).
+ * Returns the section element, or null when nothing is left.
+ */
+export function upNextList(ctx, profile, { skip = new Set(), now = Date.now(), limit = 5 } = {}) {
+  const items = upcomingAssignments(profile.hub).filter((a) => !skip.has(String(a.id))).slice(0, limit);
+  if (!items.length) return null;
+  return h('section', { class: 'home-section home-upnext__list', id: 'home-upnext-list', 'aria-label': 'Up next', tabindex: '-1' },
+    h('h2', { class: 'home-section__title' }, 'Up next'),
     h('ul', { class: 'rows', dataset: { testid: 'up-next-list' } }, items.map((a) => assignmentRow(ctx, a, { now }))));
-  return true;
 }
 
 /** Banner for tests the teacher reminded this student about. */

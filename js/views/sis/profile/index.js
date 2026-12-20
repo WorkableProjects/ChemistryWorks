@@ -80,20 +80,31 @@ export async function mountProfile(root, ctx, email) {
       picker);
   }
 
+  // The class summary as a row of tiles per class: Overall, Trend, Missing, Tutoring (last 5), Updated. Same facts as the old table, one glance each.
   function summaryNode() {
     const C = PROFILE.summary.cols;
-    const missingCell = (n) => (n > 0 ? h('span', { class: 'sis-missing sis-missing--has' }, icon('alert', { size: 16 }), h('span', { class: 'cs-num', 'aria-hidden': 'true' }, String(n)), h('span', { class: 'sr-only' }, HOME.missingCount(n))) : h('span', { class: 'sis-missing' }, HOME.none));
-    const overall = (c) => h('span', { class: 'sis-profile__overall' }, gradeNode(c.overall.percent, 'sm'), c.overall.percent != null ? scaleNode(c.overall.percent, 'sm') : null);
-    const updated = (c) => (c.updated ? c.updated.text : PROFILE.updated.none);
-    const att = (c) => h('div', { class: 'sis-profile__tutor' }, strip(c.strip, { compact: true }), h('span', { class: 'cs-meta' }, PROFILE.tutoring.totals(c.attendance)));
-    const table = h('table', { class: 'cs-table sis-table sis-profile__table', dataset: { testid: 'sis-profile-summary' } }, h('caption', { class: 'sr-only' }, PROFILE.summary.title),
-      h('thead', {}, h('tr', {}, ...['period', 'cls', 'overall', 'trend', 'missing', 'tutoring', 'updated'].map((k) => h('th', { scope: 'col' }, C[k])))),
-      h('tbody', {}, ...prof.classes.map((c) => h('tr', { dataset: { testid: 'sis-profile-class-row', classId: c.classId } },
-        h('td', {}, HOME.periodLabel(c.period)), h('th', { scope: 'row', class: 'sis-profile__cls' }, c.name), h('td', {}, overall(c)), h('td', {}, spark(c.trend)),
-        h('td', {}, missingCell(c.missing.length)), h('td', {}, att(c)), h('td', { class: 'cs-meta' }, updated(c))))));
-    const cards = h('ul', { class: 'sis-cards sis-profile__cards', dataset: { testid: 'sis-profile-summary-cards' } }, ...prof.classes.map((c) => h('li', { class: 'cs-card' },
-      h('p', { class: 'sis-profile__cardtitle' }, `${HOME.periodLabel(c.period)} · ${c.name}`), overall(c), spark(c.trend), missingCell(c.missing.length), att(c), h('p', { class: 'cs-meta' }, updated(c)))));
-    return h('section', { class: 'sis-profile__sec sis-profile__sec--summary', 'aria-labelledby': 'sis-prof-summary' }, sectionTitle(PROFILE.summary.title, 'sis-prof-summary'), h('div', { class: 'sis-profile__scroll sis-profile__table', tabindex: '0', role: 'region', 'aria-label': `${PROFILE.summary.title} table` }, table), cards);
+    const many = prof.classes.length > 1;
+    const tile = (label, body, mod = '') => h('div', { class: ['sis-tile', mod && `sis-tile--${mod}`] }, h('p', { class: 'sis-tile__k' }, label), h('div', { class: 'sis-tile__v' }, ...body));
+    const missingBody = (n) => (n > 0
+      ? [h('span', { class: 'sis-missing sis-missing--has sis-tile__big' }, icon('alert', { size: 18 }), h('span', {}, HOME.missingCount(n)))]
+      : [h('span', { class: 'sis-missing sis-tile__big' }, icon('check', { size: 18 }), h('span', {}, HOME.none))]);
+    const group = (c) => {
+      const gid = `sis-prof-class-${c.classId}`;
+      const overall = c.overall.percent != null
+        ? [gradeNode(c.overall.percent, 'lg'), scaleNode(c.overall.percent, 'sm')]
+        : [gradeNode(null, 'lg')];
+      return h('div', { class: 'sis-profile__group', dataset: { testid: 'sis-profile-class-row', classId: c.classId } },
+        many ? h('h3', { class: 'sis-profile__grouptitle', id: gid }, `${HOME.periodLabel(c.period)} · ${c.name}`) : null,
+        h('div', { class: 'sis-tiles', role: 'group', 'aria-labelledby': many ? gid : 'sis-prof-summary' },
+          tile(C.overall, overall, 'overall'),
+          tile(C.trend, [spark(c.trend), c.trend.shown ? h('span', { class: 'cs-meta' }, c.trend.label) : null], 'trend'),
+          tile(C.missing, missingBody(c.missing.length)),
+          tile(C.tutoring, [strip(c.strip, { compact: true }), h('span', { class: 'cs-meta' }, PROFILE.tutoring.totals(c.attendance))], 'tutoring'),
+          tile(C.updated, [h('span', { class: 'sis-tile__text' }, c.updated ? c.updated.text : PROFILE.updated.none)])));
+    };
+    return h('section', { class: 'sis-profile__summary', 'aria-labelledby': 'sis-prof-summary', dataset: { testid: 'sis-profile-summary' } },
+      h('h2', { class: 'sr-only', id: 'sis-prof-summary' }, PROFILE.summary.title),
+      ...prof.classes.map(group));
   }
 
   function missingNode() {
@@ -137,7 +148,7 @@ export async function mountProfile(root, ctx, email) {
       ctx.api.forget?.();
       await load();
     };
-    const controls = h('form', { class: 'sis-ec__controls', dataset: { testid: 'sis-ec-controls' }, on: { submit: (e) => { e.preventDefault(); save(false); } } },
+    const form = h('form', { class: 'sis-ec__controls', dataset: { testid: 'sis-ec-controls' }, on: { submit: (e) => { e.preventDefault(); save(false); } } },
       h('div', { class: 'sis-setup__switch' }, exclude, h('label', { for: `${uid}-ex` }, h('span', { class: 'sis-setup__switchlabel' }, F.exclude), h('span', { class: 'cs-meta' }, F.excludeHelp))),
       h('div', { class: 'sis-ec__field' }, h('label', { for: `${uid}-ov`, class: 'sis-setup__switchlabel' }, F.override), value, h('span', { class: 'cs-meta' }, F.overrideHelp)),
       h('div', { class: 'sis-ec__field' }, h('label', { for: `${uid}-adj`, class: 'sis-setup__switchlabel' }, F.adjust), adjust, h('span', { class: 'cs-meta' }, F.adjustHelp)),
@@ -146,12 +157,16 @@ export async function mountProfile(root, ctx, email) {
         h('button', { type: 'submit', class: 'cs-btn cs-btn--primary cs-btn--sm', dataset: { testid: 'sis-ec-save' } }, F.save),
         (flags.override !== null && flags.override !== undefined) || flags.adjust ? h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', dataset: { testid: 'sis-ec-clear' }, on: { click: () => save(true) } }, F.clear) : null),
       msg);
+    // Collapsed by default: most of the time the formula is right. Open when a manual value, an adjustment or an exclusion is already set.
+    const open = !!(flags.excluded || (flags.override !== null && flags.override !== undefined) || flags.adjust || c.ec.manual || c.ec.adjust);
+    const controls = h('details', { class: 'sis-ec__adjust', open, dataset: { testid: 'sis-ec-adjust-panel' } },
+      h('summary', { dataset: { testid: 'sis-ec-adjust-toggle' } }, F.adjustTitle), form);
     return h('section', { class: 'sis-profile__sec sis-profile__sec--ec', 'aria-labelledby': 'sis-prof-ec', dataset: { testid: 'sis-profile-ec' } },
       sectionTitle(F.title(c.name), 'sis-prof-ec'),
-      ecHeadline(c.ec, { course: c.overall.empty ? null : c.overall, final: c.final }),
+      h('div', { class: 'sis-profile__echead' }, ecHeadline(c.ec, { course: c.overall.empty ? null : c.overall, final: c.final })),
       (c.ec.manual || c.ec.adjust) && flags.reason ? h('p', { class: 'cs-meta', dataset: { testid: 'sis-ec-why' } }, F.reasonShown(flags.reason)) : null,
       ecItemsTable(c.ec, { caption: `${EC.title}: ${c.name}` }),
-      h('p', { class: 'cs-meta' }, ruleText(c.ec)),
+      h('details', { class: 'sis-ec__adjust sis-ec__how', dataset: { testid: 'sis-ec-how' } }, h('summary', {}, F.how), h('p', { class: 'cs-meta' }, ruleText(c.ec))),
       controls);
   }
 
@@ -180,9 +195,9 @@ export async function mountProfile(root, ctx, email) {
   function paint() {
     if (!notes) notes = notesCard({ email, notes: prof.notes, api: ctx.api });
     const sideNotes = notes.node;
-    wrap.replaceChildren(bandNode(),
+    wrap.replaceChildren(bandNode(), summaryNode(),
       h('div', { class: 'sis-profile__grid' },
-        h('div', { class: 'sis-profile__main' }, missingNode(), summaryNode(), totalsNode(), ecNode(), recentNode()),
+        h('div', { class: 'sis-profile__main' }, totalsNode(), missingNode(), ecNode(), recentNode()),
         h('div', { class: 'sis-profile__aside' }, accNode(), sideNotes)));
   }
 

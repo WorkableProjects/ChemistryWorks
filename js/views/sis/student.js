@@ -28,7 +28,9 @@ export function render(root, ctx, params = {}) {
   let q = { class: params.class || '', missing: params.missing ? String(params.missing) : '' }; // gradebook choices kept in the URL
   const frame = pageFrame({ shape: SHAPES[tab], testid: 'sis-student-frame' });
   const title = h('h1', { class: 'sis-head__title', 'data-view-title': '', tabindex: '-1', dataset: { testid: 'sis-student-title' } }, SHELL.student[tab]);
+  const meta = h('p', { class: 'cs-meta sis-head__meta sis-student__meta', dataset: { testid: 'sis-student-meta' } }, STUDENT.pageMeta[tab]);
   const termEl = termIndicator(null, 'sis-term--student');
+  let focusEc = params.focus === 'ec' || location.hash === '#extra-credit'; // the home Extra credit button lands on the Profile's extra credit block
   const nav = h('nav', { class: 'cs-tabs sis-student__tabs', 'aria-label': SHELL.appName, dataset: { testid: 'sis-student-tabs' } });
 
   let record = null, models = null, loading = false, failed = false, alive = true, disposePage = () => {};
@@ -42,6 +44,7 @@ export function render(root, ctx, params = {}) {
   };
   const env = () => ({
     record, models, ctx, user, frame,
+    focusEc: () => { const f = focusEc && tab === 'profile'; if (f) focusEc = false; return f; },
     call: (action, body = {}) => (gasUrl ? publicCall(action, { idToken: getIdToken() || undefined, ...body }, { gasUrl }).catch(() => ({ ok: false, error: 'offline' })) : Promise.resolve({ ok: false, error: 'no_backend_url' })),
     params: { class: q.class, missing: q.missing },
     href: (id, extra) => search(id, extra),
@@ -71,6 +74,7 @@ export function render(root, ctx, params = {}) {
     tab = id;
     history.replaceState(null, '', `${location.pathname}${search(id)}`);
     title.textContent = SHELL.student[id];
+    meta.textContent = STUDENT.pageMeta[id];
     main.dataset.tab = id;
     paintTabs();
     paint();
@@ -98,7 +102,7 @@ export function render(root, ctx, params = {}) {
   const bellEl = user ? bell({ ...ctx, user }, () => null) : null; // the same bell as ChemWorks home: ChemSIS items only here
   const header = appHeader({ title: SHELL.appName, onHome: () => ctx.navigate('landing'), right: [appSwitcher({ current: 'sis', role: 'student', navigate: ctx.navigate }), user ? h('div', { class: 'sis-my-hdr app-header__group' }, bellEl, userBadge(user)) : null] });
   const main = h('main', { class: 'sis-student__main', dataset: { tab } },
-    h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title), termEl),
+    h('div', { class: 'sis-head' }, h('div', { class: 'sis-head__text' }, title, meta), termEl),
     nav, frame.el,
     h('p', { class: 'sis-footer', dataset: { testid: 'sis-student-footer' } }, COPY.footer));
   mount(root, h('div', { class: 'cs sis-student', dataset: { testid: 'sis-student' } }, header, main));

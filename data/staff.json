@@ -1,6 +1,9 @@
 {
-  "_help": "Staff page profiles. See DEPLOYMENT.md, section 7 'Staff page'. Only add people who have approved their profile.",
-  "groups": ["Teachers", "Tutors"],
+  "_help": "Staff page profiles. See DEPLOYMENT.md, section 7 'Staff page'. Only add people who have approved their profile. 'email' is shown only for people who gave permission to publish it.",
+  "groups": [
+    "Teachers",
+    "Tutors"
+  ],
   "people": [
     {
       "name": "Mrs. Ponce",
@@ -8,8 +11,11 @@
       "group": "Teachers",
       "bio": "The best chemistry teacher.",
       "details": "",
-      "tags": ["Chemistry"],
-      "photo": ""
+      "tags": [
+        "Chemistry"
+      ],
+      "photo": "",
+      "email": "rponce@beaumontusd.k12.ca.us"
     },
     {
       "name": "Caden Erwin",
@@ -17,9 +23,12 @@
       "group": "Tutors",
       "bio": "Got over 100% in both semesters last year.",
       "details": "",
-      "tags": ["Chemistry"],
+      "tags": [
+        "Chemistry"
+      ],
       "photo": "",
-      "book": true
+      "book": true,
+      "email": "cerwin42451@beaumontusd.k12.ca.us"
     },
     {
       "name": "Jayden McCarthy",
@@ -27,9 +36,13 @@
       "group": "Tutors",
       "bio": "Got over 100% in both semesters last year.",
       "details": "",
-      "tags": ["Chemistry", "AP student"],
+      "tags": [
+        "Chemistry",
+        "AP student"
+      ],
       "photo": "",
-      "book": true
+      "book": true,
+      "email": "jmccarthy35750@beaumontusd.k12.ca.us"
     }
   ]
 }

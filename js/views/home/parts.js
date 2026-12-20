@@ -63,10 +63,10 @@ export function trendLine(values) {
     h('span', { class: 'trend-wrap__note' }, `Last ${v.length} released results`));
 }
 
-/** Badge shelf: every badge as an element tile, unearned at 40% opacity. */
-export function badgeShelf(earned, { testid = 'badges' } = {}) {
+/** Badge shelf: every badge as an element tile, unearned dashed and muted. `only(badge, index)` limits the shelf (the home's collapsed view). */
+export function badgeShelf(earned, { testid = 'badges', only = null } = {}) {
   const have = new Map((earned || []).map((b) => [b.id, b]));
-  return h('ul', { class: 'badge-shelf', dataset: { testid } }, BADGES.map((b, i) => {
+  return h('ul', { class: 'badge-shelf', dataset: { testid } }, BADGES.map((b, i) => ({ b, i })).filter(({ b, i }) => !only || only(b, i)).map(({ b, i }) => {
     const on = have.has(b.id);
     return h('li', { class: ['badge', on ? 'is-earned' : 'is-locked'], title: `${b.title}: ${b.text}`, dataset: { testid: `badge-${b.id}`, earned: on ? 'true' : 'false' } },
       elementTile(symbolOf(b.title.replace(/^\d+\s*/, '')), i + 1),

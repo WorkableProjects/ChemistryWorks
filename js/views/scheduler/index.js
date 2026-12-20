@@ -41,6 +41,8 @@ function downloadIcs(sess) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+/** "2 spots left" when the server says how many; nothing otherwise (students never see who else is booked). */
+const spotsText = (n) => (Number.isFinite(n) && n > 0 ? `${n} ${n === 1 ? 'spot' : 'spots'} left` : '');
 const icsBtn = (sess) => h('button', { type: 'button', class: 'cs-btn cs-btn--ghost cs-btn--sm', dataset: { testid: 'cs-ics' }, 'aria-label': `Add the session on ${fmtWhen(sess.start)} to your calendar`,
   on: { click: () => downloadIcs(sess) } }, icon('download', { size: 16 }), 'Add to calendar');
 
@@ -160,9 +162,12 @@ export function render(root, ctx, params = {}) {
     const { first, last } = hourRange([...data.times, ...mine]);
     const hours = last - first;
 
+    // A student who is over the no-show limit cannot book; only leaving a waitlist stays possible.
+    const blocked = !!(data.noShow && data.noShow.blocked);
+    const unavailable = (t) => blocked && !(t.full && t.waitlisted);
     const slotBtn = (t) => {
       const p = placement(t, first);
-      return h('button', { type: 'button', class: ['cs-slot', 'cs-slot--open', t.full ? 'cs-slot--full' : ''], style: `--start: ${p.start}; --dur: ${p.dur}`, 'aria-pressed': 'false',
+      return h('button', { type: 'button', disabled: unavailable(t), class: ['cs-slot', 'cs-slot--open', t.full ? 'cs-slot--full' : ''], style: `--start: ${p.start}; --dur: ${p.dur}`, 'aria-pressed': 'false',
         'aria-label': `${t.full ? (t.waitlisted ? 'Full, you are on the waitlist' : 'Full, join the waitlist') : 'Open'}: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}, ${p.dur} minutes`, dataset: { testid: t.full ? 'cs-slot-full' : 'cs-slot' }, on: { click: (e) => openBooking(t, e.currentTarget) } },
       h('strong', {}, fmtTime(t.start)), (t.titles || []).length ? h('span', { class: 'cs-slot__title' }, t.titles.join(' / ')) : null, h('span', {}, t.locations.join(', ')),
       h('span', { class: 'cs-slot__book', 'aria-hidden': 'true' }, t.full ? (t.waitlisted ? 'Waitlisted' : 'Full') : [icon('plus', { size: 12 }), 'Book']));
@@ -187,6 +192,20 @@ export function render(root, ctx, params = {}) {
           ...mine.filter((s) => localDate(s.start) === d).map(mineBlock));
       }));
 
+    // Phones: one row per time, easy to compare. Time and length on the left, where on the right, and the state in words (Open, 2 spots left, Full).
+    const slotRow = (t) => {
+      const off = unavailable(t);
+      const minutes = minutesBetween(t.start, t.end);
+      const spots = spotsText(t.spotsLeft);
+      const state = off ? 'Unavailable' : t.full ? (t.waitlisted ? 'Waitlisted' : 'Full') : spots || 'Open';
+      const what = [(t.titles || []).join(' / '), t.locations.join(', ')].filter(Boolean).join(' · ');
+      return h('button', { type: 'button', disabled: off, class: ['cs-chip', 'cs-slotrow', t.full && 'cs-slotrow--full', off && 'cs-slotrow--off'], 'aria-pressed': 'false', dataset: { testid: 'cs-slotrow' },
+        'aria-label': `${off ? 'Unavailable' : t.full ? (t.waitlisted ? 'Full, you are on the waitlist' : 'Full, join the waitlist') : 'Open'}: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}, ${minutes} minutes${spots && !off ? `, ${spots}` : ''}`,
+        on: { click: (e) => openBooking(t, e.currentTarget) } },
+      h('span', { class: 'cs-slotrow__time' }, h('strong', { class: 'cs-num' }, fmtTime(t.start)), h('span', { class: 'cs-slotrow__len' }, `${minutes} min`)),
+      h('span', { class: 'cs-slotrow__what' }, what),
+      h('span', { class: 'cs-slotrow__state' }, icon(off || t.full ? (t.waitlisted && !off ? 'clock' : 'minus') : 'plus', { size: 14 }), state));
+    };
     const agenda = h('div', { class: 'cs-agenda cs-agenda--phone', dataset: { testid: 'cs-agenda' } },
       ...days.map((d) => {
         const off = offOn(d, data.events);
@@ -197,9 +216,7 @@ export function render(root, ctx, params = {}) {
           h('h2', { class: 'cs-agenda__date' }, fmtDay(d).split(',')[0], h('span', {}, fmtDay(d).split(', ')[1])),
           notes.length ? h('div', { class: 'cs-notices' }, ...notes.map(notice)) : null,
           off ? h('div', { class: 'cs-agenda__off' }, off.title)
-            : h('div', { class: 'cs-agenda__times' }, ...list.map((t) => h('button', { type: 'button', class: 'cs-chip', 'aria-pressed': 'false',
-              'aria-label': `${t.full ? (t.waitlisted ? 'Full, you are on the waitlist' : 'Full, join the waitlist') : 'Open'}: ${(t.titles || []).length ? `${t.titles.join(' / ')}, ` : ''}${fmtWhen(t.start)}`, on: { click: (e) => openBooking(t, e.currentTarget) } },
-              fmtTime(t.start), (t.titles || []).length ? ` · ${t.titles.join(' / ')}` : '', t.full ? (t.waitlisted ? ' · Waitlisted' : ' · Full') : ''))));
+            : h('div', { class: 'cs-agenda__times cs-agenda__times--rows' }, ...list.map(slotRow)));
       }));
     return h('div', {}, windowNote(days), week, agenda);
   }
@@ -265,10 +282,12 @@ export function render(root, ctx, params = {}) {
         dlg.close(); showToast('You left the waitlist'); load({ quiet: true });
         return;
       }
+      // Guard: a full time is never booked (it only offers the waitlist), and nothing is booked while the no-show limit applies.
+      if (data.noShow && data.noShow.blocked) { err.textContent = noShowMessage(data.noShow.limit, data.noShow.count); return; }
       if (!topic.value.trim()) { topicField.setAttribute('data-invalid', ''); err.textContent = 'Add a topic so your tutor knows what to bring.'; topic.focus(); return; }
       book.setAttribute('aria-busy', 'true'); book.disabled = true; err.textContent = '';
       const note2 = [topic.value.trim(), note.value.trim()].filter(Boolean).join(' — ');
-      const res = full
+      const res = t.full
         ? await call('csJoinWaitlist', { start: t.start, end: t.end, topic: pickTopic(topic.value, topics), note: note2 })
         : await call('csBook', { start: t.start, end: t.end, testId: params.testId || '', topic: pickTopic(topic.value, topics), note: note2 });
       book.removeAttribute('aria-busy'); book.disabled = false;

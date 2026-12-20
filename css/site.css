@@ -142,7 +142,8 @@ html.site, .site body { background: var(--ink-950); }
 .site-hero__fine { font-size: var(--t-14); color: var(--on-ink-3); margin: 0; }
 .site-hero__fine a { color: var(--on-ink); text-decoration: none; font-weight: 500; }
 .site-hero__fine a:hover { text-decoration: underline; }
-.site-hero__art { position: absolute; z-index: -1; right: calc(-1 * clamp(40px, 6vw, 140px)); top: 50%; translate: 0 -42%; height: min(104%, 940px); aspect-ratio: 100 / 132; pointer-events: none; }
+/* Issue #110: the whole flask outline stays inside the hero at every width (it used to bleed off the right edge and sit under the card). */
+.site-hero__art { position: absolute; z-index: -1; right: max(var(--gutter), calc((100% - var(--wrap)) / 2)); top: 50%; translate: 0 -54%; height: min(74%, 680px); max-width: 46%; aspect-ratio: 100 / 132; pointer-events: none; }
 .site-hero__art svg { width: 100%; height: 100%; overflow: visible; }
 
 /* X's corner card: here, the install note (ChemWorks is a PWA that works offline). */
@@ -201,10 +202,11 @@ html.site, .site body { background: var(--ink-950); }
 [data-paused] .fl-glint, [data-paused] .fl-bubble, [data-paused] .fl-molecule, [data-paused] .tile-lit { animation-play-state: paused; }
 
 @media (max-width: 1100px) { .site-hero__card { display: none; } }
+@media (min-width: 1101px) { .site-hero__card { bottom: var(--s-5); } .site-hero__art { translate: 0 -60%; height: min(66%, 620px); } }
 @media (max-width: 860px) {
   .site-hero { min-height: auto; align-items: start; }
   .site-hero__grid { grid-template-columns: 1fr; padding-block: var(--s-7) 78vw; }
-  .site-hero__art { top: auto; bottom: -22vw; translate: 0 0; height: 92vw; right: -14vw; opacity: 0.9; }
+  .site-hero__art { top: auto; bottom: var(--s-6); translate: 50% 0; right: 50%; height: min(66vw, 420px); max-width: none; opacity: 0.9; }
   .site-hero__pause { left: auto; right: var(--gutter); bottom: var(--s-5); }
 }
 
@@ -599,3 +601,23 @@ html.site, .site body { background: var(--ink-950); }
   .site-nav .site-theme { display: none; }
   .site-nav[data-open] .site-theme { display: inline-flex; position: fixed; left: var(--gutter); bottom: var(--s-6); z-index: 50; }
 }
+
+/* Staff page states and approved email (issue #110). */
+.site-person--skeleton { min-height: 220px; background: linear-gradient(90deg, var(--ink-900), var(--ink-850), var(--ink-900)); background-size: 200% 100%; animation: site-shimmer 1.4s linear infinite; }
+@keyframes site-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .site-person--skeleton { animation: none; } }
+.site-person__email { color: var(--teal-hi); font-weight: 500; overflow-wrap: anywhere; min-height: 44px; display: inline-flex; align-items: center; }
+.site-person__email:hover { text-decoration: underline; }
+.site-person__open, .site-person .site-h3 { overflow-wrap: anywhere; }
+
+/* Announcements (Home) and open tutoring times (Services), issue #110. */
+.site-announce { padding-block: var(--s-6); }
+.site-announce__list { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.site-announce__item { display: grid; gap: var(--s-2); padding: var(--s-4) var(--s-5); border: 1px solid var(--ink-line); border-radius: var(--r-card, 16px); background: var(--ink-900); overflow-wrap: anywhere; }
+.site-announce__item p { margin: 0; color: var(--on-ink-2); }
+.site-announce__item a { color: var(--teal-hi); font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; }
+.site-times { display: grid; gap: var(--s-3); margin-top: var(--s-5); width: 100%; }
+.site-times__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.site-times__item { display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) var(--s-4); border: 1px solid var(--ink-line); border-radius: var(--r-control); font-variant-numeric: tabular-nums; }
+.site-times__spots { color: var(--teal-hi); font-weight: 500; }
+.site-times__note { margin: 0; font-size: var(--t-14); }

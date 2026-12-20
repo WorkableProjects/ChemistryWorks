@@ -70,7 +70,15 @@
 .sis-wi-leave { margin-top: var(--space-1); }
 
 /* items table */
-.sis-myitems__wrap { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); overflow: hidden; }
+.sis-myitems__wrap { max-width: 100%; border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); overflow-x: auto; overscroll-behavior-x: contain;
+  /* a table wider than the card scrolls inside it, with a visible edge on the side that has more */
+  background:
+    linear-gradient(to right, var(--cs-surface), var(--cs-surface)) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--cs-surface), var(--cs-surface)) right center / 24px 100% no-repeat local,
+    linear-gradient(to right, var(--cs-border-strong), transparent) left center / 10px 100% no-repeat scroll,
+    linear-gradient(to left, var(--cs-border-strong), transparent) right center / 10px 100% no-repeat scroll,
+    var(--cs-surface); }
+.sis-myitems__wrap:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
 .sis-myitems { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text); }
 .sis-myitems[hidden] { display: none; }
 .sis-myitems th, .sis-myitems td { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; border-bottom: 1px solid var(--cs-border); }
@@ -133,21 +141,66 @@
 .sis-mytut__note { margin: 0; }
 .sis-mytut__empty { padding: var(--space-6) var(--space-4); }
 .sis-mytut__empty .cs-btn { text-decoration: none; display: inline-flex; align-items: center; }
-.sis-mytut .sis-myitems { background: var(--cs-surface); }
 .sis-myitems .cs-meta { display: block; }
 
-/* ---------- Profile (8.11) ---------- */
-.sis-myprof { display: grid; gap: var(--space-4); }
+/* ---------- Profile (8.11, redesigned 10.3) ---------- */
+.sis-myprof { display: grid; gap: var(--space-4); min-width: 0; }
+.sis-myprof__cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.sis-myprof__main, .sis-myprof__side { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+@media (min-width: 960px) {
+  /* extra credit is first in the page (phones, screen readers) and sits in the wide column; who you are is the narrow column */
+  .sis-myprof__cols { grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
+  .sis-myprof__side { grid-column: 1; grid-row: 1; }
+  .sis-myprof__main { grid-column: 2; grid-row: 1; }
+  .sis-myprof--solo .sis-myprof__cols { grid-template-columns: minmax(0, 560px); }
+}
+.sis-avatar--56 { width: 56px; height: 56px; font-size: var(--fs-xl); }
+.sis-myprof__card { display: grid; gap: var(--space-3); min-width: 0; }
 .sis-myprof__who { display: flex; align-items: center; gap: var(--space-3); }
 .sis-myprof__id { display: grid; gap: var(--space-1); min-width: 0; }
 .sis-myprof__name { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
 .sis-myprof__id p { margin: 0; overflow-wrap: anywhere; }
-.sis-myprof__list { display: grid; gap: var(--space-3); margin: 0; }
-.sis-myprof__row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--cs-border); }
-.sis-myprof__k { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); }
-.sis-myprof__v { margin: 0; min-width: 0; }
-.sis-myprof__plain { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.sis-myprof__h { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.sis-myprof__plain { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.sis-myprof__class { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.sis-myprof__classname { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.sis-myprof__sep { display: none; } /* kept in the text so a copy of the line still reads "Class · Period 2" */
+.sis-myprof__acc li { overflow-wrap: anywhere; }
 .sis-myprof__wrong { margin: 0; }
+
+/* extra credit: the number first, then the equation, the cap, and what counted */
+.sis-myec { margin: 0; scroll-margin-top: var(--space-5); }
+.sis-myec:focus { outline: none; }
+.sis-myec__card { display: grid; gap: var(--space-4); min-width: 0; }
+.sis-myec__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.sis-myec__ectitle { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.sis-myec__hero { display: grid; gap: var(--space-2); }
+.sis-myec__value { margin: 0; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sis-myec__num { font-family: var(--font-display); font-size: var(--fs-4xl); font-weight: var(--fw-strong); line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-myec__sub { margin: 0; font-size: var(--fs-md); color: var(--text-muted); }
+.sis-myec__eq { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-sunken); font-family: var(--font-mono); font-size: var(--fs-md); font-variant-numeric: tabular-nums; color: var(--text); }
+.sis-myec__op { color: var(--text-muted); white-space: pre; }
+.sis-myec__term--sum { display: inline-flex; font-weight: var(--fw-strong); }
+.sis-myec__cap { display: grid; gap: var(--space-1); }
+.sis-myec__track { box-sizing: border-box; height: 10px; border-radius: 999px; background: var(--bg-sunken); border: 1px solid var(--border-strong); overflow: hidden; }
+.sis-myec__fill { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.sis-myec__captext, .sis-myec__needed { margin: 0; }
+.sis-myec__list { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); overflow: hidden; }
+.sis-myec__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-3); border-top: 1px solid var(--cs-border); }
+.sis-myec__item:first-child { border-top: 0; }
+.sis-myec__title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.sis-myec__detail { grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
+.sis-mystatus--turnedIn { color: var(--success-ink); font-weight: var(--fw-medium); }
+.sis-mystatus--notTurnedIn, .sis-mystatus--notGraded, .sis-mystatus--excused { color: var(--text-muted); }
+.sis-myec__how { border-top: 1px solid var(--cs-border); padding-top: var(--space-2); }
+.sis-myec__how > summary { display: flex; align-items: center; min-height: 40px; font-weight: var(--fw-medium); cursor: pointer; border-radius: var(--radius-control); }
+.sis-myec__how > summary:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+.sis-myec__howbody { display: grid; gap: var(--space-2); padding-bottom: var(--space-1); }
+.sis-myec__howbody p { margin: 0; }
+@media (max-width: 480px) {
+  .sis-myec__item { grid-template-columns: minmax(0, 1fr); }
+  .sis-myec__num { font-size: var(--fs-3xl); }
+}
 
 /* ---------- Phones: tables become cards (720 and down) ---------- */
 @media (max-width: 720px) {
@@ -164,7 +217,6 @@
   .sis-myitems__num { text-align: right !important; }
   .sis-myitems__comment { min-width: 0; }
   .sis-mysc--a, .sis-mysc--b, .sis-mysc--c, .sis-mysc--d, .sis-mysc--f { padding-left: var(--space-2); padding-right: var(--space-2); border-radius: var(--radius-xs); }
-  .sis-myprof__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .sis-student .sis-totals thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .sis-student .sis-totals, .sis-student .sis-totals tbody, .sis-student .sis-totals tfoot, .sis-student .sis-totals tr { display: block; }
   .sis-student .sis-totals__row, .sis-student .sis-totals__total { padding: var(--space-2) 0; border-bottom: 1px solid var(--cs-border); }
@@ -198,7 +250,22 @@
 /* Phones: the bell joins the header, so the badge keeps only the avatar (the name is on the Profile tab). */
 @media (max-width: 480px) { .sis-my-hdr .user-badge__text { display: none; } }
 
-/* extra credit on the student profile and dashboard cards (9.1) */
-.sis-myprof__ec { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); }
-.sis-myprof__ectitle { margin: 0; font-family: var(--font-display); font-size: var(--fs-lg, 1.125rem); }
+/* extra credit on the dashboard cards (9.1) */
 .sis-gcard__ec { margin: 0; }
+
+/* ---------- One page system for the four tabs (10.3) ---------- */
+.sis-student__meta { margin: 0; }
+.sis-mydash, .sis-mytut, .sis-mygb, .sis-myprof { gap: var(--space-5); }
+.sis-myprof__cols, .sis-myprof__main, .sis-myprof__side { gap: var(--space-4); }
+.sis-mydash__classes, .sis-mytut__section { min-width: 0; }
+.sis-student .cs-card { min-width: 0; }
+
+/* The one motion moment: cards settle in with a short stagger on first paint (transform only, so contrast never flickers). */
+@keyframes sis-my-rise { from { transform: translateY(8px); } to { transform: none; } }
+.sis-mydash > .sis-next, .sis-mydash__grid > .sis-gcard, .sis-mytut > *, .sis-myprof__cols > *, .sis-myec__card, .sis-myprof__side > *,
+.sis-mygb__summary, .sis-mygb__layout > * { animation: sis-my-rise var(--dur-base, 240ms) var(--ease-emphasized, ease-out) both; }
+.sis-mydash__grid > :nth-child(2), .sis-mytut > :nth-child(2), .sis-myprof__side > :nth-child(2), .sis-mygb__layout > :nth-child(2) { animation-delay: 40ms; }
+.sis-mydash__grid > :nth-child(3), .sis-mytut > :nth-child(3), .sis-myprof__side > :nth-child(3) { animation-delay: 80ms; }
+@media (prefers-reduced-motion: reduce) { .sis-mydash > .sis-next, .sis-mydash__grid > .sis-gcard, .sis-mytut > *, .sis-myprof__cols > *, .sis-myec__card, .sis-myprof__side > *, .sis-mygb__summary, .sis-mygb__layout > * { animation: none; } }
+:root[data-motion="reduce"] .sis-mydash > .sis-next, :root[data-motion="reduce"] .sis-mydash__grid > .sis-gcard, :root[data-motion="reduce"] .sis-mytut > *, :root[data-motion="reduce"] .sis-myprof__cols > *, :root[data-motion="reduce"] .sis-myec__card, :root[data-motion="reduce"] .sis-myprof__side > *, :root[data-motion="reduce"] .sis-mygb__summary, :root[data-motion="reduce"] .sis-mygb__layout > * { animation: none; }
+@media print { .sis-myprof__cols > *, .sis-myec__card { animation: none; } }

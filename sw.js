@@ -9,10 +9,10 @@
 // Every URL is relative to the worker's scope, because Pages serves the site under /ChemistryWorks/.
 // Stamped by scripts/build-sw-list.mjs. sw.js changes on every release, so every browser sees the update, and the
 // versioned import URL can never come from a stale HTTP cache (older registrations allowed that for imports).
-const SW_VERSION = '10.2.0';
+const SW_VERSION = '10.3.0';
 importScripts(`sw-list.js?v=${SW_VERSION}`);
 
-const { version, files } = self.CW_SW;
+const { version, files, lazy = [] } = self.CW_SW;
 const SHELL_CACHE = `cw-shell-${version}`;
 const DATA_CACHE = 'cw-data';
 const EXTERNAL_CACHE = 'cw-external';
@@ -20,7 +20,8 @@ const EXTERNAL_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.clou
 
 const scope = new URL(self.registration.scope);
 const shellUrls = files.map((f) => new URL(f, scope).href);
-const shellSet = new Set(shellUrls);
+// `files` are warmed in the background; `lazy` files are versioned shell files cached on first use (issue #114).
+const shellSet = new Set([...shellUrls, ...lazy.map((f) => new URL(f, scope).href)]);
 const indexUrl = new URL('index.html', scope).href;
 const schedulerUrl = new URL('Scheduler/index.html', scope).href;
 

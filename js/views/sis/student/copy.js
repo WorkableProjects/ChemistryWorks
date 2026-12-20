@@ -11,6 +11,12 @@ export const STUDENT = Object.freeze({
     action: 'Open ChemWorks',
   }),
   period: (p) => `Period ${p}`,
+  pageMeta: Object.freeze({
+    dashboard: 'Your grades and your next tutoring session.',
+    gradebook: 'Every score, how each category counts, and what is still missing.',
+    tutoring: 'Your booked sessions and how you did at the ones you went to.',
+    profile: 'Who you are in ChemSIS, your classes and your extra credit.',
+  }),
   skipToDetails: 'Skip to items',
 
   dashboard: Object.freeze({
@@ -108,6 +114,7 @@ export const STUDENT = Object.freeze({
   }),
 
   profile: Object.freeze({
+    identity: 'Your details',
     classes: 'Classes',
     email: 'Email',
     accommodations: 'Accommodations',
@@ -120,5 +127,17 @@ export const STUDENT = Object.freeze({
     readAloud: 'Read aloud',
     extension: (date) => `Extension until ${date}`,
     forTest: (code) => `For ${code}`,
+    ec: Object.freeze({
+      region: 'Extra credit',
+      turnedIn: (q, r) => `${q} of ${r} turned in`,
+      none: 'No extra credit assignments yet.',
+      capLabel: (max) => `Extra credit toward the ${max} point cap`,
+      capText: (display, max) => `${display} earned · tops out at ${max}%`,
+      excluded: 'Extra credit is not counted for you right now.',
+      listTitle: 'Extra credit assignments',
+      how: 'How extra credit works',
+      quality: (x) => `Quality ${x}`,
+      status: Object.freeze({ turnedIn: 'Turned in', notTurnedIn: 'Not turned in', notGraded: 'Not graded yet', missing: 'Missing', excused: 'Excused' }),
+    }),
   }),
 });

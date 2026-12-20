@@ -22,6 +22,14 @@
       <button class="site-hero__pause" type="button" aria-pressed="false" aria-label="Pause the flask animation">{{pause}}</button>
     </section>
 
+    <!-- Announcements (issue #110): teacher-written, published and not expired only (apps-script/Public.gs). Hidden when there are none. -->
+    <section class="site-announce site-rule" data-announce data-public-src="{{R}}" aria-labelledby="ann-h" hidden>
+      <div class="site-wrap">
+        <h2 class="site-h3" id="ann-h">Announcements</h2>
+        <ul class="site-announce__list" data-announce-list></ul>
+      </div>
+    </section>
+
     <section class="site-expand" aria-labelledby="exp-h" data-pausable>
       <div class="site-expand__stick">
         <div class="site-expand__frame">

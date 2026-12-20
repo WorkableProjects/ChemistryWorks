@@ -1,58 +1,85 @@
 /* ChemSIS: profile (tokens only; no hex) */
 
-/* Student profile (staff): js/views/sis/profile/**. Band, two columns from 1280, sections ordered for phones. */
+/* Student profile (staff): js/views/sis/profile/**. Header card, a tile row per class, then two columns from 960 (main: Totals, Missing, Extra credit, Recent; side: Accommodations, Tutor-only notes). */
 .sis-avatar--72 { width: 72px; height: 72px; font-size: var(--fs-2xl); }
 .sis-profile { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .sis-profile__band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
 .sis-profile__who { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
-.sis-profile__id { display: grid; gap: var(--space-1); min-width: 0; }
+.sis-profile__id { display: grid; gap: var(--space-2); min-width: 0; }
 .sis-profile__id .cs-meta { overflow-wrap: anywhere; margin: 0; }
-.sis-profile__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.sis-profile__picker { display: flex; flex-wrap: wrap; gap: var(--space-2); flex-basis: 100%; }
+.sis-profile__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.sis-profile__picker { display: flex; flex-wrap: wrap; gap: var(--space-2); flex-basis: 100%; padding-top: var(--space-3); border-top: 1px solid var(--cs-border); }
+
+/* summary tiles */
+.sis-profile__summary, .sis-profile__group { display: grid; gap: var(--space-3); min-width: 0; }
+.sis-profile__grouptitle { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.sis-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.sis-tile { box-sizing: border-box; display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); background: var(--cs-surface); box-shadow: var(--cs-shadow-1); }
+.sis-tile__k { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); }
+.sis-tile__v { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
+.sis-tile__big { font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.sis-tile__text { overflow-wrap: anywhere; }
+.sis-tile .sis-scale--sm { width: 96px; }
+.sis-tile .sis-strip { flex-wrap: wrap; }
+.sis-tile .sis-spark__none, .sis-tile .cs-meta { margin: 0; }
+@media (min-width: 720px) {
+  .sis-tiles { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .sis-tile--overall, .sis-tile--trend { grid-column: span 4; }
+  .sis-tile:nth-child(3) { grid-column: span 4; }
+  .sis-tile--tutoring { grid-column: span 7; }
+  .sis-tile:nth-child(5) { grid-column: span 5; }
+}
+
+/* sections are cards with a heading */
 .sis-profile__grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
 .sis-profile__main, .sis-profile__aside { display: contents; }
 .sis-profile__sec, .sis-profile__side { min-width: 0; }
-.sis-profile__sec { display: grid; align-content: start; gap: var(--space-3); }
+.sis-profile__sec { display: grid; align-content: start; gap: var(--space-3); box-sizing: border-box; padding: var(--space-4); border: 1px solid var(--cs-border); border-radius: var(--cs-r-card); background: var(--cs-surface); box-shadow: var(--cs-shadow-1); }
+/* phones: what needs doing (missing work) first */
 .sis-profile__sec--missing { order: 1; }
-.sis-profile__sec--summary { order: 2; }
-.sis-profile__sec--totals { order: 3; }
-.sis-profile__sec--ec { order: 4; }
+.sis-profile__sec--totals { order: 2; }
+.sis-profile__sec--ec { order: 3; }
 .sis-profile__sec--recent { order: 4; }
 .sis-profile__sec--acc { order: 5; }
 .sis-notes { order: 6; }
-@media (min-width: 721px) {
-  .sis-profile__sec--summary { order: 1; }
-  .sis-profile__sec--missing { order: 2; }
+@media (min-width: 960px) {
+  .sis-profile__grid { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
+  .sis-profile__main, .sis-profile__aside { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+  .sis-profile__main > *, .sis-profile__aside > * { order: 0; }
 }
-@media (min-width: 1280px) {
-  /* The class summary table (7 columns) spans both columns; the side cards sit beside the sections under it. */
-  .sis-profile__grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: start; }
-  .sis-profile__aside { display: grid; gap: var(--space-4); min-width: 0; align-content: start; grid-column: 2; grid-row: 2 / span 4; }
-  .sis-profile__sec--summary { grid-column: 1 / -1; grid-row: 1; }
-  .sis-profile__sec--missing { grid-column: 1; grid-row: 2; }
-  .sis-profile__sec--totals { grid-column: 1; grid-row: 3; }
-  .sis-profile__sec--ec { grid-column: 1; grid-row: 4; }
-  .sis-profile__sec--recent { grid-column: 1; grid-row: 5; }
-}
-.sis-profile__overall { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.sis-profile__cls { font-weight: var(--fw-medium); text-align: left; }
-.sis-profile__cardtitle { margin: 0; font-weight: var(--fw-strong); }
-.sis-profile__cards { display: none; }
-.sis-profile__cards .cs-card { display: grid; gap: var(--space-2); }
 @media (max-width: 720px) {
-  .sis-profile__table { display: none; }
-  .sis-profile__cards { display: grid; }
+  .sis-profile__sec { padding: var(--space-3); }
+  .sis-tile { padding: var(--space-3); }
 }
-.sis-profile__tutor { display: grid; gap: var(--space-1); }
-.sis-profile__scroll { overflow-x: auto; max-width: 100%; }
+
+/* class picker, missing work, accommodations */
+.sis-profile__scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain;
+  /* a visible edge on the side that has more to scroll to */
+  background:
+    linear-gradient(to right, var(--cs-surface), var(--cs-surface)) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--cs-surface), var(--cs-surface)) right center / 24px 100% no-repeat local,
+    linear-gradient(to right, var(--cs-border-strong), transparent) left center / 10px 100% no-repeat scroll,
+    linear-gradient(to left, var(--cs-border-strong), transparent) right center / 10px 100% no-repeat scroll; }
+.sis-profile__scroll:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
 .sis-profile__misslist { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.sis-profile__miss { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-elev); }
+.sis-profile__miss { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-sunken); }
 .sis-profile__misshead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 .sis-profile__misstitle { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .sis-profile__cost { margin: var(--space-1) 0 0; font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
 .sis-profile__lock { display: flex; align-items: center; gap: var(--space-1); margin: 0; }
 .sis-profile__acclist { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
 .sis-profile__accnote { display: block; overflow-wrap: anywhere; }
+.sis-profile__sec .sis-section-title, .sis-profile__side .sis-section-title, .sis-notes .sis-section-title { margin: 0; }
+
+/* extra credit (staff): the result up top, the adjust form tucked away */
+.sis-profile__echead .sis-ec__head { gap: var(--space-2); }
+.sis-profile__echead .sis-ec__num { font-size: var(--fs-3xl); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.sis-profile__echead .sis-ec__final { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-sunken); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sis-ec__adjust { border-top: 1px solid var(--cs-border); padding-top: var(--space-2); }
+.sis-ec__adjust > summary { display: flex; align-items: center; min-height: 40px; font-weight: var(--fw-medium); cursor: pointer; border-radius: var(--radius-control); }
+.sis-ec__adjust > summary:focus-visible { outline: 2px solid transparent; box-shadow: var(--cs-focus); }
+.sis-ec__adjust[open] > summary { margin-bottom: var(--space-2); }
+.sis-ec__adjust .sis-ec__controls { border-top: 0; padding-top: 0; }
 
 /* sis-spark */
 .sis-spark { display: block; flex: none; }
@@ -118,4 +145,15 @@
 @media print {
   .sis-totals .grade { background: none !important; color: inherit !important; border: 0 !important; }
   .sis-totals__chip { display: none; }
+}
+
+/* Print: flat cards that do not split across pages; the class picker and the adjust form stay on screen. */
+@media print {
+  .sis-profile__sec, .sis-tile, .sis-profile__band, .sis-notes { box-shadow: none; break-inside: avoid; }
+  .sis-profile__picker, .sis-ec__adjust:not(.sis-ec__how), .sis-profile__actions { display: none; }
+  .sis-profile__grid { display: block; }
+  .sis-profile__main, .sis-profile__aside { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
+  .sis-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sis-tile--tutoring, .sis-tile--overall, .sis-tile--trend { grid-column: auto; }
+  .sis-profile__scroll { overflow: visible; background: none; }
 }

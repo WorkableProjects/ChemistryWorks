@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="../css/site-tokens.css?v=10.2.0" />
-  <link rel="stylesheet" href="../css/site.css?v=10.2.0" />
+  <link rel="stylesheet" href="../css/site-tokens.css?v=10.3.0" />
+  <link rel="stylesheet" href="../css/site.css?v=10.3.0" />
   <script>document.documentElement.classList.add('site-js');try{var t=JSON.parse(localStorage.getItem('cw:theme')||'"system"');document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}</script>
 </head>
 <body data-page="home">
@@ -99,6 +99,14 @@
         <ul><li class="site-fact">10 practice game modes</li><li class="site-fact">Syncs with Google Classroom</li></ul>
       </aside>
       <button class="site-hero__pause" type="button" aria-pressed="false" aria-label="Pause the flask animation"><svg data-icon="pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><svg data-icon="play" hidden viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></button>
+    </section>
+
+    <!-- Announcements (issue #110): teacher-written, published and not expired only (apps-script/Public.gs). Hidden when there are none. -->
+    <section class="site-announce site-rule" data-announce data-public-src="../" aria-labelledby="ann-h" hidden>
+      <div class="site-wrap">
+        <h2 class="site-h3" id="ann-h">Announcements</h2>
+        <ul class="site-announce__list" data-announce-list></ul>
+      </div>
     </section>
 
     <section class="site-expand" aria-labelledby="exp-h" data-pausable>
@@ -267,6 +275,6 @@
       </div>
     </div>
   </footer>
-  <script src="../js/site.js?v=10.2.0" defer></script>
+  <script src="../js/site.js?v=10.3.0" defer></script>
 </body>
 </html>

@@ -86,3 +86,33 @@ export async function fetchChangelog({ fetchImpl = globalThis.fetch, base = '' }
     }
   }));
 }
+
+// ---------- Lazy loading (issue #110) ----------
+// The dialog loads the index plus the newest few versions first; an older version is fetched only when opened, once.
+const entryCache = new Map();
+
+/** -> [version] newest first. Throws on a failed index so the caller can offer Retry (and not mark anything seen). */
+export async function fetchChangelogIndex({ fetchImpl = globalThis.fetch, base = '' } = {}) {
+  const res = await fetchImpl(`${base}changelog/index.json`, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`changelog index: HTTP ${res.status}`);
+  const versions = await res.json();
+  if (!Array.isArray(versions)) throw new Error('changelog index: not a list');
+  return versions.map(String);
+}
+
+/** One version's notes -> { version, date, blocks } (cached per version; a failure is not cached, so Retry refetches). Throws on failure. */
+export function fetchChangelogEntry(version, { fetchImpl = globalThis.fetch, base = '' } = {}) {
+  const key = `${base}|${version}`;
+  if (entryCache.has(key)) return entryCache.get(key);
+  const p = (async () => {
+    const r = await fetchImpl(`${base}${changelogPath(version)}`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const parsed = parseChangelog(await r.text());
+    return { ...parsed, version, date: parsed.date };
+  })();
+  entryCache.set(key, p);
+  p.catch(() => entryCache.delete(key));
+  return p;
+}
+
+export function clearChangelogCache() { entryCache.clear(); }

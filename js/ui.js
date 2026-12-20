@@ -8,7 +8,7 @@ import { hasUnseenChangelog } from './lib/changelog.js';
 import { SITE_VERSION } from './version.js';
 import { CONFIG } from './config.js';
 import { formulaToHTML } from './lib/formula.js';
-import { appDestinations, saveNavRole } from './lib/app-nav.js';
+import { appDestinations, saveNavRole, confirmLeave } from './lib/app-nav.js';
 
 /**
  * Create an element.
@@ -551,6 +551,7 @@ export function appSwitcher({ current = '', role = 'student', navigate = null } 
     class: 'app-nav__link', href: d.href, 'aria-current': d.id === current ? 'page' : null, dataset: { testid: `app-nav-${d.id}` },
     on: { click: (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // new tab / window: let the browser open the href
+      if (d.id !== current && !confirmLeave()) { e.preventDefault(); return; } // unsaved work: the user chose to stay
       setOpen(false);
       if (d.external || !navigate) return; // the homepage is a full page load; the session stays in sessionStorage
       e.preventDefault();

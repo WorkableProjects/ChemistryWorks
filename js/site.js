@@ -182,6 +182,12 @@
       if (p.bio) body.append(el('p', 'site-lede', p.bio));
       if (p.details) body.append(el('p', '', p.details));
       body.append(tagList(p));
+      // Only staff who approved publishing it have an email in data/staff.json (issue #110).
+      if (typeof p.email === 'string' && /^[^\s@]+@[^\s@]+$/.test(p.email)) {
+        const mail = el('a', 'site-person__email', p.email);
+        mail.href = `mailto:${p.email}`;
+        body.append(mail);
+      }
       const actions = el('div', 'site-dialog__actions');
       if (p.book) {
         const a = el('a', 'site-btn', 'Book a session');
@@ -196,11 +202,22 @@
       dlg.append(close, head, body, actions);
       dlg.showModal();
     };
-    fetch(`${base}${mock ? 'staff.example.json' : 'staff.json'}`, { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : { people: [] }))
-      .catch(() => ({ people: [] }))
+    // States (issue #110): loading placeholders that reserve the grid, empty, malformed/partial (bad rows skipped), and a fetch
+    // error with Retry. Never shows a profile without a name.
+    const errorBox = staff.querySelector('[data-staff-error]');
+    const loadStaff = () => {
+      empty.hidden = true; if (errorBox) errorBox.hidden = true;
+      list.replaceChildren(...Array.from({ length: 3 }, () => { const s = el('div', 'site-person site-person--skeleton'); s.setAttribute('aria-hidden', 'true'); return s; }));
+      list.setAttribute('aria-busy', 'true');
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = setTimeout(() => ctl?.abort(), 10000);
+      return fetch(`${base}${mock ? 'staff.example.json' : 'staff.json'}`, { cache: 'no-cache', signal: ctl?.signal })
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((data) => {
-        const people = Array.isArray(data.people) ? data.people.filter((p) => p && p.name) : [];
+        clearTimeout(timer);
+        list.removeAttribute('aria-busy');
+        list.replaceChildren();
+        const people = Array.isArray(data && data.people) ? data.people.filter((p) => p && typeof p.name === 'string' && p.name.trim() && p.hidden !== true) : [];
         if (!people.length) { empty.hidden = false; return; }
         const groups = [...new Set([...(data.groups || []), ...people.map((p) => p.group || 'Staff')])];
         for (const g of groups) {
@@ -238,7 +255,76 @@
         }
         reveal(list);
         lightCards(list);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        list.removeAttribute('aria-busy');
+        list.replaceChildren();
+        if (errorBox) errorBox.hidden = false; else empty.hidden = false;
       });
+    };
+    staff.querySelector('[data-staff-retry]')?.addEventListener('click', () => loadStaff());
+    loadStaff();
+  }
+
+  // ---------- Public data (issue #110): announcements on Home, open tutoring times on Services ----------
+  // Reads the backend URL from js/config.js (dynamic import works from this plain script). One request per action per page,
+  // 8 s timeout; the last good reply is kept in sessionStorage and shown if a refresh fails. Signed-out safe: these actions
+  // return no student or tutor identity.
+  const publicFetch = async (root, action) => {
+    const key = `cw:pub:${action}`;
+    let cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { /* storage blocked */ }
+    try {
+      const { CONFIG } = await import(`${root}js/config.js`);
+      if (!CONFIG.GAS_WEB_APP_URL) return cached;
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = setTimeout(() => ctl?.abort(), 8000);
+      const r = await fetch(CONFIG.GAS_WEB_APP_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action }), signal: ctl?.signal });
+      clearTimeout(timer);
+      const d = await r.json();
+      if (!d || d.result !== 'success' || !Array.isArray(d.list)) return cached;
+      try { sessionStorage.setItem(key, JSON.stringify(d)); } catch { /* storage blocked */ }
+      return d;
+    } catch { return cached; }
+  };
+  const ann = document.querySelector('[data-announce]');
+  if (ann) {
+    publicFetch(ann.getAttribute('data-public-src'), 'publicAnnouncements').then((d) => {
+      const list = d && Array.isArray(d.list) ? d.list.filter((a) => a && a.title) : [];
+      if (!list.length) return;
+      const ul = ann.querySelector('[data-announce-list]');
+      for (const a of list) {
+        const li = document.createElement('li'); li.className = 'site-announce__item';
+        const t = document.createElement('strong'); t.textContent = a.title; li.append(t);
+        if (a.body) { const p = document.createElement('p'); p.textContent = a.body; li.append(p); }
+        if (a.link && /^https:\/\//.test(a.link)) { const l = document.createElement('a'); l.href = a.link; l.rel = 'noopener'; l.textContent = 'Read more'; li.append(l); }
+        ul.append(li);
+      }
+      ann.hidden = false;
+    });
+  }
+  const times = document.querySelector('[data-tutoring]');
+  if (times) {
+    publicFetch(times.getAttribute('data-public-src'), 'publicTutoring').then((d) => {
+      if (!d) return; // no backend reachable: the section stays hidden, the Book tutoring button still works
+      const ul = times.querySelector('[data-tutoring-list]');
+      const note = times.querySelector('[data-tutoring-note]');
+      const list = Array.isArray(d.list) ? d.list : [];
+      const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      const hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+      for (const t of list.slice(0, 8)) {
+        const s = new Date(t.start), e = new Date(t.end);
+        if (Number.isNaN(s.getTime())) continue;
+        const li = document.createElement('li'); li.className = 'site-times__item';
+        const when = document.createElement('span'); when.textContent = `${day.format(s)} · ${hm.format(s)}–${hm.format(e)}`;
+        const spots = document.createElement('span'); spots.className = 'site-times__spots';
+        spots.textContent = t.spots === null || t.spots === undefined ? 'Open' : `${t.spots} ${t.spots === 1 ? 'spot' : 'spots'} open`;
+        li.append(when, spots); ul.append(li);
+      }
+      note.textContent = list.length ? 'Sign in to see who is tutoring and where.' : 'No open times left this week. Check back Monday.';
+      times.hidden = false;
+    });
   }
 
   // ---------- Signed in? (2027 overhaul) ----------
