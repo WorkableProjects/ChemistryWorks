@@ -468,6 +468,20 @@ img { max-width: 100%; }
 .app-header .icon-btn:hover { color: var(--header-fg); background: rgb(255 255 255 / 0.12); }
 .app-header a { color: var(--header-fg); }
 
+/* ---------- Shared app bar (appBar() in js/ui.js, contract in docs/app-shell.md) ----------
+   One row: brand, page navigation, then the controls pushed to the right edge. An app's own header class (ash-top, sis-top,
+   csa-top, home-bar, app-header...) adds its colours and sizes on top. The controls keep a 44 px tap target through the
+   invisible ring on .theme-ctl__btn, so their boxes can match their neighbours. */
+.app-bar { display: flex; align-items: center; }
+.app-bar__brand, .app-bar__nav, .app-bar__actions { display: flex; align-items: center; gap: var(--app-bar-gap, 8px); }
+.app-bar__brand, .app-bar__nav { min-width: 0; }
+.app-bar__actions { margin-left: auto; } /* controls never shrink out of the bar; a header that wants that sets min-width: 0 itself */
+/* Controls in the bar are 38 to 40 px boxes so they match their neighbours; an invisible ring brings each tap target to 44 px.
+   A header with a different box sets --tap-ring (negative px) on its own rule. */
+.app-bar .theme-ctl__btn::before { content: ''; position: absolute; inset: var(--tap-ring, -2px); border-radius: inherit; }
+/* Headers whose own rules place the brand and nav children directly in the row: the wrappers step aside. */
+.app-bar--flat-brand > .app-bar__brand, .app-bar--flat-nav > .app-bar__nav { display: contents; }
+
 .user-badge { display: inline-flex; align-items: center; gap: 10px; padding: 3px; border-radius: 999px; background: var(--bg-elev); border: 1px solid var(--border); max-width: 320px; }
 .user-badge__avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .user-badge__avatar--initials { display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-hover); font-size: 12px; font-weight: 600; }

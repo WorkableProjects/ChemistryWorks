@@ -21,7 +21,6 @@
 .ash-top .btn--ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--header-fg) 14%, transparent); }
 .ash-top .btn--subtle { background: color-mix(in srgb, var(--header-fg) 6%, transparent); color: var(--header-fg); }
 .ash-top .btn--subtle:hover:not(:disabled) { background: color-mix(in srgb, var(--header-fg) 14%, transparent); }
-.ash-spacer { flex: 1; }
 .ash-icon-btn {
   display: inline-grid; place-items: center; min-width: var(--touch); min-height: var(--touch); border: 0; border-radius: 50%;
   background: none; color: var(--header-fg); cursor: pointer; flex-shrink: 0;
@@ -31,7 +30,7 @@
 .ash-brand { min-height: var(--touch); }
 .ash-brand__mark { height: 28px; flex-shrink: 0; }
 .ash-brand__name { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.035em; white-space: nowrap; }
-.ash-crumbnav { min-width: 0; padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--header-line); }
+.ash-crumbnav { min-width: 0; padding-left: 12px; margin: 0 8px 0 4px; border-left: 1px solid var(--header-line); }
 .ash-crumbs { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 2px; min-width: 0; font-size: 14px; }
 .ash-crumbs__li { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .ash-crumbs__sep { color: var(--header-fg-muted); flex-shrink: 0; }

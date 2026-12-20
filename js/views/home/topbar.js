@@ -3,7 +3,7 @@
 // links and one set of test ids). Then the bell, the app switcher and the appearance menu.
 // More: Enter / Space (or Arrow Down) opens, Arrow keys / Home / End move, Escape closes and returns focus, Tab leaves it.
 
-import { h, icon, themeControl, appSwitcher } from '../../ui.js';
+import { h, icon, appBar, appBarActions } from '../../ui.js';
 
 const route = (ctx, view) => (e) => { e.preventDefault(); ctx.navigate(view); };
 
@@ -48,12 +48,11 @@ export function homeTopbar(ctx, { bell = null } = {}) {
   const outside = (e) => { if (isOpen() && !wrap.contains(e.target)) setOpen(false); };
   document.addEventListener('pointerdown', outside);
 
-  const nav = h('nav', { class: 'home-bar__nav', 'aria-label': 'Student pages' },
-    link('?view=profile', 'profile-link', 'user', 'Profile', 'profile'),
-    link('?view=skills', 'skills-link', 'chart', 'My skills', 'skills'),
-    link('?view=study', 'study-link', 'book', 'Study hub', 'study'),
-    wrap);
-  const tools = h('div', { class: 'home-bar__tools' }, bell, appSwitcher({ current: 'cw', role: 'student', navigate: ctx.navigate }), themeControl());
-  const el = h('div', { class: 'home-bar home-topbar' }, nav, tools);
+  const el = appBar({ tag: 'div', className: 'home-bar home-topbar', navClass: 'home-bar__nav', navLabel: 'Student pages', actionsClass: 'home-bar__tools',
+    nav: [link('?view=profile', 'profile-link', 'user', 'Profile', 'profile'),
+      link('?view=skills', 'skills-link', 'chart', 'My skills', 'skills'),
+      link('?view=study', 'study-link', 'book', 'Study hub', 'study'),
+      wrap],
+    actions: appBarActions({ tools: bell, current: 'cw', role: 'student', navigate: ctx.navigate }) });
   return { el, destroy: () => document.removeEventListener('pointerdown', outside) };
 }
