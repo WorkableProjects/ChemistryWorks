@@ -32,6 +32,7 @@ function studentMock(s, over = {}) {
   const start = new Date(slotDay); start.setHours(16, 0, 0, 0);
   const end = new Date(start); end.setMinutes(30);
   const st = { calls: [], waitlist: [], sessions: [], noShow: { count: 0, limit: 3, blocked: false }, ...over };
+  st.time = { start: start.toISOString(), end: end.toISOString() };
   s.onGas = (b) => {
     if (!String(b.action).startsWith('cs')) return null;
     st.calls.push(b);
@@ -111,8 +112,8 @@ test('student: at the no-show limit a clear message shows and booking is turned 
     await s.page.goto(`${s.url}/?view=scheduler`);
     await signIn(s.page);
     assert.match(await s.page.locator(tid('cs-noshow')).textContent(), /missed 3 booked sessions this semester.*limit \(3\)/);
-    await s.page.locator(`${tid('cs-week')} ${tid('cs-slot-full')}`).click();
-    assert.equal(await s.page.locator(`${tid('cs-dialog')} ${tid('cs-waitlist')}`).isDisabled(), true);
+    // Booking is turned off: the full time cannot be opened to join its waitlist.
+    assert.equal(await s.page.locator(`${tid('cs-week')} ${tid('cs-slot-full')}`).isDisabled(), true);
   } finally { await s.close(); }
 });
 
@@ -438,8 +439,10 @@ for (const theme of ['light', 'dark']) {
       const s = await newSession(env, { viewport: { width, height: 900 } });
       try {
         const past = at(-2, 16);
-        studentMock(s, { noShow: { count: 3, limit: 3, blocked: true }, sessions: [{ id: 'bk1', status: 'booked', start: past.toISOString(), end: new Date(past.getTime() + 1800000).toISOString(), location: 'Room 12', tutor: 'Ana',
+        const st = studentMock(s, { noShow: { count: 3, limit: 3, blocked: true }, sessions: [{ id: 'bk1', status: 'booked', start: past.toISOString(), end: new Date(past.getTime() + 1800000).toISOString(), location: 'Room 12', tutor: 'Ana',
           canCancel: false, attendance: 'attended', canFeedback: true, topic: 'Moles' }] });
+        // Over the no-show limit only a waitlist the student is already on can be opened (to leave it).
+        st.waitlist = [{ id: 'w1', ...st.time }];
         await s.context.addInitScript((th) => localStorage.setItem('cw:theme', JSON.stringify(th)), theme);
         await s.page.goto(`${s.url}/?view=scheduler`);
         await signIn(s.page);

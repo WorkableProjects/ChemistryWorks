@@ -27,7 +27,7 @@ export async function mount(root, ctx) {
       return b;
     });
     return h('div', { class: 'sis-rpt-pick__group', role: 'group', 'aria-labelledby': labelId, dataset: { testid: `sis-rpt-group-${id}` } },
-      h('h3', { class: 'sis-rpt-pick__head', id: labelId }, title), ...items);
+      h('h2', { class: 'sis-rpt-pick__head', id: labelId }, title), ...items);
   };
   const nav = h('nav', { class: 'sis-rpt-pick', 'aria-label': SUITE.pickerLabel, dataset: { testid: 'sis-rpt-pick' } },
     group('class', SUITE.groups.class, SUITE.classList), group('student', SUITE.groups.student, SUITE.studentList));

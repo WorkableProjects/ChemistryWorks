@@ -60,8 +60,9 @@
 /* ----- print: same page structure as the other reports (css/print.css), refined here ----- */
 @media print {
   #print-root .sis-rs-meta { gap: 1mm 6mm; padding: 2mm 0; font-size: 8.5pt; break-inside: avoid; page-break-inside: avoid; }
-  #print-root .sis-report .sis-rs-table th, #print-root .sis-report .sis-rs-table td,
-  #print-root .sis-report .sis-report__table--summary th, #print-root .sis-report .sis-report__table--summary td { padding: 2.2pt 4pt; }
+  #print-root .sis-report .sis-rs-table th, #print-root .sis-report .sis-rs-table td { padding: 2.2pt 4pt; }
+  /* A topic summary lists the whole class; tighter rows keep a class of 36 on one Letter sheet. */
+  #print-root .sis-report .sis-report__table--summary th, #print-root .sis-report .sis-report__table--summary td { padding: 1.4pt 4pt; }
   #print-root .sis-report .sis-rs-table thead { display: table-header-group; }
   #print-root .sis-report .sis-rs-table tr { break-inside: avoid; page-break-inside: avoid; }
   #print-root .sis-report .sis-rs-grouprow { break-after: avoid; page-break-after: avoid; }

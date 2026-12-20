@@ -372,7 +372,9 @@ function studentMock(s, { bookError, window } = {}) {
   const to = addDays(from, 7);
   const start = new Date(addDays(to, -1)); start.setHours(16, 0, 0, 0);
   const end = new Date(start.getTime() + 30 * 60000);
-  const state = { cancelled: [], sessions: [{ id: 'bk1', status: 'booked', start: new Date(Date.now() + 5 * 86400000).toISOString(), end: new Date(Date.now() + 5 * 86400000 + 1800000).toISOString(), location: 'Room 12', tutor: '', canCancel: true, note: 'Moles' }] };
+  // The booked session is five days out at 10 am, so it never sits on top of the 4 pm open time in the week grid.
+  const mineStart = addDays(day, 5); mineStart.setHours(10, 0, 0, 0);
+  const state = { cancelled: [], sessions: [{ id: 'bk1', status: 'booked', start: mineStart.toISOString(), end: new Date(mineStart.getTime() + 1800000).toISOString(), location: 'Room 12', tutor: '', canCancel: true, note: 'Moles' }] };
   s.onGas = (b) => {
     if (b.action === 'csGetWeek') {
       return { result: 'success', window: window || { from: ymd(from), to: ymd(to) }, classId: 'c1', policies: { studentCancel: true, cancelCutoffHours: 0, maxPerWindow: 1 },

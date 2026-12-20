@@ -272,9 +272,9 @@ for (const [kind, name, fileRe, csvHead] of KINDS) {
       assert.match(dl.suggestedFilename(), fileRe);
       const text = fs.readFileSync(await dl.path(), 'utf8');
       assert.ok(text.startsWith('﻿'), 'UTF-8 with a BOM');
-      // 10.3.0: the first row is a "# report | options" comment, then the header.
+      // 10.3.0: the first row is a "# report | options" comment (one quoted cell: the dates have a comma), then the header.
       const [comment, ...lines] = text.slice(1).trim().split('\r\n');
-      assert.match(comment, /^# /);
+      assert.match(comment, /^"?# /);
       assert.equal(lines[0], csvHead);
       if (kind === 'distribution') assert.equal(lines.length, 1 + 2 * 6);
       if (kind === 'tutoring') assert.equal(lines.length, 1 + 72);

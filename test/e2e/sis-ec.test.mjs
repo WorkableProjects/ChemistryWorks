@@ -202,7 +202,10 @@ test('Extra credit report: Progress and Final versions, CSV; other reports end w
     const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.locator(tid('sis-rpt-csv')).click()]);
     assert.match(dl.suggestedFilename(), /^chemsis-extra-credit-final-/);
     const csv = fs.readFileSync(await dl.path(), 'utf8');
-    assert.match(csv.split('\r\n')[0], /Credit Earned \(%\)/);
+    // Row 1 is the "# Extra credit: Final report | Scope: …" comment; row 2 is the header.
+    const [comment, header] = csv.replace(/^\uFEFF/, '').split('\r\n');
+    assert.match(comment, /^"?# Extra credit: Final report/);
+    assert.match(header, /Credit Earned \(%\)/);
     // Tutoring vs. grade gains an EC column and the status block
     await s.page.locator(tid('sis-rpt-pick-tutoring')).click();
     await s.page.locator(`${tid('sis-rpt-preview')} ${tid('sis-report-ec-footer')}`).waitFor();
