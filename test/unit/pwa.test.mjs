@@ -60,10 +60,11 @@ test('index.html links the manifest, registers from a module and allows the work
 
 test('the Pages workflow publishes the worker, its list, the manifest and every precached file', async () => {
   const y = read('.github/workflows/pages.yml');
-  const cp = /cp -r ([^\n]+) _site\//.exec(y)[1].split(/\s+/);
-  for (const f of ['sw.js', 'sw-list.js', 'manifest.webmanifest']) assert.ok(cp.includes(f), f);
+  assert.match(y, /node scripts\/build-pages\.mjs/);
+  const assembler = read('scripts/build-pages.mjs');
+  for (const f of ['sw.js', 'sw-list.js', 'manifest.webmanifest']) assert.match(assembler, new RegExp(f.replace('.', '\\.')));
   const { precacheFiles } = await import('../../scripts/build-sw-list.mjs');
-  for (const f of await precacheFiles()) assert.ok(cp.includes(f.split('/')[0]), `${f} is published by pages.yml`);
+  for (const f of await precacheFiles()) assert.ok(assembler.includes(f.split('/')[0]), `${f} is published by pages.yml`);
 });
 
 test('install fetches only index.html (fast takeover in every browser); the rest is cached in the background', () => {

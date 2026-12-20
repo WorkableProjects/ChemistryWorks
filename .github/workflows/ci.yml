@@ -1,19 +1,10 @@
 name: CI
 
 on:
-  # Docs-only changes skip CI, except docs/guide.md: pages.yml publishes it and deploys only after CI passes on main.
+  # Documentation-only changes skip browser tests; CI summary still provides the required status check.
   pull_request:
-    paths:
-      - "**"
-      - "!docs/**"
-      - "docs/guide.md"
-  # Branches are tested through their pull request only; a push to main runs once (pages.yml waits for it).
   push:
     branches: [main]
-    paths:
-      - "**"
-      - "!docs/**"
-      - "docs/guide.md"
 
 permissions:
   contents: read
@@ -25,7 +16,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Classify changed files
+        id: files
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/ci-changes.mjs
+
   checks:
+    needs: changes
     # Unit tests, test data validation and the generated-file checks: a few seconds each, so one job.
     runs-on: ubuntu-latest
     steps:
@@ -38,11 +48,13 @@ jobs:
       - run: npm test
       - run: npm run validate:tests
       - run: npm run build:catalog
-      - run: npm run build:sw-list
-      - name: Catalog and service worker list are up to date
+      - run: npm run stamp:version
+      - name: Generated files are up to date
         run: git diff --exit-code
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     # Four machines. scripts/ci-shard.mjs balances the files by measured duration (test/e2e/durations.json); every file,
     # including smoke.test.mjs, runs exactly once. scripts/ci-e2e.mjs runs 2 files at a time (each file starts its own
     # server on a free port and its own browser), re-runs failed files once and writes the job summary.
@@ -59,6 +71,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run build:catalog
+      - run: npm run stamp:version
+      - run: node scripts/build-pages.mjs
+      - name: Start built Pages output
+        run: node scripts/serve.mjs 4173 _site >/tmp/chemistryworks-pages.log 2>&1 &
       - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@v4
@@ -75,7 +92,10 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft*
           npx playwright install-deps chromium || { sleep 15; npx playwright install-deps chromium; }
-      - run: node scripts/ci-e2e.mjs ${{ matrix.shard }}/4
+      - name: Run e2e against built Pages output
+        env:
+          CW_E2E_BASE_URL: http://127.0.0.1:4173
+        run: node scripts/ci-e2e.mjs ${{ matrix.shard }}/4
       - name: Upload failure screenshots
         # Also when a file only passed on retry (flaky): its first-run screenshot and HTML are kept.
         if: ${{ !cancelled() }}
@@ -84,3 +104,18 @@ jobs:
           name: e2e-failures-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
+
+  summary:
+    name: CI summary
+    if: always()
+    needs: [changes, checks, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require fast checks and browser checks
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          test "$CHECKS_RESULT" = success
+          test "$DOCS_ONLY" = true || test "$E2E_RESULT" = success
