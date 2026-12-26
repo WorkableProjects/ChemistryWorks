@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/brand/wordmark.png" alt="ChemistryWorks" width="440">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.png">
+    <img src="assets/brand/wordmark.png" alt="ChemistryWorks" width="440">
+  </picture>
 </p>
 
 <p align="center">
