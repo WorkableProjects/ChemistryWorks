@@ -2,6 +2,7 @@
   "name": "chemistryworks",
   "version": "10.3.1",
   "private": true,
+  "license": "MIT",
   "description": "ChemistryWorks \u2014 serverless chemistry testing platform (static HTML on GitHub Pages + Google Apps Script).",
   "type": "module",
   "scripts": {

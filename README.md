@@ -59,3 +59,11 @@ Developed by:
 - WorkableProjects
   - [Dutch](https://github.com/I4mDutch)
   - [JayKing014](https://github.com/JayKing014)
+
+## License
+
+ChemistryWorks is open source under the [MIT License](LICENSE).
+
+**Forks and copies:** we built ChemistryWorks for our own specific use case and available resources, so it may not work elsewhere without changes. WorkableProjects, I4mDutch and JayKing014 are not responsible for forks or copies that don't work. See [NOTICE](NOTICE).
+
+Maintained by [I4mDutch](https://github.com/I4mDutch) and [JayKing014](https://github.com/JayKing014). If you plan to use it at a school or in a tutoring program, we'd like to hear from you: [dcowboys421@icloud.com](mailto:dcowboys421@icloud.com). This is a request, not a condition of the license.
