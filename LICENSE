@@ -1,0 +1,102 @@
+ChemistryWorks Personal Use License
+Version 1.0
+
+Copyright (c) 2026 WorkableProjects
+Maintainers: I4mDutch (https://github.com/I4mDutch)
+             JayKing014 (https://github.com/JayKing014)
+Contact:     dcowboys421@icloud.com
+
+This is a source-available license. It is not an open source license. All
+rights not expressly granted below are reserved.
+
+1. Definitions
+
+   "Software" means the source code, tests and questions, documentation,
+   designs and other materials in the ChemistryWorks repository, in whole or
+   in part, including the ChemWorks, ChemSIS and Chem Scheduler applications.
+
+   "Maintainers" means the maintainers named above, who act for the copyright
+   holders.
+
+   "Personal Use" means use by one individual, for that individual's own
+   private study, learning, experimentation or hobby, where no other person or
+   organization uses the copy or is served by it.
+
+   "Educational Use" means use by, for, at or on behalf of a school, district,
+   college, university, class, tutoring program, club or other educational
+   organization or activity, whether or not it is official, paid or for profit.
+   It includes a student, tutor, teacher, parent or volunteer using a copy to
+   teach, tutor, test, grade, schedule or otherwise serve other students.
+   Educational Use is never Personal Use. An individual studying alone for
+   their own learning is not Educational Use.
+
+2. Personal Use is allowed
+
+   You may copy, fork, run and modify the Software, free of charge, for
+   Personal Use only, as long as you follow this license.
+
+3. Everything else needs written permission first
+
+   Without prior written permission from a Maintainer, you may not copy, fork,
+   run, modify, host, deploy, publish, distribute, sublicense or sell the
+   Software, or a work based on it, for any purpose other than Personal Use.
+   This includes, whether or not money is involved:
+
+   a. any Educational Use, including by students for other students;
+   b. use by or for any business, nonprofit, government body or other
+      organization; and
+   c. making a running copy available to anyone other than yourself.
+
+   To ask for permission, email dcowboys421@icloud.com and say who you are,
+   what you want to use and what you will use it for. Permission counts only
+   if a Maintainer gives it in writing, and covers only what that writing
+   says. No reply means no permission.
+
+4. What this license does not restrict
+
+   a. Using the official ChemistryWorks website, as a student, family member,
+      teacher or tutor, where the Maintainers have made it available to you.
+      That is not copying the Software under section 3.
+   b. Forking or copying the Software only to prepare and submit a
+      contribution to the official repository.
+   c. Viewing and forking the repository through GitHub's own features, to the
+      extent GitHub's Terms of Service give you that right. Any use beyond
+      that right must follow this license.
+   d. Fair use and any other right the law gives you that a license cannot
+      take away.
+
+5. Notices
+
+   Every copy you make, in whole or in part, must keep this license and its
+   copyright notice. If you modified the copy, say so clearly in it. This
+   license does not give you the right to use the ChemistryWorks, ChemWorks,
+   ChemSIS, Chem Scheduler or WorkableProjects names or logos to suggest that
+   your copy is official or endorsed.
+
+6. Contributions
+
+   If you submit a contribution to the official repository, you confirm that
+   you have the right to do so. You keep your copyright, and you give the
+   copyright holders a perpetual, worldwide, royalty-free, irrevocable license
+   to use, modify, distribute and relicense your contribution as part of the
+   Software.
+
+7. Third-party materials
+
+   Materials owned by others remain under their own terms. This license does
+   not grant or limit rights in them.
+
+8. Termination
+
+   If you break this license, your rights under it end immediately. If it is
+   your first violation, they return if you fully correct it within 30 days of
+   being told about it. When your rights end, you must stop using the Software
+   and delete your copies.
+
+9. No warranty and no liability
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+   PARTICULAR PURPOSE AND NONINFRINGEMENT. TO THE EXTENT THE LAW ALLOWS, THE
+   MAINTAINERS, COPYRIGHT HOLDERS AND CONTRIBUTORS ARE NOT LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.

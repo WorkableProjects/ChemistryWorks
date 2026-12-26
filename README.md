@@ -59,3 +59,12 @@ Developed by:
 - WorkableProjects
   - [Dutch](https://github.com/I4mDutch)
   - [JayKing014](https://github.com/JayKing014)
+
+## License
+
+ChemistryWorks is source-available under the [ChemistryWorks Personal Use License](LICENSE). It is not open source.
+
+- **Personal use:** you may copy, fork and modify it for your own private use.
+- **Anything else needs written permission first.** This includes any use by or for a school, class, club or tutoring program, even students using it for other students.
+
+To ask for permission, email [dcowboys421@icloud.com](mailto:dcowboys421@icloud.com).
