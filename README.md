@@ -62,9 +62,6 @@ Developed by:
 
 ## License
 
-ChemistryWorks is source-available under the [ChemistryWorks Personal Use License](LICENSE). It is not open source.
+ChemistryWorks is open source under the [MIT License](LICENSE).
 
-- **Personal use:** you may copy, fork and modify it for your own private use.
-- **Anything else needs written permission first.** This includes any use by or for a school, class, club or tutoring program, even students using it for other students.
-
-To ask for permission, email [dcowboys421@icloud.com](mailto:dcowboys421@icloud.com).
+Maintained by [I4mDutch](https://github.com/I4mDutch) and [JayKing014](https://github.com/JayKing014). If you plan to use it at a school or in a tutoring program, we'd like to hear from you: [dcowboys421@icloud.com](mailto:dcowboys421@icloud.com). This is a request, not a condition of the license.
